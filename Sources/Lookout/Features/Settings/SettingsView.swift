@@ -18,6 +18,7 @@ struct SettingsView: View {
 
 struct GeneralSettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @State private var loginItem = LoginItem()
 
     var body: some View {
         @Bindable var settings = settings
@@ -43,6 +44,18 @@ struct GeneralSettingsView: View {
                 Text(L10n.Settings.monitoring)
             } footer: {
                 Text(L10n.Settings.refreshIntervalFooter)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle(L10n.Settings.openAtLogin, isOn: Binding(
+                    get: { loginItem.isEnabled },
+                    set: { loginItem.setEnabled($0) }
+                ))
+            } header: {
+                Text(L10n.Settings.startup)
+            } footer: {
+                Text(loginItem.needsApproval ? L10n.Settings.openAtLoginApproval : L10n.Settings.openAtLoginFooter)
                     .foregroundStyle(.secondary)
             }
 

@@ -18,16 +18,22 @@ System data comes straight from Mach, `sysctl` and IOKit.
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
 
-The menu bar item is configured per metric in Settings → Menu bar item, with a live preview:
+Each metric is its own menu bar item. In Settings → Menu bar item, with a live preview:
 
-- show or hide the metric, its label and its number
-- visualization: none, ring, graph, bars or pie (pie has one colored wedge per part)
-- number color and visualization color, or the adaptive defaults
-- left and right margin
-- a threshold (a percentage, or download speed for network); above it the
-  visualization switches to a warning color
+- add items from a catalog: CPU, memory, network, disk activity (read/write speed),
+  disk space, and chip, SSD and battery temperature
+- drag to reorder, or hold ⌘ and drag the items in the menu bar itself; both stay in sync
+- per item: label, number, visualization (none, ring, graph, bars or pie, as the
+  metric allows), size, what appears on hover (nothing, a tooltip or a detail card),
+  number and visualization colors, left and right margins
+- a threshold (percentage, speed or °C); above it the visualization switches to a
+  warning color
 
-Clicking the item opens a mini dashboard.
+Temperatures come from the IOHIDEventSystem sensors and are read every 3 seconds,
+only while a temperature item is shown. Settings → General can start the menu bar
+items at login.
+
+Clicking any item opens a mini dashboard.
 
 ## Processes
 
@@ -37,7 +43,7 @@ own small process, and the dashboard runs only while you use it:
 | Process | Built with | Runs | Memory |
 |---|---|---|---|
 | `Lookout.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
-| `LookoutBar.app` (menu bar item, panel) | AppKit only | always | ~11 MB |
+| `LookoutBar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
 
 Opening Lookout starts the helpers it needs. Closing the dashboard quits it
 entirely; the menu bar item keeps running. Quit in the menu bar panel quits

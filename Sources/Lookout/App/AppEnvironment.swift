@@ -25,6 +25,7 @@ final class AppEnvironment {
             LookoutMessage.showDashboard.observe { [weak self] section in
                 self?.dashboard.show(section: section.flatMap(AppSection.init(rawValue:)))
             },
+            LookoutMessage.settingsChanged.observe { [weak self] _ in self?.settings.reload() },
             LookoutMessage.quitAll.observe { _ in NSApp.terminate(nil) }
         ]
 

@@ -1,69 +1,79 @@
 import LookoutCore
 
-/// Values the menu bar item draws, copied out of the monitor so drawing never touches live state.
-/// Equatable, so the item is redrawn only when something visible changed.
-public struct StatusSnapshot: Equatable, Sendable {
+/// The values one menu bar item draws, copied out of the monitor so drawing never
+/// touches live state. Equatable, so an item is redrawn only when its own values change.
+public struct StatusValues: Equatable, Sendable {
     /// Bars in the CPU history bars.
     public static let historyBars = 8
     /// Samples in a menu bar line graph.
     public static let graphSamples = 20
 
-    public var cpuTotal: Double = 0
-    public var cpuUser: Double = 0
-    public var cpuSystem: Double = 0
-    public var cpuHistory: [Double] = []
-    public var memoryUsed: Double = 0
-    public var memoryApp: Double = 0
-    public var memoryWired: Double = 0
-    public var memoryCompressed: Double = 0
-    public var memoryHistory: [Double] = []
-    public var download: Double = 0
-    public var upload: Double = 0
-    public var downloadHistory: [Double] = []
-    public var uploadHistory: [Double] = []
-    public var diskUsed: Double = 0
+    /// A share of 0...1, bytes per second (download or read), or °C. Nil when not yet known.
+    public var primary: Double?
+    /// Upload or write speed for rate metrics.
+    public var secondary: Double?
+    /// Pie wedges as shares of 0...1, in palette order.
+    public var parts: [Double] = []
+    public var history: [Double] = []
+    public var secondaryHistory: [Double] = []
 
-    /// - Parameter graphs: copy histories for line graphs. Off when no graph is shown,
-    ///   so the item is redrawn only when its displayed values change.
+    public init() {}
+
+    /// - Parameter graph: copy histories. Off unless a graph or bars are drawn, so the
+    ///   item is redrawn only when its displayed value changes.
     @MainActor
-    public init(monitor: SystemMonitor, graphs: Bool) {
-        cpuTotal = monitor.cpu.total
-        cpuUser = monitor.cpu.user
-        cpuSystem = monitor.cpu.system
-        cpuHistory = Array(monitor.cpuHistory.values.suffix(graphs ? Self.graphSamples : Self.historyBars))
+    public init(metric: StatusMetric, monitor: SystemMonitor, graph: Bool) {
+        let samples = graph ? Self.graphSamples : 0
+        func recent(_ values: [Double]) -> [Double] { samples > 0 ? Array(values.suffix(samples)) : [] }
 
-        if let memory = monitor.memory, memory.total > 0 {
-            let total = Double(memory.total)
-            memoryUsed = memory.usedFraction
-            memoryApp = Double(memory.app) / total
-            memoryWired = Double(memory.wired) / total
-            memoryCompressed = Double(memory.compressed) / total
-        }
-
-        download = monitor.network.downloadPerSecond
-        upload = monitor.network.uploadPerSecond
-        diskUsed = monitor.disk?.usedFraction ?? 0
-
-        if graphs {
-            memoryHistory = Array(monitor.memoryHistory.values.suffix(Self.graphSamples))
-            downloadHistory = Array(monitor.downloadHistory.values.suffix(Self.graphSamples))
-            uploadHistory = Array(monitor.uploadHistory.values.suffix(Self.graphSamples))
-        }
-    }
-
-    /// Share used for ring, bars, pie and thresholds. Network has none.
-    public func fraction(for metric: StatusMetric) -> Double {
         switch metric {
-        case .cpu: cpuTotal
-        case .memory: memoryUsed
-        case .disk: diskUsed
-        case .network: 0
+        case .cpu:
+            primary = monitor.cpu.total
+            parts = [monitor.cpu.user, monitor.cpu.system]
+            history = recent(monitor.cpuHistory.values)
+        case .memory:
+            if let memory = monitor.memory, memory.total > 0 {
+                let total = Double(memory.total)
+                primary = memory.usedFraction
+                parts = [Double(memory.app) / total, Double(memory.wired) / total, Double(memory.compressed) / total]
+            }
+            history = recent(monitor.memoryHistory.values)
+        case .network:
+            primary = monitor.network.downloadPerSecond
+            secondary = monitor.network.uploadPerSecond
+            history = recent(monitor.downloadHistory.values)
+            secondaryHistory = recent(monitor.uploadHistory.values)
+        case .diskActivity:
+            primary = monitor.disk?.readPerSecond ?? 0
+            secondary = monitor.disk?.writePerSecond ?? 0
+            history = recent(monitor.diskReadHistory.values)
+            secondaryHistory = recent(monitor.diskWriteHistory.values)
+        case .diskSpace:
+            primary = monitor.disk?.usedFraction
+            parts = primary.map { [$0] } ?? []
+        case .chipTemperature, .ssdTemperature, .batteryTemperature:
+            if let sensor = metric.temperatureSensor {
+                primary = monitor.temperatures[sensor]
+                history = recent(monitor.temperatureHistories[sensor]?.values ?? [])
+            }
         }
     }
 
-    /// Whether the metric is above its threshold (download speed for network).
-    public func exceedsThreshold(_ config: StatusItemConfig, for metric: StatusMetric) -> Bool {
-        guard config.thresholdEnabled else { return false }
-        return metric.usesRateThreshold ? download >= config.threshold : fraction(for: metric) >= config.threshold
+    /// Value as a share of 0...1 for rings and meters.
+    public func fraction(for metric: StatusMetric) -> Double {
+        guard let primary else { return 0 }
+        switch metric.unit {
+        case .fraction: return min(max(primary, 0), 1)
+        case .celsius:
+            let range = StatusMetricUnit.celsiusRange
+            return min(max((primary - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
+        case .rate: return 0
+        }
+    }
+
+    /// Whether the value is at or above the item's threshold.
+    public func exceedsThreshold(_ config: StatusItemConfig) -> Bool {
+        guard config.thresholdEnabled, let primary else { return false }
+        return primary >= config.threshold
     }
 }

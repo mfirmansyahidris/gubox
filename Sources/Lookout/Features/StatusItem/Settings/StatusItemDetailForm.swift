@@ -21,6 +21,20 @@ struct StatusItemDetailForm: View {
                 }
             }
 
+            Section(L10n.StatusItem.display) {
+                Picker(L10n.StatusItem.size, selection: binding(\.size)) {
+                    ForEach(StatusItemSize.allCases) { size in
+                        Text(size.title).tag(size)
+                    }
+                }
+                .pickerStyle(.segmented)
+                Picker(L10n.StatusItem.hover, selection: binding(\.hover)) {
+                    ForEach(StatusHoverStyle.allCases) { style in
+                        Text(style.title).tag(style)
+                    }
+                }
+            }
+
             Section(L10n.StatusItem.colors) {
                 colorRow(L10n.StatusItem.numberColor, keyPath: \.numberColor, fallback: .labelColor)
                 colorRow(L10n.StatusItem.visualizationColor, keyPath: \.visualizationColor,
@@ -40,12 +54,16 @@ struct StatusItemDetailForm: View {
             } header: {
                 Text(L10n.StatusItem.threshold)
             } footer: {
-                Text(metric.usesRateThreshold ? L10n.StatusItem.thresholdFooterNetwork : L10n.StatusItem.thresholdFooter)
+                Text(thresholdFooter)
                     .foregroundStyle(.secondary)
             }
 
             Section {
-                Button(L10n.StatusItem.reset) { settings.resetStatusConfig(for: metric) }
+                HStack {
+                    Button(L10n.StatusItem.reset) { settings.resetStatusConfig(for: metric) }
+                    Spacer()
+                    Button(L10n.StatusItem.removeItem, role: .destructive) { settings.removeStatusItem(metric) }
+                }
             }
         }
         .formStyle(.grouped)
@@ -53,23 +71,39 @@ struct StatusItemDetailForm: View {
 
     // MARK: - Rows
 
+    private var thresholdFooter: String {
+        switch metric.unit {
+        case .fraction: L10n.StatusItem.thresholdFooter
+        case .rate: L10n.StatusItem.thresholdFooterRate
+        case .celsius: L10n.StatusItem.thresholdFooterTemperature
+        }
+    }
+
     @ViewBuilder
     private var thresholdValueRow: some View {
-        if metric.usesRateThreshold {
+        switch metric.unit {
+        case .rate:
             Picker(L10n.StatusItem.thresholdValue, selection: binding(\.threshold)) {
-                ForEach(StatusMetric.rateThresholds, id: \.self) { rate in
+                ForEach(StatusMetricUnit.rateThresholds, id: \.self) { rate in
                     Text(Formatters.compactRate(rate)).tag(rate)
                 }
             }
-        } else {
-            LabeledContent(L10n.StatusItem.thresholdValue) {
-                HStack {
-                    Slider(value: binding(\.threshold), in: 0.05...1, step: 0.05)
-                        .frame(width: 160)
-                    Text(Formatters.percent(config.threshold))
-                        .monospacedDigit()
-                        .frame(width: 44, alignment: .trailing)
-                }
+        case .fraction:
+            sliderRow(range: 0.05...1, step: 0.05, label: Formatters.percent(config.threshold))
+        case .celsius:
+            sliderRow(range: StatusMetricUnit.celsiusRange, step: 1,
+                      label: L10n.StatusItem.celsius(Int(config.threshold.rounded())))
+        }
+    }
+
+    private func sliderRow(range: ClosedRange<Double>, step: Double, label: String) -> some View {
+        LabeledContent(L10n.StatusItem.thresholdValue) {
+            HStack {
+                Slider(value: binding(\.threshold), in: range, step: step)
+                    .frame(width: 160)
+                Text(label)
+                    .monospacedDigit()
+                    .frame(width: 44, alignment: .trailing)
             }
         }
     }

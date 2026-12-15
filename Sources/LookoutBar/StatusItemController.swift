@@ -1,15 +1,25 @@
 import AppKit
 import LookoutKit
 
-/// Owns the menu bar item and its panel.
-/// The panel's views exist only while it is open.
+/// Owns one menu bar item per visible metric, keeps their order in step with
+/// Settings in both directions, and opens the shared panel.
+///
+/// macOS remembers where each item sits as "NSStatusItem Preferred Position <name>"
+/// (distance from the right edge of the screen) in this process's defaults. Items
+/// are re-created with rewritten positions when Settings reorders them, and a
+/// ⌘-drag in the menu bar is read back from the items' windows.
 @MainActor
 final class StatusItemController: NSObject, NSPopoverDelegate {
     private let settings: AppSettings
     private let monitor: SystemMonitor
-    private var item: NSStatusItem?
+    private var items: [StatusMetric: MetricStatusItem] = [:]
+    /// Visible metrics in the order their items were created (left to right).
+    private var order: [StatusMetric] = []
+    private var iconItem: NSStatusItem?
     private var popover: NSPopover?
-    private var lastRender: (metrics: [StatusMetric], configs: [StatusItemConfig], snapshot: StatusSnapshot)?
+    private var moveObserver: NSObjectProtocol?
+    private var pendingOrderRead: Task<Void, Never>?
+    private let hoverCard = HoverCardController()
 
     init(settings: AppSettings, monitor: SystemMonitor) {
         self.settings = settings
@@ -17,37 +27,111 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     func install() {
-        guard item == nil else { return }
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        item.button?.target = self
-        item.button?.action = #selector(togglePanel(_:))
-        item.button?.setAccessibilityLabel(L10n.App.name)
-        self.item = item
-
+        moveObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            let window = note.object as? NSWindow
+            MainActor.assumeIsolated { self?.itemWindowMoved(window) }
+        }
         ObservationLoop.run { [weak self] in
-            self?.render()
+            self?.sync()
         }
     }
 
-    // MARK: - Rendering
+    // MARK: - Sync with settings
 
-    private func render() {
-        let items = settings.visibleStatusItems
-        let metrics = items.map(\.metric)
-        let configs = items.map(\.config)
-        let showsGraph = items.contains { $0.config.resolvedVisualization(for: $0.metric) == .graph }
-        let snapshot = StatusSnapshot(monitor: monitor, graphs: showsGraph)
+    private func sync() {
+        let visible = settings.visibleStatusItems
+        monitor.temperatureSensors = Set(visible.compactMap(\.metric.temperatureSensor))
 
-        if let lastRender, lastRender.metrics == metrics, lastRender.configs == configs, lastRender.snapshot == snapshot {
-            return
+        let newOrder = visible.map(\.metric)
+        if newOrder != order {
+            rebuild(newOrder)
         }
-        lastRender = (metrics, configs, snapshot)
-        item?.button?.image = StatusItemRenderer.render(items: items, snapshot: snapshot)
+        for entry in visible {
+            items[entry.metric]?.update(entry: entry, monitor: monitor)
+        }
+        hoverCard.refresh(monitor: monitor)
+    }
+
+    private func rebuild(_ newOrder: [StatusMetric]) {
+        let positions = StatusItemPositions()
+        // Slots taken by Lookout items, left to right (largest distance from the right first).
+        let current = items.keys.compactMap(positions.position(of:)).sorted(by: >)
+        let saved = newOrder.compactMap(positions.position(of:)).sorted(by: >)
+        var slots = current.count >= saved.count ? current : saved
+
+        for item in items.values { item.remove() }
+        items.removeAll()
+
+        if slots.isEmpty {
+            // First run: macOS puts each new item to the left of the previous one,
+            // so create the rightmost first and let it pick the positions.
+            for metric in newOrder.reversed() {
+                items[metric] = makeItem(metric)
+            }
+        } else {
+            // Reuse the occupied slots in the new order; extra items go further left.
+            while slots.count < newOrder.count {
+                slots.insert((slots.first ?? 0) + 1, at: 0)
+            }
+            for (metric, position) in zip(newOrder, slots.suffix(newOrder.count)) {
+                positions.setPosition(position, of: metric)
+            }
+            for metric in newOrder {
+                items[metric] = makeItem(metric)
+            }
+        }
+        order = newOrder
+        updateIcon(isEmpty: newOrder.isEmpty)
+    }
+
+    private func makeItem(_ metric: StatusMetric) -> MetricStatusItem {
+        MetricStatusItem(metric: metric, hoverCard: hoverCard, target: self, action: #selector(togglePanel(_:)))
+    }
+
+    /// Lookout's icon keeps the panel reachable when no item is shown.
+    private func updateIcon(isEmpty: Bool) {
+        if isEmpty, iconItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            item.autosaveName = "lookout.icon"
+            item.button?.image = StatusItemRenderer.icon
+            item.button?.target = self
+            item.button?.action = #selector(togglePanel(_:))
+            iconItem = item
+        } else if !isEmpty, let iconItem {
+            NSStatusBar.system.removeStatusItem(iconItem)
+            self.iconItem = nil
+        }
+    }
+
+    // MARK: - Order from the menu bar
+
+    /// A ⌘-drag moves an item's window; read the new order once things settle.
+    private func itemWindowMoved(_ window: NSWindow?) {
+        guard let window, items.values.contains(where: { $0.window === window }) else { return }
+        pendingOrderRead?.cancel()
+        pendingOrderRead = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            self?.readOrderFromMenuBar()
+        }
+    }
+
+    private func readOrderFromMenuBar() {
+        let onScreen = items
+            .compactMap { metric, item in item.window.map { (metric, $0.frame.minX) } }
+            .sorted { $0.1 < $1.1 }
+            .map(\.0)
+        guard onScreen.count == order.count, onScreen != order else { return }
+        order = onScreen
+        settings.setVisibleStatusOrder(onScreen)
     }
 
     // MARK: - Panel
 
     @objc private func togglePanel(_ sender: NSStatusBarButton) {
+        hoverCard.hide()
         if let popover, popover.isShown {
             popover.performClose(sender)
             return
@@ -67,6 +151,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.delegate = self
         popover.contentViewController = panel
         self.popover = popover
+        hoverCard.isSuppressed = true
         popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
     }
@@ -88,5 +173,23 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Drop the panel so it costs no memory while closed.
         popover?.contentViewController = nil
         popover = nil
+        hoverCard.isSuppressed = false
+    }
+}
+
+/// The positions macOS stores for this process's status items.
+private struct StatusItemPositions {
+    private let defaults = UserDefaults.standard
+
+    private func key(_ metric: StatusMetric) -> String {
+        "NSStatusItem Preferred Position \(MetricStatusItem.autosaveName(for: metric))"
+    }
+
+    func position(of metric: StatusMetric) -> Double? {
+        (defaults.object(forKey: key(metric)) as? NSNumber)?.doubleValue
+    }
+
+    func setPosition(_ position: Double, of metric: StatusMetric) {
+        defaults.set(position, forKey: key(metric))
     }
 }

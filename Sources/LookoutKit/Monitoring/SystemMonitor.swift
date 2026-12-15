@@ -23,6 +23,9 @@ public final class SystemMonitor {
     public private(set) var uploadHistory = History<Double>(capacity: historyLength)
     public private(set) var diskReadHistory = History<Double>(capacity: historyLength)
     public private(set) var diskWriteHistory = History<Double>(capacity: historyLength)
+    /// Latest reading per requested sensor group, in °C.
+    public private(set) var temperatures: [TemperatureSensor: Double] = [:]
+    public private(set) var temperatureHistories: [TemperatureSensor: History<Double>] = [:]
 
     public let info = SystemInfoReader.read()
 
@@ -34,6 +37,21 @@ public final class SystemMonitor {
     @ObservationIgnored private let networkReader = NetworkReader()
     @ObservationIgnored private let diskReader = DiskReader()
     @ObservationIgnored private var samplingTask: Task<Void, Never>?
+    @ObservationIgnored private lazy var temperatureReader = TemperatureReader()
+    @ObservationIgnored private var lastTemperatureRead: ContinuousClock.Instant?
+
+    /// Sensor groups to read. Empty (the default) costs nothing.
+    @ObservationIgnored public var temperatureSensors: Set<TemperatureSensor> = [] {
+        didSet {
+            guard temperatureSensors != oldValue else { return }
+            lastTemperatureRead = nil
+            temperatures = temperatures.filter { temperatureSensors.contains($0.key) }
+            temperatureHistories = temperatureHistories.filter { temperatureSensors.contains($0.key) }
+        }
+    }
+
+    /// Reading every sensor costs about 1 ms each, so temperatures are read at most this often.
+    private static let temperatureInterval: Duration = .seconds(3)
 
     public init() {}
 
@@ -74,8 +92,22 @@ public final class SystemMonitor {
             diskReadHistory.append(disk.readPerSecond)
             diskWriteHistory.append(disk.writePerSecond)
         }
+        sampleTemperatures()
         appMemoryFootprint = SystemInfoReader.appMemoryFootprint()
         uptime = SystemInfoReader.uptime
         thermalState = ProcessInfo.processInfo.thermalState
+    }
+
+    private func sampleTemperatures() {
+        guard !temperatureSensors.isEmpty else { return }
+        let now = ContinuousClock.now
+        if let lastTemperatureRead, now - lastTemperatureRead < Self.temperatureInterval { return }
+        lastTemperatureRead = now
+
+        let readings = temperatureReader.read(temperatureSensors)
+        temperatures = readings
+        for (sensor, value) in readings {
+            temperatureHistories[sensor, default: History<Double>(capacity: Self.historyLength)].append(value)
+        }
     }
 }

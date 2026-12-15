@@ -44,6 +44,11 @@ public enum L10n {
         public static var memory: String { tr("metric.memory") }
         public static var network: String { tr("metric.network") }
         public static var disk: String { tr("metric.disk") }
+        public static var diskActivity: String { tr("metric.diskActivity") }
+        public static var diskSpace: String { tr("metric.diskSpace") }
+        public static var chipTemperature: String { tr("metric.chipTemperature") }
+        public static var ssdTemperature: String { tr("metric.ssdTemperature") }
+        public static var batteryTemperature: String { tr("metric.batteryTemperature") }
         public static var systemInfo: String { tr("metric.systemInfo") }
     }
 
@@ -79,6 +84,8 @@ public enum L10n {
     public enum Disk {
         public static var read: String { tr("disk.read") }
         public static var write: String { tr("disk.write") }
+        public static var readShort: String { tr("disk.readShort") }
+        public static var writeShort: String { tr("disk.writeShort") }
         public static var used: String { tr("disk.used") }
         public static func free(_ amount: String) -> String { tr("disk.free", amount) }
         public static func freeOfTotal(_ free: String, _ total: String) -> String {
@@ -122,6 +129,10 @@ public enum L10n {
         public static var refreshIntervalFooter: String { tr("settings.refreshInterval.footer") }
         public static var language: String { tr("settings.language") }
         public static var languageFooter: String { tr("settings.language.footer") }
+        public static var openAtLogin: String { tr("settings.openAtLogin") }
+        public static var openAtLoginFooter: String { tr("settings.openAtLogin.footer") }
+        public static var openAtLoginApproval: String { tr("settings.openAtLogin.approval") }
+        public static var startup: String { tr("settings.startup") }
         public static func seconds(_ value: Int) -> String { tr("settings.refreshInterval.seconds", value) }
     }
 
@@ -152,12 +163,32 @@ public enum L10n {
         public static var thresholdValue: String { tr("statusItem.thresholdValue") }
         public static var warningColor: String { tr("statusItem.warningColor") }
         public static var thresholdFooter: String { tr("statusItem.thresholdFooter") }
-        public static var thresholdFooterNetwork: String { tr("statusItem.thresholdFooterNetwork") }
         public static var reset: String { tr("statusItem.reset") }
         public static var labelCPU: String { tr("statusItem.label.cpu") }
         public static var labelMemory: String { tr("statusItem.label.memory") }
         public static var labelNetwork: String { tr("statusItem.label.network") }
-        public static var labelDisk: String { tr("statusItem.label.disk") }
+        public static var labelDiskActivity: String { tr("statusItem.label.diskActivity") }
+        public static var labelDiskSpace: String { tr("statusItem.label.diskSpace") }
+        public static var labelChipTemperature: String { tr("statusItem.label.chipTemperature") }
+        public static var labelSSDTemperature: String { tr("statusItem.label.ssdTemperature") }
+        public static var labelBatteryTemperature: String { tr("statusItem.label.batteryTemperature") }
+        public static var display: String { tr("statusItem.display") }
+        public static var size: String { tr("statusItem.size") }
+        public static var sizeSmall: String { tr("statusItem.size.small") }
+        public static var sizeMedium: String { tr("statusItem.size.medium") }
+        public static var sizeLarge: String { tr("statusItem.size.large") }
+        public static var hover: String { tr("statusItem.hover") }
+        public static var hoverNone: String { tr("statusItem.hover.none") }
+        public static var hoverTooltip: String { tr("statusItem.hover.tooltip") }
+        public static var hoverCard: String { tr("statusItem.hover.card") }
+        public static var addItem: String { tr("statusItem.addItem") }
+        public static var removeItem: String { tr("statusItem.removeItem") }
+        public static var noItems: String { tr("statusItem.noItems") }
+        public static var thresholdFooterRate: String { tr("statusItem.thresholdFooterRate") }
+        public static var thresholdFooterTemperature: String { tr("statusItem.thresholdFooterTemperature") }
+        public static var minimum: String { tr("statusItem.minimum") }
+        public static var maximum: String { tr("statusItem.maximum") }
+        public static func celsius(_ value: Int) -> String { tr("statusItem.celsius", value) }
         public static func points(_ value: Int) -> String { tr("statusItem.points", value) }
     }
 

@@ -1,10 +1,11 @@
 import LookoutKit
 import SwiftUI
 
-/// Menu bar item settings: a live preview, the list of metrics, and the selected metric's options.
+/// Menu bar item settings: a live preview, the user's items (drag to reorder, add
+/// from the catalog), and the selected item's options.
 struct StatusItemSettingsView: View {
     @Environment(AppSettings.self) private var settings
-    @State private var selection: StatusMetric = .cpu
+    @State private var selection: StatusMetric?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,61 +14,94 @@ struct StatusItemSettingsView: View {
             Divider()
             HStack(spacing: 0) {
                 itemList
-                    .frame(width: 190)
+                    .frame(width: 240)
                 Divider()
-                StatusItemDetailForm(metric: selection)
-                    .id(selection)
+                if let selected = selectedMetric {
+                    StatusItemDetailForm(metric: selected)
+                        .id(selected)
+                } else {
+                    Text(L10n.StatusItem.noItems)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
     }
 
+    /// The selection, or the first item when the selection was removed.
+    private var selectedMetric: StatusMetric? {
+        if let selection, settings.statusItems.contains(where: { $0.metric == selection }) {
+            return selection
+        }
+        return settings.statusItems.first?.metric
+    }
+
     private var itemList: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(StatusMetric.allCases) { metric in
-                StatusItemRow(metric: metric, isSelected: metric == selection) {
-                    selection = metric
+        VStack(alignment: .leading, spacing: 0) {
+            List(selection: Binding(get: { selectedMetric }, set: { selection = $0 })) {
+                ForEach(settings.statusItems) { entry in
+                    StatusItemRow(entry: entry)
+                        .tag(entry.metric)
+                        .contextMenu {
+                            Button(L10n.StatusItem.removeItem) { settings.removeStatusItem(entry.metric) }
+                        }
+                }
+                .onMove { source, destination in
+                    settings.moveStatusItems(fromOffsets: source, toOffset: destination)
                 }
             }
-            Spacer()
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+
+            Menu {
+                ForEach(settings.addableStatusMetrics) { metric in
+                    Button {
+                        settings.addStatusItem(metric)
+                        selection = metric
+                    } label: {
+                        Label(metric.title, systemImage: metric.symbol)
+                    }
+                }
+            } label: {
+                Label(L10n.StatusItem.addItem, systemImage: "plus")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(settings.addableStatusMetrics.isEmpty)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+
             Text(L10n.StatusItem.footer)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(8)
+                .padding(.horizontal, 14)
+                .padding(.bottom, 12)
         }
-        .padding(8)
     }
 }
 
-/// One metric in the list: select it to edit, switch it on or off in place.
+/// One item in the list: drag to reorder, switch it on or off in place.
 private struct StatusItemRow: View {
     @Environment(AppSettings.self) private var settings
-    let metric: StatusMetric
-    let isSelected: Bool
-    let select: () -> Void
+    let entry: StatusItemEntry
 
     var body: some View {
         HStack(spacing: 8) {
-            Label(metric.title, systemImage: metric.symbol)
+            Label(entry.metric.title, systemImage: entry.metric.symbol)
             Spacer()
             Toggle(L10n.StatusItem.show, isOn: Binding(
-                get: { settings.statusConfig(for: metric).isVisible },
-                set: { value in settings.updateStatusConfig(for: metric) { $0.isVisible = value } }
+                get: { entry.config.isVisible },
+                set: { value in settings.updateStatusConfig(for: entry.metric) { $0.isVisible = value } }
             ))
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 7)
-        .background(isSelected ? Color(nsColor: .selectedContentBackgroundColor).opacity(0.2) : .clear,
-                    in: RoundedRectangle(cornerRadius: 6))
-        .contentShape(Rectangle())
-        .onTapGesture(perform: select)
     }
 }
 
-/// The menu bar item exactly as it is drawn, updating live.
+/// The menu bar items exactly as they are drawn, updating live.
 private struct StatusItemPreview: View {
     @Environment(AppSettings.self) private var settings
     @Environment(SystemMonitor.self) private var monitor
@@ -77,23 +111,29 @@ private struct StatusItemPreview: View {
             Text(L10n.StatusItem.preview)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            HStack {
+            HStack(spacing: 6) {
                 Spacer()
-                Image(nsImage: previewImage)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
+                ForEach(settings.visibleStatusItems) { entry in
+                    Image(nsImage: StatusItemRenderer.image(
+                        for: entry,
+                        values: StatusValues(metric: entry.metric, monitor: monitor, graph: true)
+                    ))
+                }
             }
+            .frame(height: 22)
+            .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(.bar, in: RoundedRectangle(cornerRadius: 6))
             .overlay {
                 RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.cardBorder, lineWidth: 0.5)
             }
         }
+        .onAppear { updateSensors() }
+        .onChange(of: settings.visibleStatusItems) { updateSensors() }
     }
 
-    private var previewImage: NSImage {
-        let items = settings.visibleStatusItems
-        let snapshot = StatusSnapshot(monitor: monitor, graphs: true)
-        return StatusItemRenderer.render(items: items, snapshot: snapshot)
+    /// The dashboard reads temperatures only while their preview is on screen.
+    private func updateSensors() {
+        monitor.temperatureSensors = Set(settings.visibleStatusItems.compactMap(\.metric.temperatureSensor))
     }
 }

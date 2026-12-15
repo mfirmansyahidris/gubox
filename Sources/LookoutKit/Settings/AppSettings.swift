@@ -16,9 +16,9 @@ public final class AppSettings {
         didSet { persist { $0.set(refreshInterval.rawValue, forKey: Keys.refreshInterval) } }
     }
 
-    /// Menu bar settings per metric. Missing entries use `StatusItemConfig.defaults(for:)`.
-    public private(set) var statusItemConfigs: [StatusMetric: StatusItemConfig] {
-        didSet { persist(saveStatusItemConfigs) }
+    /// The user's menu bar items, in display order (left to right).
+    public private(set) var statusItems: [StatusItemEntry] {
+        didSet { persist(saveStatusItems) }
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -31,31 +31,70 @@ public final class AppSettings {
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
             ?? .oneSecond
-        statusItemConfigs = Self.loadStatusItemConfigs(from: defaults)
+        statusItems = Self.loadStatusItems(from: defaults)
+    }
+
+    // MARK: - Menu bar items
+
+    /// Items that are switched on and draw something, in display order.
+    public var visibleStatusItems: [StatusItemEntry] {
+        statusItems.filter { $0.config.isVisible && $0.config.hasContent(for: $0.metric) }
+    }
+
+    /// Catalog entries not yet in the list.
+    public var addableStatusMetrics: [StatusMetric] {
+        StatusMetric.allCases.filter { metric in !statusItems.contains { $0.metric == metric } }
     }
 
     public func statusConfig(for metric: StatusMetric) -> StatusItemConfig {
-        statusItemConfigs[metric] ?? .defaults(for: metric)
+        statusItems.first { $0.metric == metric }?.config ?? .defaults(for: metric)
     }
 
     public func updateStatusConfig(for metric: StatusMetric, _ change: (inout StatusItemConfig) -> Void) {
-        var config = statusConfig(for: metric)
-        change(&config)
-        statusItemConfigs[metric] = config
+        guard let index = statusItems.firstIndex(where: { $0.metric == metric }) else { return }
+        change(&statusItems[index].config)
     }
 
     public func resetStatusConfig(for metric: StatusMetric) {
-        statusItemConfigs[metric] = nil
+        updateStatusConfig(for: metric) { $0 = .defaults(for: metric) }
     }
 
-    /// Metrics shown in the menu bar, in display order, with their settings.
-    public var visibleStatusItems: [(metric: StatusMetric, config: StatusItemConfig)] {
-        StatusMetric.allCases
-            .map { ($0, statusConfig(for: $0)) }
-            .filter { $0.1.isVisible && $0.1.hasContent(for: $0.0) }
+    public func addStatusItem(_ metric: StatusMetric) {
+        guard !statusItems.contains(where: { $0.metric == metric }) else { return }
+        statusItems.append(StatusItemEntry(metric: metric))
     }
 
-    /// Reads every value again. Helpers call this when the dashboard reports a change.
+    public func removeStatusItem(_ metric: StatusMetric) {
+        statusItems.removeAll { $0.metric == metric }
+    }
+
+    public func moveStatusItems(fromOffsets source: IndexSet, toOffset destination: Int) {
+        var items = statusItems
+        let moving = source.map { items[$0] }
+        let insertAt = destination - source.filter { $0 < destination }.count
+        for index in source.sorted(by: >) { items.remove(at: index) }
+        items.insert(contentsOf: moving, at: insertAt)
+        statusItems = items
+    }
+
+    /// Puts the visible items in `visibleOrder` (as dragged in the menu bar); hidden
+    /// items keep their slots between them.
+    public func setVisibleStatusOrder(_ visibleOrder: [StatusMetric]) {
+        var queue = visibleOrder[...]
+        let visible = Set(visibleOrder)
+        let reordered = statusItems.map { entry -> StatusItemEntry in
+            guard visible.contains(entry.metric), let next = queue.popFirst(),
+                  let replacement = statusItems.first(where: { $0.metric == next }) else { return entry }
+            return replacement
+        }
+        if reordered != statusItems {
+            statusItems = reordered
+        }
+    }
+
+    // MARK: - Sync
+
+    /// Reads every value again. Called when another Lookout process reports a change.
     public func reload() {
         isReloading = true
         defer { isReloading = false }
@@ -63,9 +102,9 @@ public final class AppSettings {
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
             ?? .oneSecond
-        let configs = Self.loadStatusItemConfigs(from: defaults)
-        if configs != statusItemConfigs {
-            statusItemConfigs = configs
+        let items = Self.loadStatusItems(from: defaults)
+        if items != statusItems {
+            statusItems = items
         }
     }
 
@@ -76,25 +115,32 @@ public final class AppSettings {
         LookoutMessage.settingsChanged.post()
     }
 
-    private func saveStatusItemConfigs(to defaults: UserDefaults) {
-        let keyed = Dictionary(uniqueKeysWithValues: statusItemConfigs.map { ($0.key.rawValue, $0.value) })
-        if let data = try? JSONEncoder().encode(keyed) {
-            defaults.set(data, forKey: Keys.statusItemConfigs)
+    private func saveStatusItems(to defaults: UserDefaults) {
+        if let data = try? JSONEncoder().encode(statusItems) {
+            defaults.set(data, forKey: Keys.statusItems)
         }
     }
 
-    private static func loadStatusItemConfigs(from defaults: UserDefaults) -> [StatusMetric: StatusItemConfig] {
-        guard let data = defaults.data(forKey: Keys.statusItemConfigs),
-              let keyed = try? JSONDecoder().decode([String: StatusItemConfig].self, from: data) else {
-            return [:]
+    private static func loadStatusItems(from defaults: UserDefaults) -> [StatusItemEntry] {
+        if let data = defaults.data(forKey: Keys.statusItems),
+           let items = try? JSONDecoder().decode([StatusItemEntry].self, from: data) {
+            return items
         }
-        var configs: [StatusMetric: StatusItemConfig] = [:]
-        for (key, config) in keyed {
-            if let metric = StatusMetric(rawValue: key) {
-                configs[metric] = config
-            }
+        return migratedStatusItems(from: defaults) ?? StatusMetric.defaultItems.map { StatusItemEntry(metric: $0) }
+    }
+
+    /// Settings from before the item list: a config per fixed metric. Disk showed
+    /// capacity then; it becomes disk activity, which is what users asked to see.
+    private static func migratedStatusItems(from defaults: UserDefaults) -> [StatusItemEntry]? {
+        guard let data = defaults.data(forKey: Keys.legacyStatusItemConfigs),
+              let legacy = try? JSONDecoder().decode([String: StatusItemConfig].self, from: data) else {
+            return nil
         }
-        return configs
+        var items = StatusMetric.defaultItems.map { StatusItemEntry(metric: $0, config: legacy[$0.rawValue]) }
+        if let disk = legacy["disk"] {
+            items.append(StatusItemEntry(metric: .diskActivity, config: disk))
+        }
+        return items
     }
 
     /// Applies the appearance to every window of the app.
@@ -105,7 +151,8 @@ public final class AppSettings {
     private enum Keys {
         static let appearance = "settings.appearance"
         static let refreshInterval = "settings.refreshInterval"
-        static let statusItemConfigs = "settings.statusItem.configs"
+        static let statusItems = "settings.statusItem.items"
+        static let legacyStatusItemConfigs = "settings.statusItem.configs"
     }
 }
 

@@ -48,6 +48,11 @@
 "metric.memory" = "Memory";
 "metric.network" = "Network";
 "metric.disk" = "Disk";
+"metric.diskActivity" = "Disk activity";
+"metric.diskSpace" = "Disk space";
+"metric.chipTemperature" = "Chip temperature";
+"metric.ssdTemperature" = "SSD temperature";
+"metric.batteryTemperature" = "Battery temperature";
 "metric.systemInfo" = "This Mac";
 
 /* CPU */
@@ -77,6 +82,8 @@
 "disk.freeOfTotal" = "%@ free of %@";
 "disk.read" = "Read";
 "disk.write" = "Write";
+"disk.readShort" = "R";
+"disk.writeShort" = "W";
 "disk.used" = "Used";
 
 /* Units */
@@ -102,7 +109,7 @@
 /* Menu bar item */
 "statusItem.title" = "Menu bar item";
 "statusItem.show" = "Show in menu bar";
-"statusItem.footer" = "Switch on the items to show. With none on, only the Lookout icon appears.";
+"statusItem.footer" = "Drag to reorder. In the menu bar, hold ⌘ and drag an item to move it.";
 "statusItem.preview" = "Preview";
 "statusItem.content" = "Content";
 "statusItem.showLabel" = "Label";
@@ -127,12 +134,32 @@
 "statusItem.thresholdValue" = "Threshold";
 "statusItem.warningColor" = "Warning color";
 "statusItem.thresholdFooter" = "When the value reaches the threshold, the visualization switches to the warning color.";
-"statusItem.thresholdFooterNetwork" = "When the download speed reaches the threshold, the graph switches to the warning color.";
 "statusItem.reset" = "Reset to defaults";
 "statusItem.label.cpu" = "CPU";
 "statusItem.label.memory" = "RAM";
 "statusItem.label.network" = "NET";
-"statusItem.label.disk" = "SSD";
+"statusItem.label.diskActivity" = "SSD";
+"statusItem.label.diskSpace" = "DISK";
+"statusItem.label.chipTemperature" = "TEMP";
+"statusItem.label.ssdTemperature" = "SSD°";
+"statusItem.label.batteryTemperature" = "BAT°";
+"statusItem.display" = "Display";
+"statusItem.size" = "Size";
+"statusItem.size.small" = "Small";
+"statusItem.size.medium" = "Medium";
+"statusItem.size.large" = "Large";
+"statusItem.hover" = "On hover";
+"statusItem.hover.none" = "Nothing";
+"statusItem.hover.tooltip" = "Tooltip";
+"statusItem.hover.card" = "Detail card";
+"statusItem.addItem" = "Add item";
+"statusItem.removeItem" = "Remove item";
+"statusItem.noItems" = "No items. Add one below.";
+"statusItem.thresholdFooterRate" = "When the speed (download or read) reaches the threshold, the graph switches to the warning color.";
+"statusItem.thresholdFooterTemperature" = "When the temperature reaches the threshold, the visualization switches to the warning color.";
+"statusItem.celsius" = "%d°";
+"statusItem.minimum" = "Lowest";
+"statusItem.maximum" = "Highest";
 
 /* Menu bar panel */
 "panel.openDashboard" = "Open dashboard";
@@ -151,3 +178,9 @@
 "settings.refreshInterval.footer" = "Longer intervals use less energy.";
 "settings.language" = "Language";
 "settings.language.footer" = "Lookout follows the language set in System Settings.";
+
+/* Startup */
+"settings.startup" = "Startup";
+"settings.openAtLogin" = "Start menu bar items at login";
+"settings.openAtLogin.footer" = "The menu bar items start when you log in. The dashboard opens only when you open Lookout.";
+"settings.openAtLogin.approval" = "Allow Lookout in System Settings → General → Login Items.";
