@@ -37,8 +37,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             self?.sync()
         }
     }
-        }
-    }
 
     // MARK: - Sync with settings
 
