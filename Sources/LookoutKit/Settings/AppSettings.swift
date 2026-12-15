@@ -16,6 +16,15 @@ public final class AppSettings {
         didSet { persist { $0.set(refreshInterval.rawValue, forKey: Keys.refreshInterval) } }
     }
 
+    public var statusItemLayout: StatusItemLayout {
+        didSet { persist { $0.set(statusItemLayout.rawValue, forKey: Keys.statusItemLayout) } }
+    }
+
+    /// Gap between metrics when they are grouped, in points.
+    public var statusItemGap: Int {
+        didSet { persist { $0.set(statusItemGap, forKey: Keys.statusItemGap) } }
+    }
+
     /// The user's menu bar items, in display order (left to right).
     public private(set) var statusItems: [StatusItemEntry] {
         didSet { persist(saveStatusItems) }
@@ -31,6 +40,8 @@ public final class AppSettings {
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
             ?? .oneSecond
+        statusItemLayout = Self.loadLayout(from: defaults)
+        statusItemGap = Self.loadGap(from: defaults)
         statusItems = Self.loadStatusItems(from: defaults)
     }
 
@@ -102,6 +113,14 @@ public final class AppSettings {
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
             ?? .oneSecond
+        let layout = Self.loadLayout(from: defaults)
+        if layout != statusItemLayout {
+            statusItemLayout = layout
+        }
+        let gap = Self.loadGap(from: defaults)
+        if gap != statusItemGap {
+            statusItemGap = gap
+        }
         let items = Self.loadStatusItems(from: defaults)
         if items != statusItems {
             statusItems = items
@@ -119,6 +138,15 @@ public final class AppSettings {
         if let data = try? JSONEncoder().encode(statusItems) {
             defaults.set(data, forKey: Keys.statusItems)
         }
+    }
+
+    private static func loadLayout(from defaults: UserDefaults) -> StatusItemLayout {
+        defaults.string(forKey: Keys.statusItemLayout).flatMap(StatusItemLayout.init(rawValue:)) ?? .grouped
+    }
+
+    private static func loadGap(from defaults: UserDefaults) -> Int {
+        guard let value = defaults.object(forKey: Keys.statusItemGap) as? Int else { return StatusItemLayout.defaultGap }
+        return min(max(value, StatusItemLayout.gapRange.lowerBound), StatusItemLayout.gapRange.upperBound)
     }
 
     private static func loadStatusItems(from defaults: UserDefaults) -> [StatusItemEntry] {
@@ -152,6 +180,8 @@ public final class AppSettings {
         static let appearance = "settings.appearance"
         static let refreshInterval = "settings.refreshInterval"
         static let statusItems = "settings.statusItem.items"
+        static let statusItemLayout = "settings.statusItem.layout"
+        static let statusItemGap = "settings.statusItem.gap"
         static let legacyStatusItemConfigs = "settings.statusItem.configs"
     }
 }

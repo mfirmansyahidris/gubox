@@ -178,6 +178,9 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     public var leadingMargin: Double = 4
     public var trailingMargin: Double = 4
     public var size: StatusItemSize = .medium
+    /// Point size of the number; nil follows `size`. Two stacked values cap at
+    /// `stackedTextSizeLimit` so both lines fit in the menu bar.
+    public var textSize: Int?
     public var hover: StatusHoverStyle = .card
     public var thresholdEnabled: Bool = false
     /// In the metric's unit: a share of 0...1, bytes per second, or °C.
@@ -186,6 +189,8 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
 
     public static let defaultThresholdColor = "#E24B4A"
     public static let marginRange: ClosedRange<Double> = 0...20
+    public static let textSizes = Array(8...15)
+    public static let stackedTextSizeLimit = 11
 
     public init(threshold: Double) {
         self.threshold = threshold
@@ -220,7 +225,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     // Decoding tolerates settings saved by older versions, which lack newer fields.
     private enum CodingKeys: String, CodingKey {
         case isVisible, showsLabel, showsNumber, visualization, numberColor, visualizationColor
-        case leadingMargin, trailingMargin, size, hover, thresholdEnabled, threshold, thresholdColor
+        case leadingMargin, trailingMargin, size, textSize, hover, thresholdEnabled, threshold, thresholdColor
     }
 
     public init(from decoder: Decoder) throws {
@@ -235,6 +240,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
         leadingMargin = try c.decodeIfPresent(Double.self, forKey: .leadingMargin) ?? 4
         trailingMargin = try c.decodeIfPresent(Double.self, forKey: .trailingMargin) ?? 4
         size = try c.decodeIfPresent(StatusItemSize.self, forKey: .size) ?? .medium
+        textSize = try c.decodeIfPresent(Int.self, forKey: .textSize)
         hover = try c.decodeIfPresent(StatusHoverStyle.self, forKey: .hover) ?? .card
         thresholdEnabled = try c.decodeIfPresent(Bool.self, forKey: .thresholdEnabled) ?? false
         thresholdColor = try c.decodeIfPresent(String.self, forKey: .thresholdColor) ?? Self.defaultThresholdColor
@@ -252,4 +258,27 @@ public struct StatusItemEntry: Codable, Equatable, Sendable, Identifiable {
         self.metric = metric
         self.config = config ?? .defaults(for: metric)
     }
+}
+
+/// How Lookout's metrics sit in the menu bar.
+public enum StatusItemLayout: String, CaseIterable, Identifiable, Sendable {
+    /// One item holding every metric. Lookout sets the gap between them, and the
+    /// panel shows all of them.
+    case grouped
+    /// One item per metric. Each can be ⌘-dragged on its own; macOS adds its own
+    /// spacing between them, and each opens a panel for its metric.
+    case separate
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .grouped: L10n.StatusItem.layoutGrouped
+        case .separate: L10n.StatusItem.layoutSeparate
+        }
+    }
+
+    /// Gap between metrics in a grouped item, in points.
+    public static let gapRange = 0...16
+    public static let defaultGap = 6
 }

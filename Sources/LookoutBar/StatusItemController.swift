@@ -1,8 +1,9 @@
 import AppKit
 import LookoutKit
 
-/// Owns one menu bar item per visible metric, keeps their order in step with
-/// Settings in both directions, and opens the shared panel.
+/// Shows the visible metrics either grouped in one menu bar item or as one item per
+/// metric, keeps separate items' order in step with Settings in both directions, and
+/// opens the panel: every metric for the group, the clicked one for a separate item.
 ///
 /// macOS remembers where each item sits as "NSStatusItem Preferred Position <name>"
 /// (distance from the right edge of the screen) in this process's defaults. Items
@@ -13,6 +14,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private let settings: AppSettings
     private let monitor: SystemMonitor
     private var items: [StatusMetric: MetricStatusItem] = [:]
+    private var group: GroupStatusItem?
     /// Visible metrics in the order their items were created (left to right).
     private var order: [StatusMetric] = []
     private var iconItem: NSStatusItem?
@@ -44,12 +46,33 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let visible = settings.visibleStatusItems
         monitor.temperatureSensors = Set(visible.compactMap(\.metric.temperatureSensor))
 
-        let newOrder = visible.map(\.metric)
-        if newOrder != order {
-            rebuild(newOrder)
-        }
-        for entry in visible {
-            items[entry.metric]?.update(entry: entry, monitor: monitor)
+        switch settings.statusItemLayout {
+        case .grouped:
+            if !items.isEmpty || !order.isEmpty {
+                rebuild([])
+            }
+            if visible.isEmpty {
+                group?.remove()
+                group = nil
+            } else {
+                if group == nil {
+                    group = GroupStatusItem(hoverCard: hoverCard, target: self, action: #selector(togglePanel(_:)))
+                }
+                group?.update(entries: visible, gap: settings.statusItemGap, monitor: monitor)
+            }
+            updateIcon(isEmpty: visible.isEmpty)
+        case .separate:
+            if let group {
+                group.remove()
+                self.group = nil
+            }
+            let newOrder = visible.map(\.metric)
+            if newOrder != order {
+                rebuild(newOrder)
+            }
+            for entry in visible {
+                items[entry.metric]?.update(entry: entry, monitor: monitor)
+            }
         }
         hoverCard.refresh(monitor: monitor)
     }
@@ -137,8 +160,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             return
         }
 
+        // A separate item shows its own metric; the group and the icon show every one.
+        let metrics = items.first(where: { $0.value.button === sender }).map { [$0.key] }
+            ?? settings.visibleStatusItems.map(\.metric)
         let panel = StatusPanelController(
             monitor: monitor,
+            metrics: metrics,
             openDashboard: { [weak self] section in self?.openDashboard(section: section) },
             quit: {
                 LookoutMessage.quitAll.post()

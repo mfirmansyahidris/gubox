@@ -140,6 +140,15 @@ public enum L10n {
         public static var title: String { tr("statusItem.title") }
         public static var show: String { tr("statusItem.show") }
         public static var footer: String { tr("statusItem.footer") }
+        public static var footerGrouped: String { tr("statusItem.footerGrouped") }
+        public static var layout: String { tr("statusItem.layout") }
+        public static var layoutGrouped: String { tr("statusItem.layout.grouped") }
+        public static var layoutSeparate: String { tr("statusItem.layout.separate") }
+        public static var layoutFooterGrouped: String { tr("statusItem.layout.footerGrouped") }
+        public static var layoutFooterSeparate: String { tr("statusItem.layout.footerSeparate") }
+        public static var gap: String { tr("statusItem.gap") }
+        public static var textSize: String { tr("statusItem.textSize") }
+        public static var textSizeAutomatic: String { tr("statusItem.textSize.automatic") }
         public static var preview: String { tr("statusItem.preview") }
         public static var content: String { tr("statusItem.content") }
         public static var showLabel: String { tr("statusItem.showLabel") }

@@ -90,7 +90,7 @@ struct HoverContent: Equatable {
     }
 }
 
-/// Shows one small card under the item the pointer rests on. The card's window and
+/// Shows one small card under the metric the pointer rests on. The card's window and
 /// view exist only while it is visible.
 @MainActor
 final class HoverCardController {
@@ -101,22 +101,31 @@ final class HoverCardController {
 
     private var panel: NSPanel?
     private var cardView: HoverCardView?
-    private weak var owner: MetricStatusItem?
+    /// The menu bar item the card belongs to, and the metric it shows.
+    private weak var owner: AnyObject?
+    private var metric: StatusMetric?
     private var pendingShow: Task<Void, Never>?
     private weak var monitor: SystemMonitor?
 
-    func scheduleShow(for item: MetricStatusItem) {
+    /// Shows the card for `metric` after a short rest, or at once when a card is
+    /// already open (the pointer moved to the next metric of a group).
+    /// `anchor` gives the metric's rectangle on screen.
+    func scheduleShow(_ metric: StatusMetric, owner: AnyObject, anchor: @escaping () -> NSRect?) {
         guard !isSuppressed else { return }
         pendingShow?.cancel()
-        pendingShow = Task { [weak self, weak item] in
+        if panel != nil {
+            show(metric, owner: owner, anchor: anchor())
+            return
+        }
+        pendingShow = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled, let self, let item else { return }
-            self.show(for: item)
+            guard !Task.isCancelled, let self else { return }
+            self.show(metric, owner: owner, anchor: anchor())
         }
     }
 
-    func hide(for item: MetricStatusItem) {
-        guard owner == nil || owner === item else { return }
+    func hide(for owner: AnyObject) {
+        guard self.owner == nil || self.owner === owner else { return }
         hide()
     }
 
@@ -126,25 +135,27 @@ final class HoverCardController {
         panel = nil
         cardView = nil
         owner = nil
+        metric = nil
     }
 
     /// Called on every sample; updates the visible card, if any.
     func refresh(monitor: SystemMonitor) {
         self.monitor = monitor
-        guard let owner, let cardView else { return }
-        let content = HoverContent(metric: owner.metric, monitor: monitor)
+        guard let metric, let cardView else { return }
+        let content = HoverContent(metric: metric, monitor: monitor)
         if cardView.content != content {
             cardView.content = content
             resize()
         }
     }
 
-    private func show(for item: MetricStatusItem) {
-        guard let monitor, let button = item.button, let buttonWindow = button.window else { return }
+    private func show(_ metric: StatusMetric, owner: AnyObject, anchor: NSRect?) {
+        guard let monitor, let anchor else { return }
         hide()
-        owner = item
+        self.owner = owner
+        self.metric = metric
 
-        let view = HoverCardView(content: HoverContent(metric: item.metric, monitor: monitor))
+        let view = HoverCardView(content: HoverContent(metric: metric, monitor: monitor))
         let effect = NSVisualEffectView()
         effect.material = .popover
         effect.state = .active
@@ -165,7 +176,6 @@ final class HoverCardController {
         self.panel = panel
         cardView = view
 
-        let anchor = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
         resize(anchor: anchor)
         panel.orderFrontRegardless()
     }
@@ -186,17 +196,21 @@ final class HoverCardController {
 
 /// Draws the card: title and value, detail rows, and a graph of the last minute.
 final class HoverCardView: NSView {
-    private static let width: CGFloat = 220
-    private static let padding: CGFloat = 12
     private static let rowHeight: CGFloat = 17
-    private static let graphHeight: CGFloat = 32
+    private let width: CGFloat
+    private let padding: CGFloat
+    private let graphHeight: CGFloat
 
     var content: HoverContent {
-        didSet { needsDisplay = true }
+        didSet { if content != oldValue { needsDisplay = true; invalidateIntrinsicContentSize() } }
     }
 
-    init(content: HoverContent) {
+    /// The panel reuses the card at its own width, without padding and with a taller graph.
+    init(content: HoverContent, width: CGFloat = 220, padding: CGFloat = 12, graphHeight: CGFloat = 32) {
         self.content = content
+        self.width = width
+        self.padding = padding
+        self.graphHeight = graphHeight
         super.init(frame: .zero)
     }
 
@@ -206,13 +220,15 @@ final class HoverCardView: NSView {
     override var isFlipped: Bool { true }
 
     override var fittingSize: NSSize {
-        let graph = content.series.isEmpty ? 0 : Self.graphHeight + 8
-        return NSSize(width: Self.width,
-                      height: Self.padding * 2 + 20 + 6 + CGFloat(content.rows.count) * Self.rowHeight + graph)
+        let graph = content.series.isEmpty ? 0 : graphHeight + 8
+        return NSSize(width: width,
+                      height: padding * 2 + 20 + 6 + CGFloat(content.rows.count) * Self.rowHeight + graph)
     }
 
+    override var intrinsicContentSize: NSSize { fittingSize }
+
     override func draw(_ dirtyRect: NSRect) {
-        let inner = bounds.insetBy(dx: Self.padding, dy: Self.padding)
+        let inner = bounds.insetBy(dx: padding, dy: padding)
         let titleFont = NSFont.systemFont(ofSize: 13, weight: .semibold)
         draw(content.title, font: titleFont, color: .labelColor, in: NSRect(x: inner.minX, y: inner.minY, width: inner.width, height: 20))
         draw(content.value, font: .monospacedDigitSystemFont(ofSize: 13, weight: .semibold), color: .labelColor,
@@ -228,7 +244,7 @@ final class HoverCardView: NSView {
         }
 
         guard !content.series.isEmpty else { return }
-        let area = NSRect(x: inner.minX, y: y + 8, width: inner.width, height: Self.graphHeight)
+        let area = NSRect(x: inner.minX, y: y + 8, width: inner.width, height: graphHeight)
         NSColor.quaternaryLabelColor.setFill()
         NSRect(x: area.minX, y: area.maxY - 1, width: area.width, height: 1).fill()
         let slots = CGFloat(SystemMonitor.historyLength - 1)

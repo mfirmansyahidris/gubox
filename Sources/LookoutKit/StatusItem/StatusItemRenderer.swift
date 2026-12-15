@@ -21,7 +21,7 @@ public enum StatusItemRenderer {
     public static func image(for entry: StatusItemEntry, values: StatusValues) -> NSImage {
         let metric = entry.metric
         let config = entry.config
-        let metrics = Metrics(scale: CGFloat(config.size.scale))
+        let metrics = Metrics(scale: CGFloat(config.size.scale), textSize: config.textSize.map { CGFloat($0) })
 
         var parts: [Part] = []
         if config.showsLabel {
@@ -54,12 +54,42 @@ public enum StatusItemRenderer {
         return image
     }
 
+    /// Every metric in one image, `gap` points apart. Also returns where each metric
+    /// sits, so hover can tell which one the pointer is over.
+    public static func groupImage(for items: [(entry: StatusItemEntry, values: StatusValues)],
+                                  gap: CGFloat) -> (image: NSImage, segments: [(metric: StatusMetric, span: ClosedRange<CGFloat>)]) {
+        let images = items.map { image(for: $0.entry, values: $0.values) }
+        var segments: [(metric: StatusMetric, span: ClosedRange<CGFloat>)] = []
+        var x: CGFloat = 0
+        for (item, part) in zip(items, images) {
+            segments.append((item.entry.metric, x...(x + part.size.width)))
+            x += part.size.width + gap
+        }
+        let width = max(1, x - (images.isEmpty ? 0 : gap))
+        let origins = segments.map(\.span.lowerBound)
+        let group = NSImage(size: NSSize(width: ceil(width), height: height), flipped: false) { rect in
+            for (part, origin) in zip(images, origins) {
+                part.draw(in: NSRect(x: rect.minX + origin, y: rect.minY, width: part.size.width, height: part.size.height))
+            }
+            return true
+        }
+        group.cacheMode = .never
+        group.isTemplate = false
+        return (group, segments)
+    }
+
     // MARK: - Sizes
 
     private struct Metrics: Sendable {
         let scale: CGFloat
-        var labelSize: CGFloat { (10 * scale).rounded() }
-        var numberSize: CGFloat { (12 * scale).rounded() }
+        /// The user's text size, when set; otherwise text follows `scale`.
+        let textSize: CGFloat?
+        var labelSize: CGFloat { textSize.map { max(8, $0 - 2) } ?? (10 * scale).rounded() }
+        var numberSize: CGFloat { textSize ?? (12 * scale).rounded() }
+        /// Two lines stacked in the bar's height.
+        var stackedSize: CGFloat {
+            min(CGFloat(StatusItemConfig.stackedTextSizeLimit), textSize ?? (9 * scale).rounded())
+        }
         var gauge: CGFloat { min(20, (15 * scale).rounded()) }
         var graphWidth: CGFloat { (34 * scale).rounded() }
         var spacing: CGFloat { (4 * scale).rounded() }
@@ -88,19 +118,34 @@ public enum StatusItemRenderer {
 
         switch metric.unit {
         case .rate:
-            let (first, second) = metric == .network
-                ? ("↓ ", "↑ ")
-                : (L10n.Disk.readShort + " ", L10n.Disk.writeShort + " ")
-            let a = first + Formatters.compactRate(values.primary ?? 0)
-            let b = second + Formatters.compactRate(values.secondary ?? 0)
-            let slot = max(Text.width(first + Formatters.widestCompactRate, size: size, weight: .regular),
-                           Text.width(second + Formatters.widestCompactRate, size: size, weight: .regular))
-            let gap = metrics.spacing
-            return Part(width: slot * 2 + gap) { rect in
-                Text.draw(a, size: size, weight: .regular, color: color, alignment: .right,
-                          in: NSRect(x: rect.minX, y: rect.minY, width: slot, height: rect.height))
-                Text.draw(b, size: size, weight: .regular, color: color, alignment: .right,
-                          in: NSRect(x: rect.minX + slot + gap, y: rect.minY, width: slot, height: rect.height))
+            // Two values stacked to save width: upload (or write) above, download (or read) below.
+            // Network draws its arrows as shapes: the arrow glyphs sit lower than the digits.
+            let small = metrics.stackedSize
+            let top = Formatters.compactRate(values.secondary ?? 0)
+            let bottom = Formatters.compactRate(values.primary ?? 0)
+            let prefix: (up: String, down: String)? = metric == .network
+                ? nil
+                : (L10n.Disk.writeShort + " ", L10n.Disk.readShort + " ")
+            let marker = prefix.map { max(Text.width($0.up, size: small, weight: .regular),
+                                          Text.width($0.down, size: small, weight: .regular)) }
+                ?? (small * 0.6).rounded() + 3
+            let digits = Text.width(Formatters.widestCompactRate, size: small, weight: .regular)
+            return Part(width: marker + digits) { rect in
+                let half = rect.height / 2
+                let rows = [(NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: half), top, true),
+                            (NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: half), bottom, false)]
+                for (row, value, isUp) in rows {
+                    // Left-aligned next to the marker; the part keeps the widest value's width.
+                    Text.draw(value, size: small, weight: .regular, color: color,
+                              in: NSRect(x: row.minX + marker, y: row.minY, width: digits, height: row.height))
+                    let markerRect = NSRect(x: row.minX, y: row.minY, width: marker, height: row.height)
+                    if let prefix {
+                        Text.draw(isUp ? prefix.up : prefix.down, size: small, weight: .regular, color: color, in: markerRect)
+                    } else {
+                        drawArrow(up: isUp, size: small, color: color,
+                                  centerY: Text.digitCenter(size: small, in: row), x: markerRect.minX)
+                    }
+                }
             }
         case .fraction:
             let value = values.primary.map(Formatters.percent) ?? "–"
@@ -113,6 +158,27 @@ public enum StatusItemRenderer {
                 Text.draw(value, size: size, weight: .regular, color: color, alignment: .right, in: rect)
             }
         }
+    }
+
+    /// A thin arrow as tall as the digits, centred on them.
+    nonisolated private static func drawArrow(up: Bool, size: CGFloat, color: NSColor, centerY: CGFloat, x: CGFloat) {
+        let height = (size * 0.72).rounded()
+        let width = (size * 0.6).rounded()
+        let midX = x + width / 2
+        let tip = up ? centerY + height / 2 : centerY - height / 2
+        let tail = up ? centerY - height / 2 : centerY + height / 2
+        let head = up ? tip - width / 2 : tip + width / 2
+        let path = NSBezierPath()
+        path.move(to: NSPoint(x: midX, y: tail))
+        path.line(to: NSPoint(x: midX, y: tip))
+        path.move(to: NSPoint(x: x + 0.5, y: head))
+        path.line(to: NSPoint(x: midX, y: tip))
+        path.line(to: NSPoint(x: x + width - 0.5, y: head))
+        path.lineWidth = max(1, size / 9)
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        color.setStroke()
+        path.stroke()
     }
 
     // MARK: - Visualizations
@@ -277,6 +343,14 @@ private enum Text {
 
     static func width(_ string: String, size: CGFloat, weight: NSFont.Weight) -> CGFloat {
         ceil((string as NSString).size(withAttributes: [.font: font(size: size, weight: weight)]).width)
+    }
+
+    /// Height of the digits' middle when a line is drawn in `rect` by `draw`.
+    static func digitCenter(size: CGFloat, in rect: NSRect) -> CGFloat {
+        let font = font(size: size, weight: .regular)
+        let textHeight = ("0" as NSString).size(withAttributes: [.font: font]).height
+        let baseline = rect.midY + textHeight / 2 - font.ascender
+        return baseline + font.capHeight / 2
     }
 
     /// Draws one line vertically centred in `rect`.

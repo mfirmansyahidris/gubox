@@ -110,6 +110,15 @@
 "statusItem.title" = "Menu bar item";
 "statusItem.show" = "Show in menu bar";
 "statusItem.footer" = "Drag to reorder. In the menu bar, hold ⌘ and drag an item to move it.";
+"statusItem.footerGrouped" = "Drag to reorder. In the menu bar, hold ⌘ and drag the group to move it.";
+"statusItem.layout" = "Show items";
+"statusItem.layout.grouped" = "Together";
+"statusItem.layout.separate" = "Separately";
+"statusItem.layout.footerGrouped" = "One menu bar item with every metric, spaced as set here. Clicking it shows all of them.";
+"statusItem.layout.footerSeparate" = "Each metric is its own item, so you can place it anywhere in the menu bar. macOS adds its own space between items. Clicking one shows that metric.";
+"statusItem.gap" = "Space between items";
+"statusItem.textSize" = "Text size";
+"statusItem.textSize.automatic" = "Automatic";
 "statusItem.preview" = "Preview";
 "statusItem.content" = "Content";
 "statusItem.showLabel" = "Label";

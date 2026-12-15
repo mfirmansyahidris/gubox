@@ -9,8 +9,11 @@ struct StatusItemSettingsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StatusItemPreview()
-                .padding(16)
+            VStack(alignment: .leading, spacing: 12) {
+                StatusItemLayoutControls()
+                StatusItemPreview()
+            }
+            .padding(16)
             Divider()
             HStack(spacing: 0) {
                 itemList
@@ -25,6 +28,8 @@ struct StatusItemSettingsView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            // The list and the form scroll; let them give up height to the controls above.
+            .frame(minHeight: 0, maxHeight: .infinity)
         }
     }
 
@@ -71,7 +76,7 @@ struct StatusItemSettingsView: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 6)
 
-            Text(L10n.StatusItem.footer)
+            Text(settings.statusItemLayout == .grouped ? L10n.StatusItem.footerGrouped : L10n.StatusItem.footer)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -101,6 +106,47 @@ private struct StatusItemRow: View {
     }
 }
 
+/// Together or separately, and the gap between grouped metrics.
+private struct StatusItemLayoutControls: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 16) {
+                Picker(L10n.StatusItem.layout, selection: $settings.statusItemLayout) {
+                    ForEach(StatusItemLayout.allCases) { layout in
+                        Text(layout.title).tag(layout)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+
+                if settings.statusItemLayout == .grouped {
+                    HStack(spacing: 8) {
+                        Text(L10n.StatusItem.gap)
+                        Slider(value: Binding(
+                            get: { Double(settings.statusItemGap) },
+                            set: { settings.statusItemGap = Int($0.rounded()) }
+                        ), in: Double(StatusItemLayout.gapRange.lowerBound)...Double(StatusItemLayout.gapRange.upperBound), step: 1)
+                        .frame(width: 140)
+                        Text(L10n.StatusItem.points(settings.statusItemGap))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .frame(width: 36, alignment: .leading)
+                    }
+                }
+                Spacer()
+            }
+            Text(settings.statusItemLayout == .grouped ? L10n.StatusItem.layoutFooterGrouped : L10n.StatusItem.layoutFooterSeparate)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// The menu bar items exactly as they are drawn, updating live.
 private struct StatusItemPreview: View {
     @Environment(AppSettings.self) private var settings
@@ -111,13 +157,17 @@ private struct StatusItemPreview: View {
             Text(L10n.StatusItem.preview)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 6) {
+            HStack(spacing: Self.separateSpacing) {
                 Spacer()
-                ForEach(settings.visibleStatusItems) { entry in
-                    Image(nsImage: StatusItemRenderer.image(
-                        for: entry,
-                        values: StatusValues(metric: entry.metric, monitor: monitor, graph: true)
-                    ))
+                if settings.statusItemLayout == .grouped {
+                    Image(nsImage: StatusItemRenderer.groupImage(
+                        for: settings.visibleStatusItems.map { ($0, values(for: $0)) },
+                        gap: CGFloat(settings.statusItemGap)
+                    ).image)
+                } else {
+                    ForEach(settings.visibleStatusItems) { entry in
+                        Image(nsImage: StatusItemRenderer.image(for: entry, values: values(for: entry)))
+                    }
                 }
             }
             .frame(height: 22)
@@ -130,6 +180,13 @@ private struct StatusItemPreview: View {
         }
         .onAppear { updateSensors() }
         .onChange(of: settings.visibleStatusItems) { updateSensors() }
+    }
+
+    /// About the space macOS leaves between separate menu bar items.
+    private static let separateSpacing: CGFloat = 8
+
+    private func values(for entry: StatusItemEntry) -> StatusValues {
+        StatusValues(metric: entry.metric, monitor: monitor, graph: true)
     }
 
     /// The dashboard reads temperatures only while their preview is on screen.

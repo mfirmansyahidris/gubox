@@ -25,6 +25,12 @@ final class MetricStatusItem: NSObject {
     }
 
     var window: NSWindow? { item.button?.window }
+
+    /// The item's rectangle on screen.
+    var screenFrame: NSRect? {
+        guard let button = item.button, let window = button.window else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
     var button: NSStatusBarButton? { item.button }
 
     func remove() {
@@ -72,7 +78,7 @@ final class MetricStatusItem: NSObject {
     // The tracking area sends `mouseEntered:` / `mouseExited:` to its owner. The owner is
     // not a responder, so the Objective-C names must be spelled out.
     @objc(mouseEntered:) func mouseEntered(with event: NSEvent) {
-        hoverCard?.scheduleShow(for: self)
+        hoverCard?.scheduleShow(metric, owner: self) { [weak self] in self?.screenFrame }
     }
 
     @objc(mouseExited:) func mouseExited(with event: NSEvent) {

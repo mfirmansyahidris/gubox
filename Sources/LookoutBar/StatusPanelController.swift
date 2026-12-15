@@ -2,23 +2,34 @@ import AppKit
 import LookoutCore
 import LookoutKit
 
-/// Mini dashboard shown when the menu bar item is clicked, built with AppKit so the
-/// helper never loads SwiftUI. One custom view draws the tiles; the footer uses buttons.
+/// Mini dashboard shown when a menu bar item is clicked, built with AppKit so the
+/// helper never loads SwiftUI. Several metrics show as tiles; a single metric shows
+/// its details, as on the hover card. The footer uses buttons.
 @MainActor
 final class StatusPanelController: NSViewController {
     private let monitor: SystemMonitor
+    private let metrics: [StatusMetric]
     private let openDashboard: (_ section: String?) -> Void
     private let quit: () -> Void
     private let tiles = PanelTilesView()
+    private lazy var detail = HoverCardView(content: HoverContent(metric: metrics[0], monitor: monitor),
+                                            width: PanelTilesView.width, padding: 0, graphHeight: 48)
 
     init(monitor: SystemMonitor,
+         metrics: [StatusMetric],
          openDashboard: @escaping (_ section: String?) -> Void,
          quit: @escaping () -> Void) {
         self.monitor = monitor
+        self.metrics = metrics.isEmpty ? StatusPanelController.fallbackMetrics : metrics
         self.openDashboard = openDashboard
         self.quit = quit
         super.init(nibName: nil, bundle: nil)
     }
+
+    /// Shown when no metric is in the menu bar (only Lookout's icon is).
+    static let fallbackMetrics: [StatusMetric] = [.cpu, .memory, .network, .diskSpace]
+
+    private var showsDetail: Bool { metrics.count == 1 }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -44,12 +55,13 @@ final class StatusPanelController: NSViewController {
         let divider = NSBox()
         divider.boxType = .separator
 
-        let stack = NSStackView(views: [tiles, divider, footer])
+        let body: NSView = showsDetail ? detail : tiles
+        let stack = NSStackView(views: [body, divider, footer])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 12
         stack.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
-        for view in [tiles, divider, footer] {
+        for view in [body, divider, footer] {
             view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -28).isActive = true
         }
         stack.widthAnchor.constraint(equalToConstant: PanelTilesView.width + 28).isActive = true
@@ -61,7 +73,11 @@ final class StatusPanelController: NSViewController {
         // Stops by itself once the panel is gone: the body then reads nothing observable.
         ObservationLoop.run { [weak self] in
             guard let self else { return }
-            self.tiles.model = PanelModel(monitor: self.monitor)
+            if self.showsDetail {
+                self.detail.content = HoverContent(metric: self.metrics[0], monitor: self.monitor)
+            } else {
+                self.tiles.model = PanelModel(metrics: self.metrics, monitor: self.monitor)
+            }
         }
     }
 
@@ -72,37 +88,49 @@ final class StatusPanelController: NSViewController {
 
 /// Values the panel draws, copied from the monitor.
 struct PanelModel: Equatable {
+    struct Tile: Equatable {
+        var title: String
+        var value: String
+        var caption: String?
+        var series: [HoverContent.Series] = []
+        /// Drawn as a meter when the metric has no history (disk space).
+        var meter: Double?
+        var meterColor: NSColor = .clear
+    }
+
     var chip = ""
-    var cpu = 0.0
-    var cpuHistory: [Double] = []
-    var memory: Double?
-    var memoryHistory: [Double] = []
-    var download = 0.0
-    var upload = 0.0
-    var downloadHistory: [Double] = []
-    var uploadHistory: [Double] = []
-    var diskFree: UInt64?
-    var diskUsed: Double?
+    var tiles: [Tile] = []
 
     init() {}
 
     @MainActor
-    init(monitor: SystemMonitor) {
+    init(metrics: [StatusMetric], monitor: SystemMonitor) {
         chip = monitor.info.chip
-        cpu = monitor.cpu.total
-        cpuHistory = monitor.cpuHistory.values
-        memory = monitor.memory?.usedFraction
-        memoryHistory = monitor.memoryHistory.values
-        download = monitor.network.downloadPerSecond
-        upload = monitor.network.uploadPerSecond
-        downloadHistory = monitor.downloadHistory.values
-        uploadHistory = monitor.uploadHistory.values
-        diskFree = monitor.disk?.availableCapacity
-        diskUsed = monitor.disk?.usedFraction
+        tiles = metrics.map { Self.tile($0, monitor: monitor) }
+    }
+
+    @MainActor
+    private static func tile(_ metric: StatusMetric, monitor: SystemMonitor) -> Tile {
+        let content = HoverContent(metric: metric, monitor: monitor)
+        var tile = Tile(title: metric.title, value: content.value, series: content.series)
+        switch metric {
+        case .network:
+            tile.caption = "↑ " + Formatters.compactRate(monitor.network.uploadPerSecond)
+        case .diskActivity:
+            tile.caption = L10n.Disk.writeShort + " " + Formatters.compactRate(monitor.disk?.writePerSecond ?? 0)
+        case .diskSpace:
+            tile.value = monitor.disk.map { L10n.Disk.free(Formatters.storage($0.availableCapacity)) } ?? "–"
+            tile.caption = monitor.disk.map { Formatters.percent($0.usedFraction) }
+            tile.meter = monitor.disk?.usedFraction ?? 0
+            tile.meterColor = PaletteColor.disk
+        default:
+            break
+        }
+        return tile
     }
 }
 
-/// Header and the 2×2 grid of metric tiles, drawn directly.
+/// Header and a two-column grid of metric tiles, drawn directly.
 final class PanelTilesView: NSView {
     static let width: CGFloat = 312
     private static let headerHeight: CGFloat = 18
@@ -110,13 +138,18 @@ final class PanelTilesView: NSView {
     private static let gap: CGFloat = 8
 
     var model = PanelModel() {
-        didSet { if model != oldValue { needsDisplay = true } }
+        didSet {
+            guard model != oldValue else { return }
+            needsDisplay = true
+            if model.tiles.count != oldValue.tiles.count { invalidateIntrinsicContentSize() }
+        }
     }
 
     override var isFlipped: Bool { true }
 
     override var intrinsicContentSize: NSSize {
-        NSSize(width: Self.width, height: Self.headerHeight + 12 + Self.tileHeight * 2 + Self.gap)
+        let rows = CGFloat(max(1, (model.tiles.count + 1) / 2))
+        return NSSize(width: Self.width, height: Self.headerHeight + 12 + Self.tileHeight * rows + Self.gap * (rows - 1))
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -134,25 +167,14 @@ final class PanelTilesView: NSView {
                    width: tileWidth, height: Self.tileHeight)
         }
 
-        drawTile(tile(0, 0), title: L10n.Metric.cpu, value: Formatters.percent(model.cpu)) { rect in
-            drawLine(model.cpuHistory, maximum: 1, color: PaletteColor.cpu, in: rect)
-        }
-        drawTile(tile(1, 0), title: L10n.Metric.memory,
-                 value: model.memory.map(Formatters.percent) ?? "–") { rect in
-            drawLine(model.memoryHistory, maximum: 1, color: PaletteColor.memory, in: rect)
-        }
-        drawTile(tile(0, 1), title: L10n.Metric.network,
-                 value: "↓ " + Formatters.compactRate(model.download),
-                 caption: "↑ " + Formatters.compactRate(model.upload)) { rect in
-            let peak = (model.downloadHistory + model.uploadHistory).max() ?? 0
-            let maximum = peak > 0 ? peak * 1.15 : 1
-            drawLine(model.downloadHistory, maximum: maximum, color: PaletteColor.download, in: rect)
-            drawLine(model.uploadHistory, maximum: maximum, color: PaletteColor.upload, in: rect)
-        }
-        drawTile(tile(1, 1), title: L10n.Metric.disk,
-                 value: model.diskFree.map { L10n.Disk.free(Formatters.storage($0)) } ?? "–",
-                 caption: model.diskUsed.map(Formatters.percent)) { rect in
-            drawMeter(model.diskUsed ?? 0, color: PaletteColor.disk, in: rect)
+        for (index, item) in model.tiles.enumerated() {
+            drawTile(tile(index % 2, index / 2), title: item.title, value: item.value, caption: item.caption) { rect in
+                if let meter = item.meter {
+                    drawMeter(meter, color: item.meterColor, in: rect)
+                } else {
+                    drawSeries(item.series, in: rect)
+                }
+            }
         }
     }
 
@@ -192,18 +214,23 @@ final class PanelTilesView: NSView {
         (string as NSString).draw(in: rect, withAttributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
     }
 
-    /// Line graph that fills in from the right, over a faint baseline.
-    private func drawLine(_ values: [Double], maximum: Double, color: NSColor, in rect: NSRect) {
+    /// Line graphs that fill in from the right, over a faint baseline.
+    private func drawSeries(_ series: [HoverContent.Series], in rect: NSRect) {
         NSColor.quaternaryLabelColor.setFill()
         NSRect(x: rect.minX, y: rect.maxY - 1, width: rect.width, height: 1).fill()
-        guard values.count > 1 else { return }
+        for line in series where line.values.count > 1 {
+            drawLine(line.values, range: line.range, color: line.color, in: rect)
+        }
+    }
 
+    private func drawLine(_ values: [Double], range: ClosedRange<Double>, color: NSColor, in rect: NSRect) {
+        let span = max(range.upperBound - range.lowerBound, .ulpOfOne)
         let slots = CGFloat(SystemMonitor.historyLength - 1)
         let offset = CGFloat(SystemMonitor.historyLength - values.count)
         let path = NSBezierPath()
         for (index, value) in values.enumerated() {
             let x = rect.minX + (CGFloat(index) + offset) / slots * rect.width
-            let y = rect.maxY - CGFloat(min(max(value / maximum, 0), 1)) * rect.height
+            let y = rect.maxY - CGFloat(min(max((value - range.lowerBound) / span, 0), 1)) * rect.height
             index == 0 ? path.move(to: NSPoint(x: x, y: y)) : path.line(to: NSPoint(x: x, y: y))
         }
         path.lineWidth = 1.5

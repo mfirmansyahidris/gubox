@@ -28,6 +28,12 @@ struct StatusItemDetailForm: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                Picker(L10n.StatusItem.textSize, selection: binding(\.textSize)) {
+                    Text(L10n.StatusItem.textSizeAutomatic).tag(Int?.none)
+                    ForEach(StatusItemConfig.textSizes, id: \.self) { size in
+                        Text(L10n.StatusItem.points(size)).tag(Int?.some(size))
+                    }
+                }
                 Picker(L10n.StatusItem.hover, selection: binding(\.hover)) {
                     ForEach(StatusHoverStyle.allCases) { style in
                         Text(style.title).tag(style)

@@ -18,13 +18,16 @@ System data comes straight from Mach, `sysctl` and IOKit.
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
 
-Each metric is its own menu bar item. In Settings → Menu bar item, with a live preview:
+Metrics show together in one menu bar item (the default, with a gap you set) or as
+separate items. Grouped, one click shows every metric in the mini dashboard; separate,
+each item can sit anywhere in the menu bar and opens a panel for its own metric. In
+Settings → Menu bar item, with a live preview:
 
 - add items from a catalog: CPU, memory, network, disk activity (read/write speed),
   disk space, and chip, SSD and battery temperature
-- drag to reorder, or hold ⌘ and drag the items in the menu bar itself; both stay in sync
+- drag to reorder; separate items can also be ⌘-dragged in the menu bar, and both stay in sync
 - per item: label, number, visualization (none, ring, graph, bars or pie, as the
-  metric allows), size, what appears on hover (nothing, a tooltip or a detail card),
+  metric allows), size, text size, what appears on hover (nothing, a tooltip or a detail card),
   number and visualization colors, left and right margins
 - a threshold (percentage, speed or °C); above it the visualization switches to a
   warning color
