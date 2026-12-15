@@ -69,12 +69,13 @@ final class MetricStatusItem: NSObject {
         }
     }
 
-    // The tracking area sends these to its owner, which need not be a responder.
-    @objc func mouseEntered(with event: NSEvent) {
+    // The tracking area sends `mouseEntered:` / `mouseExited:` to its owner. The owner is
+    // not a responder, so the Objective-C names must be spelled out.
+    @objc(mouseEntered:) func mouseEntered(with event: NSEvent) {
         hoverCard?.scheduleShow(for: self)
     }
 
-    @objc func mouseExited(with event: NSEvent) {
+    @objc(mouseExited:) func mouseExited(with event: NSEvent) {
         hoverCard?.hide(for: self)
     }
 }
