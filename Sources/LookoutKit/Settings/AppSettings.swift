@@ -4,26 +4,28 @@ import Observation
 /// User preferences, persisted in `UserDefaults`.
 @MainActor
 @Observable
-final class AppSettings {
-    var appearance: AppearanceMode {
+public final class AppSettings {
+    public var appearance: AppearanceMode {
         didSet {
-            defaults.set(appearance.rawValue, forKey: Keys.appearance)
             applyAppearance()
+            persist { $0.set(appearance.rawValue, forKey: Keys.appearance) }
         }
     }
 
-    var refreshInterval: RefreshInterval {
-        didSet { defaults.set(refreshInterval.rawValue, forKey: Keys.refreshInterval) }
+    public var refreshInterval: RefreshInterval {
+        didSet { persist { $0.set(refreshInterval.rawValue, forKey: Keys.refreshInterval) } }
     }
 
     /// Menu bar settings per metric. Missing entries use `StatusItemConfig.defaults(for:)`.
-    private(set) var statusItemConfigs: [StatusMetric: StatusItemConfig] {
-        didSet { saveStatusItemConfigs() }
+    public private(set) var statusItemConfigs: [StatusMetric: StatusItemConfig] {
+        didSet { persist(saveStatusItemConfigs) }
     }
 
     @ObservationIgnored private let defaults: UserDefaults
+    /// Set while reading back changes another process made, so they are not written again.
+    @ObservationIgnored private var isReloading = false
 
-    init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = LookoutProcess.sharedDefaults) {
         self.defaults = defaults
         appearance = defaults.string(forKey: Keys.appearance)
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
@@ -32,28 +34,49 @@ final class AppSettings {
         statusItemConfigs = Self.loadStatusItemConfigs(from: defaults)
     }
 
-    func statusConfig(for metric: StatusMetric) -> StatusItemConfig {
+    public func statusConfig(for metric: StatusMetric) -> StatusItemConfig {
         statusItemConfigs[metric] ?? .defaults(for: metric)
     }
 
-    func updateStatusConfig(for metric: StatusMetric, _ change: (inout StatusItemConfig) -> Void) {
+    public func updateStatusConfig(for metric: StatusMetric, _ change: (inout StatusItemConfig) -> Void) {
         var config = statusConfig(for: metric)
         change(&config)
         statusItemConfigs[metric] = config
     }
 
-    func resetStatusConfig(for metric: StatusMetric) {
+    public func resetStatusConfig(for metric: StatusMetric) {
         statusItemConfigs[metric] = nil
     }
 
     /// Metrics shown in the menu bar, in display order, with their settings.
-    var visibleStatusItems: [(metric: StatusMetric, config: StatusItemConfig)] {
+    public var visibleStatusItems: [(metric: StatusMetric, config: StatusItemConfig)] {
         StatusMetric.allCases
             .map { ($0, statusConfig(for: $0)) }
             .filter { $0.1.isVisible && $0.1.hasContent(for: $0.0) }
     }
 
-    private func saveStatusItemConfigs() {
+    /// Reads every value again. Helpers call this when the dashboard reports a change.
+    public func reload() {
+        isReloading = true
+        defer { isReloading = false }
+        appearance = defaults.string(forKey: Keys.appearance)
+            .flatMap(AppearanceMode.init(rawValue:)) ?? .system
+        refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
+            ?? .oneSecond
+        let configs = Self.loadStatusItemConfigs(from: defaults)
+        if configs != statusItemConfigs {
+            statusItemConfigs = configs
+        }
+    }
+
+    /// Writes a change and tells the other Lookout processes about it.
+    private func persist(_ write: (UserDefaults) -> Void) {
+        guard !isReloading else { return }
+        write(defaults)
+        LookoutMessage.settingsChanged.post()
+    }
+
+    private func saveStatusItemConfigs(to defaults: UserDefaults) {
         let keyed = Dictionary(uniqueKeysWithValues: statusItemConfigs.map { ($0.key.rawValue, $0.value) })
         if let data = try? JSONEncoder().encode(keyed) {
             defaults.set(data, forKey: Keys.statusItemConfigs)
@@ -75,7 +98,7 @@ final class AppSettings {
     }
 
     /// Applies the appearance to every window of the app.
-    func applyAppearance() {
+    public func applyAppearance() {
         NSApp?.appearance = appearance.nsAppearance
     }
 
@@ -86,14 +109,14 @@ final class AppSettings {
     }
 }
 
-enum AppearanceMode: String, CaseIterable, Identifiable {
+public enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
     case system
     case light
     case dark
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
-    var title: String {
+    public var title: String {
         switch self {
         case .system: L10n.Settings.appearanceSystem
         case .light: L10n.Settings.appearanceLight
@@ -101,7 +124,7 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
         }
     }
 
-    var nsAppearance: NSAppearance? {
+    public var nsAppearance: NSAppearance? {
         switch self {
         case .system: nil
         case .light: NSAppearance(named: .aqua)
@@ -110,12 +133,12 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
-enum RefreshInterval: Int, CaseIterable, Identifiable {
+public enum RefreshInterval: Int, CaseIterable, Identifiable, Sendable {
     case oneSecond = 1
     case twoSeconds = 2
     case fiveSeconds = 5
 
-    var id: Int { rawValue }
-    var duration: Duration { .seconds(rawValue) }
-    var title: String { L10n.Settings.seconds(rawValue) }
+    public var id: Int { rawValue }
+    public var duration: Duration { .seconds(rawValue) }
+    public var title: String { L10n.Settings.seconds(rawValue) }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import LookoutKit
 import SwiftUI
 
 /// All options for one metric in the menu bar item.

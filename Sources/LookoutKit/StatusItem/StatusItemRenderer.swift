@@ -8,26 +8,26 @@ import AppKit
 /// bar icons stay put. Colors resolve when the image is drawn, so the item follows
 /// the menu bar's own light or dark appearance.
 @MainActor
-enum StatusItemRenderer {
+public enum StatusItemRenderer {
     private static let height: CGFloat = 22
     nonisolated private static let partSpacing: CGFloat = 4
     nonisolated private static let graphWidth: CGFloat = 34
     nonisolated private static let gaugeDiameter: CGFloat = 15
 
     /// The item's image: the drawn metrics, or the Lookout icon when none are shown.
-    static func render(items: [(metric: StatusMetric, config: StatusItemConfig)], snapshot: StatusSnapshot) -> NSImage {
+    public static func render(items: [(metric: StatusMetric, config: StatusItemConfig)], snapshot: StatusSnapshot) -> NSImage {
         guard !items.isEmpty else { return icon }
         return image(items: items, snapshot: snapshot)
     }
 
-    static var icon: NSImage {
+    public static var icon: NSImage {
         let symbol = NSImage(systemSymbolName: "gauge.with.dots.needle.67percent",
                              accessibilityDescription: L10n.App.name) ?? NSImage()
         symbol.isTemplate = true
         return symbol
     }
 
-    static func image(items: [(metric: StatusMetric, config: StatusItemConfig)], snapshot: StatusSnapshot) -> NSImage {
+    public static func image(items: [(metric: StatusMetric, config: StatusItemConfig)], snapshot: StatusSnapshot) -> NSImage {
         let segments = items.map { segment(for: $0.metric, config: $0.config, snapshot: snapshot) }
         let width = segments.reduce(0) { $0 + $1.width }
 
@@ -294,7 +294,7 @@ private enum Text {
 }
 
 extension PaletteColor {
-    static func color(for metric: StatusMetric) -> NSColor {
+    public static func color(for metric: StatusMetric) -> NSColor {
         switch metric {
         case .cpu: cpu
         case .memory: memory

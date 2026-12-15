@@ -1,3 +1,5 @@
+import LookoutKit
+
 /// How a metric card draws its value. Each card supports a subset of these.
 enum MetricDisplayStyle: String, CaseIterable, Identifiable {
     case number

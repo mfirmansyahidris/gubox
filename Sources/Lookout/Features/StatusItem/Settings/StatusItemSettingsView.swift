@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Menu bar item settings: a live preview, the list of metrics, and the selected metric's options.

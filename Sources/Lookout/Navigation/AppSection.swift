@@ -1,3 +1,5 @@
+import LookoutKit
+
 /// Every page reachable from the sidebar. Add a case here to register a new feature.
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case home

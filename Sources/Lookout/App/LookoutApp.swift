@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// The dashboard window and menu bar item are managed in AppKit (see `AppEnvironment`)

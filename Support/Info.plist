@@ -7,13 +7,13 @@
 	<key>CFBundleAllowMixedLocalizations</key>
 	<true/>
 	<key>CFBundleExecutable</key>
-	<string>Lookout</string>
+	<string>$(EXECUTABLE)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(BUNDLE_ID)</string>
 	<key>CFBundleName</key>
-	<string>Lookout</string>
+	<string>$(NAME)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Lookout</string>
+	<string>$(NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -26,6 +26,8 @@
 	<string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>LSUIElement</key>
+	<$(UI_ELEMENT)/>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

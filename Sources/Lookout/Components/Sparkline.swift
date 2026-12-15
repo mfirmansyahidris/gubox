@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// One line in a `Sparkline`.

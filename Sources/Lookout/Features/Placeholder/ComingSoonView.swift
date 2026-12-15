@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Shown for features that are listed but not built yet.

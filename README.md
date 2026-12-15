@@ -29,8 +29,28 @@ The menu bar item is configured per metric in Settings → Menu bar item, with a
 
 Clicking the item opens a mini dashboard.
 
-Closing the dashboard keeps Lookout running in the menu bar without a Dock icon.
-The dashboard window is released when closed, so menu-bar-only use stays light.
+## Processes
+
+Lookout is not one long-running app. Each feature that has to keep running is its
+own small process, and the dashboard runs only while you use it:
+
+| Process | Built with | Runs | Memory |
+|---|---|---|---|
+| `Lookout.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
+| `LookoutBar.app` (menu bar item, panel) | AppKit only | always | ~11 MB |
+
+Opening Lookout starts the helpers it needs. Closing the dashboard quits it
+entirely; the menu bar item keeps running. Quit in the menu bar panel quits
+everything. Settings are stored in the dashboard's defaults domain, and the
+dashboard tells the helpers when they change (a distributed notification), so the
+menu bar item updates immediately.
+
+Helpers live inside the dashboard bundle:
+
+```
+Lookout.app
+└─ Contents/Library/LoginItems/LookoutBar.app
+```
 
 Light and dark appearance are supported, following the system or set in Settings.
 
@@ -58,15 +78,22 @@ Sources/
     Readers/              Mach, sysctl and IOKit readers
     Calculations/         Pure math (CPU load, rates), unit tested
     Support/              History buffer, sysctl helpers
-  Lookout/                SwiftUI app
-    App/                  Entry point, app delegate, composition root, dashboard window
+  LookoutKit/             Shared by every process, AppKit only (never SwiftUI)
+    Settings/             AppSettings, synced between processes
+    Monitoring/           SystemMonitor, the shared sampler
+    Processes/            Process identities and inter-process messages
+    StatusItem/           Menu bar item config, snapshot and renderer
+    Design/ Formatting/ Localization/ Support/
+    Resources/            <lang>.lproj/Localizable.strings
+  LookoutBar/             Menu bar helper: status item and AppKit panel
+  Lookout/                Dashboard app (SwiftUI)
+    App/                  Entry point, composition root, dashboard window, helper launcher
     Navigation/           Sidebar, sections, root split view
     Features/             One folder per feature (Home, System, Settings, ...)
     Components/           Reusable views: MetricCard, RingGauge, Sparkline, BarMeter, CoreGrid
-    Core/                 Design tokens, formatting, settings, localization
-    Resources/            <lang>.lproj/Localizable.strings
+    Core/                 SwiftUI design tokens and layout
 Tests/LookoutCoreTests/   Swift Testing unit tests
-Scripts/bundle-app.sh     Wraps the release binary into Lookout.app
+Scripts/bundle-app.sh     Assembles Lookout.app with the helpers inside
 Support/Info.plist        App bundle Info.plist template
 ```
 
@@ -78,7 +105,7 @@ Support/Info.plist        App bundle Info.plist template
 
 ## Localization
 
-All UI text is in `Sources/Lookout/Resources/en.lproj/Localizable.strings` and is
+All UI text is in `Sources/LookoutKit/Resources/en.lproj/Localizable.strings` and is
 read through the typed `L10n` namespaces. Code never contains user-facing strings.
 
 To add a language:
@@ -89,8 +116,10 @@ To add a language:
 
 ## Efficiency
 
-- One shared sampler for all metrics.
-- The dashboard window and the menu bar panel exist only while open.
+- Always-running parts are separate AppKit-only processes; SwiftUI is loaded only
+  by the dashboard, which quits when closed.
+- One shared sampler for all metrics in each process.
+- The menu bar panel exists only while open.
 - The menu bar item has fixed-width slots and is redrawn only when a value changes.
 - Refresh interval of 1, 2 or 5 seconds, with timer tolerance so macOS can coalesce wake-ups.
 - Disk capacity is refreshed every 10 samples; throughput every sample.

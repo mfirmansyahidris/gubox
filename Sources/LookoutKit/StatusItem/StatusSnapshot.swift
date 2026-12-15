@@ -2,31 +2,31 @@ import LookoutCore
 
 /// Values the menu bar item draws, copied out of the monitor so drawing never touches live state.
 /// Equatable, so the item is redrawn only when something visible changed.
-struct StatusSnapshot: Equatable, Sendable {
+public struct StatusSnapshot: Equatable, Sendable {
     /// Bars in the CPU history bars.
-    static let historyBars = 8
+    public static let historyBars = 8
     /// Samples in a menu bar line graph.
-    static let graphSamples = 20
+    public static let graphSamples = 20
 
-    var cpuTotal: Double = 0
-    var cpuUser: Double = 0
-    var cpuSystem: Double = 0
-    var cpuHistory: [Double] = []
-    var memoryUsed: Double = 0
-    var memoryApp: Double = 0
-    var memoryWired: Double = 0
-    var memoryCompressed: Double = 0
-    var memoryHistory: [Double] = []
-    var download: Double = 0
-    var upload: Double = 0
-    var downloadHistory: [Double] = []
-    var uploadHistory: [Double] = []
-    var diskUsed: Double = 0
+    public var cpuTotal: Double = 0
+    public var cpuUser: Double = 0
+    public var cpuSystem: Double = 0
+    public var cpuHistory: [Double] = []
+    public var memoryUsed: Double = 0
+    public var memoryApp: Double = 0
+    public var memoryWired: Double = 0
+    public var memoryCompressed: Double = 0
+    public var memoryHistory: [Double] = []
+    public var download: Double = 0
+    public var upload: Double = 0
+    public var downloadHistory: [Double] = []
+    public var uploadHistory: [Double] = []
+    public var diskUsed: Double = 0
 
     /// - Parameter graphs: copy histories for line graphs. Off when no graph is shown,
     ///   so the item is redrawn only when its displayed values change.
     @MainActor
-    init(monitor: SystemMonitor, graphs: Bool) {
+    public init(monitor: SystemMonitor, graphs: Bool) {
         cpuTotal = monitor.cpu.total
         cpuUser = monitor.cpu.user
         cpuSystem = monitor.cpu.system
@@ -52,7 +52,7 @@ struct StatusSnapshot: Equatable, Sendable {
     }
 
     /// Share used for ring, bars, pie and thresholds. Network has none.
-    func fraction(for metric: StatusMetric) -> Double {
+    public func fraction(for metric: StatusMetric) -> Double {
         switch metric {
         case .cpu: cpuTotal
         case .memory: memoryUsed
@@ -62,7 +62,7 @@ struct StatusSnapshot: Equatable, Sendable {
     }
 
     /// Whether the metric is above its threshold (download speed for network).
-    func exceedsThreshold(_ config: StatusItemConfig, for metric: StatusMetric) -> Bool {
+    public func exceedsThreshold(_ config: StatusItemConfig, for metric: StatusMetric) -> Bool {
         guard config.thresholdEnabled else { return false }
         return metric.usesRateThreshold ? download >= config.threshold : fraction(for: metric) >= config.threshold
     }

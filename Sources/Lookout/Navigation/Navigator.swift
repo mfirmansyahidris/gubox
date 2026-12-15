@@ -1,3 +1,4 @@
+import LookoutKit
 import Observation
 
 /// Selected dashboard section, shared so the menu bar panel can open a specific page.

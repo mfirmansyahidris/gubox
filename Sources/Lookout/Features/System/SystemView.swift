@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Detail page for system monitoring: one card per metric, each with its own display style.

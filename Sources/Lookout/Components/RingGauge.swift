@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Circular gauge for a 0...1 value with the percentage in the middle.

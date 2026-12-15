@@ -1,6 +1,8 @@
 import AppKit
+import LookoutKit
 
-/// Composition root: creates the shared models and the AppKit controllers that use them.
+/// Composition root of the dashboard app. The dashboard runs only while its window is
+/// open; the menu bar item lives in the LookoutBar helper, which this app starts.
 @MainActor
 final class AppEnvironment {
     let settings = AppSettings()
@@ -8,19 +10,32 @@ final class AppEnvironment {
     let navigator = Navigator()
 
     private(set) lazy var dashboard = DashboardWindowController(environment: self)
-    private(set) lazy var statusItem = StatusItemController(environment: self)
+    private var observers: [NSObjectProtocol] = []
 
     func start() {
         settings.applyAppearance()
 
-        // Sampling runs for the life of the app because the menu bar item shows live values.
         ObservationLoop.run { [weak self] in
             guard let self else { return }
             self.monitor.interval = self.settings.refreshInterval.duration
         }
         monitor.start()
 
-        statusItem.install()
-        dashboard.show()
+        observers = [
+            LookoutMessage.showDashboard.observe { [weak self] section in
+                self?.dashboard.show(section: section.flatMap(AppSection.init(rawValue:)))
+            },
+            LookoutMessage.quitAll.observe { _ in NSApp.terminate(nil) }
+        ]
+
+        HelperLauncher.startMenuBarHelper()
+        dashboard.show(section: Self.requestedSection)
+    }
+
+    /// `--section <name>`, passed by a helper that launched the dashboard.
+    private static var requestedSection: AppSection? {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "--section"), index + 1 < arguments.count else { return nil }
+        return AppSection(rawValue: arguments[index + 1])
     }
 }

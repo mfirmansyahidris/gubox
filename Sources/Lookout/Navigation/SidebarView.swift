@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 struct SidebarView: View {

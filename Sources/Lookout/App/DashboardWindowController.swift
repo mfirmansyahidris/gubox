@@ -1,11 +1,11 @@
 import AppKit
+import LookoutKit
 import SwiftUI
 
-/// Creates the dashboard window on demand and destroys it when closed, so a
-/// menu-bar-only session does not keep the dashboard's views and buffers in memory.
-/// The Dock icon is shown only while the window exists.
+/// Creates the dashboard window. Closing it quits the dashboard process, which is
+/// how its SwiftUI views and buffers leave memory.
 @MainActor
-final class DashboardWindowController: NSObject, NSWindowDelegate {
+final class DashboardWindowController: NSObject {
     private unowned let environment: AppEnvironment
     private var window: NSWindow?
 
@@ -20,18 +20,8 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
         let window = window ?? makeWindow()
         self.window = window
 
-        NSApp.setActivationPolicy(.regular)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        // Release after AppKit finishes closing, then leave the Dock.
-        Task { @MainActor in
-            self.window?.contentViewController = nil
-            self.window = nil
-            NSApp.setActivationPolicy(.accessory)
-        }
     }
 
     private func makeWindow() -> NSWindow {
@@ -48,7 +38,6 @@ final class DashboardWindowController: NSObject, NSWindowDelegate {
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.title = L10n.App.name
         window.isReleasedWhenClosed = false
-        window.delegate = self
         window.setContentSize(NSSize(width: 1000, height: 680))
         if !window.setFrameUsingName(Self.frameName) {
             window.center()

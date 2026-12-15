@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Main window: sidebar on the left, the selected section on the right.

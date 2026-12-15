@@ -1,4 +1,5 @@
 import AppKit
+import LookoutKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -8,9 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         environment.start()
     }
 
-    /// Closing the dashboard keeps Lookout running in the menu bar.
+    /// Closing the dashboard quits this process entirely; the menu bar helper keeps running.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
+        true
     }
 
     /// Opening Lookout again (Finder, Spotlight) brings the dashboard back.

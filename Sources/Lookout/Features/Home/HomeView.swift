@@ -1,4 +1,5 @@
 import LookoutCore
+import LookoutKit
 import SwiftUI
 
 /// Dashboard: a compact live overview plus a tile for every feature.

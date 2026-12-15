@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// One colored part of a `BarMeter`.

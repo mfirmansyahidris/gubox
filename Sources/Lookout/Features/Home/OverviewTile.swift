@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Compact live metric on the home page: value, caption and a small graph.

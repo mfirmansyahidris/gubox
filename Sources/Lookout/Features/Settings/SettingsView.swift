@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Settings, split into tabs like a standard macOS settings window.

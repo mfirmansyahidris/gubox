@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Label on the left, value on the right, with an optional color dot.

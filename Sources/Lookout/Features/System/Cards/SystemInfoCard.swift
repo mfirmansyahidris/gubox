@@ -1,4 +1,5 @@
 import Foundation
+import LookoutKit
 import SwiftUI
 
 struct SystemInfoCard: View {

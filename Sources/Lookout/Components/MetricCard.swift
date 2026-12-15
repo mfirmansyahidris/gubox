@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Card shell for a metric: title, a display style menu and the content.

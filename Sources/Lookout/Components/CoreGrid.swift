@@ -1,3 +1,4 @@
+import LookoutKit
 import SwiftUI
 
 /// Heat grid with one cell per logical core. Darker cells are busier.

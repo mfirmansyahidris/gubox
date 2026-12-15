@@ -2,7 +2,7 @@ import Foundation
 
 /// Locale-aware formatting for every number shown in the UI.
 @MainActor
-enum Formatters {
+public enum Formatters {
     private static let memoryBytes: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .memory
@@ -23,25 +23,25 @@ enum Formatters {
         return formatter
     }()
 
-    static func percent(_ fraction: Double) -> String {
+    public static func percent(_ fraction: Double) -> String {
         fraction.formatted(.percent.precision(.fractionLength(0)))
     }
 
-    static func memory(_ bytes: UInt64) -> String {
+    public static func memory(_ bytes: UInt64) -> String {
         memoryBytes.string(fromByteCount: Int64(clamping: bytes))
     }
 
-    static func storage(_ bytes: UInt64) -> String {
+    public static func storage(_ bytes: UInt64) -> String {
         fileBytes.string(fromByteCount: Int64(clamping: bytes))
     }
 
-    static func rate(_ bytesPerSecond: Double) -> String {
+    public static func rate(_ bytesPerSecond: Double) -> String {
         let bytes = Int64(max(0, bytesPerSecond.rounded()))
         return L10n.Unit.perSecond(fileBytes.string(fromByteCount: bytes))
     }
 
     /// Short, bounded-width rate for the menu bar: at most three digits, KB/s minimum.
-    static func compactRate(_ bytesPerSecond: Double) -> String {
+    public static func compactRate(_ bytesPerSecond: Double) -> String {
         let units = ["KB/s", "MB/s", "GB/s"]
         var value = max(0, bytesPerSecond) / 1_000
         var unit = 0
@@ -56,9 +56,9 @@ enum Formatters {
     }
 
     /// The widest string `compactRate` can return, used to size fixed slots.
-    static let widestCompactRate = "999 MB/s"
+    public static let widestCompactRate = "999 MB/s"
 
-    static func duration(_ seconds: TimeInterval) -> String {
+    public static func duration(_ seconds: TimeInterval) -> String {
         uptime.string(from: seconds) ?? ""
     }
 }

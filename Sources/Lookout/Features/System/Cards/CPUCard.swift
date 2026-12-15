@@ -1,4 +1,5 @@
 import LookoutCore
+import LookoutKit
 import SwiftUI
 
 struct CPUCard: View {

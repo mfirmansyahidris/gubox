@@ -6,7 +6,8 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Lookout", targets: ["Lookout"])
+        .executable(name: "Lookout", targets: ["Lookout"]),
+        .executable(name: "LookoutBar", targets: ["LookoutBar"])
     ],
     targets: [
         // Platform-level readers and pure models. No UI, no resources.
@@ -14,12 +15,25 @@ let package = Package(
             name: "LookoutCore",
             path: "Sources/LookoutCore"
         ),
-        // The SwiftUI application: features, design system and localized strings.
+        // Shared by every Lookout process: settings, sampling, formatting, colors,
+        // localized strings and the menu bar renderer. AppKit only, never SwiftUI.
+        .target(
+            name: "LookoutKit",
+            dependencies: ["LookoutCore"],
+            path: "Sources/LookoutKit",
+            resources: [.process("Resources")]
+        ),
+        // The dashboard and settings window (SwiftUI). Runs only while its window is open.
         .executableTarget(
             name: "Lookout",
-            dependencies: ["LookoutCore"],
-            path: "Sources/Lookout",
-            resources: [.process("Resources")]
+            dependencies: ["LookoutCore", "LookoutKit"],
+            path: "Sources/Lookout"
+        ),
+        // Menu bar helper: a small AppKit-only agent that keeps running in the background.
+        .executableTarget(
+            name: "LookoutBar",
+            dependencies: ["LookoutCore", "LookoutKit"],
+            path: "Sources/LookoutBar"
         ),
         .testTarget(
             name: "LookoutCoreTests",

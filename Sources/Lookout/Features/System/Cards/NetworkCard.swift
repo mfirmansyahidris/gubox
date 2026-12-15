@@ -1,4 +1,5 @@
 import LookoutCore
+import LookoutKit
 import SwiftUI
 
 /// Network has no natural maximum, so it offers number and graph styles only.
