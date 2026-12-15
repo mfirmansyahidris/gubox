@@ -101,12 +101,34 @@
 
 /* Menu bar item */
 "statusItem.title" = "Menu bar item";
-"statusItem.style" = "Style";
-"statusItem.style.icon" = "Icon";
-"statusItem.style.text" = "Text";
-"statusItem.style.stacked" = "Stacked";
-"statusItem.style.pie" = "Pie";
-"statusItem.footer" = "Choose what the menu bar shows. Network has no pie, so it appears as speeds. With nothing selected, only the icon is shown.";
+"statusItem.show" = "Show in menu bar";
+"statusItem.footer" = "Switch on the items to show. With none on, only the Lookout icon appears.";
+"statusItem.preview" = "Preview";
+"statusItem.content" = "Content";
+"statusItem.showLabel" = "Label";
+"statusItem.showNumber" = "Number";
+"statusItem.visualization" = "Visualization";
+"statusItem.viz.none" = "None";
+"statusItem.viz.ring" = "Ring";
+"statusItem.viz.graph" = "Graph";
+"statusItem.viz.bars" = "Bars";
+"statusItem.viz.pie" = "Pie";
+"statusItem.colors" = "Colors";
+"statusItem.numberColor" = "Number color";
+"statusItem.visualizationColor" = "Visualization color";
+"statusItem.defaultColor" = "Default";
+"statusItem.useDefault" = "Use default";
+"statusItem.spacing" = "Spacing";
+"statusItem.leadingMargin" = "Left margin";
+"statusItem.trailingMargin" = "Right margin";
+"statusItem.points" = "%d pt";
+"statusItem.threshold" = "Threshold";
+"statusItem.warnAbove" = "Warn above threshold";
+"statusItem.thresholdValue" = "Threshold";
+"statusItem.warningColor" = "Warning color";
+"statusItem.thresholdFooter" = "When the value reaches the threshold, the visualization switches to the warning color.";
+"statusItem.thresholdFooterNetwork" = "When the download speed reaches the threshold, the graph switches to the warning color.";
+"statusItem.reset" = "Reset to defaults";
 "statusItem.label.cpu" = "CPU";
 "statusItem.label.memory" = "RAM";
 "statusItem.label.network" = "NET";
@@ -118,6 +140,7 @@
 "panel.quit" = "Quit";
 
 /* Settings */
+"settings.tab.general" = "General";
 "settings.appearance" = "Appearance";
 "settings.appearance.system" = "System";
 "settings.appearance.light" = "Light";

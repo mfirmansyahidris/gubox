@@ -18,9 +18,16 @@ System data comes straight from Mach, `sysctl` and IOKit.
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
 
-The menu bar item has four styles: icon, text, stacked (with a CPU history graph)
-and pie (one colored wedge per part, such as user and system CPU time). Choose the
-style and which metrics appear in Settings. Clicking it opens a mini dashboard.
+The menu bar item is configured per metric in Settings → Menu bar item, with a live preview:
+
+- show or hide the metric, its label and its number
+- visualization: none, ring, graph, bars or pie (pie has one colored wedge per part)
+- number color and visualization color, or the adaptive defaults
+- left and right margin
+- a threshold (a percentage, or download speed for network); above it the
+  visualization switches to a warning color
+
+Clicking the item opens a mini dashboard.
 
 Closing the dashboard keeps Lookout running in the menu bar without a Dock icon.
 The dashboard window is released when closed, so menu-bar-only use stays light.

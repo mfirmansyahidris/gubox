@@ -8,7 +8,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private unowned let environment: AppEnvironment
     private var item: NSStatusItem?
     private var popover: NSPopover?
-    private var lastRender: (style: StatusItemStyle, metrics: [StatusMetric], snapshot: StatusSnapshot)?
+    private var lastRender: (metrics: [StatusMetric], configs: [StatusItemConfig], snapshot: StatusSnapshot)?
 
     init(environment: AppEnvironment) {
         self.environment = environment
@@ -30,25 +30,17 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     // MARK: - Rendering
 
     private func render() {
-        let settings = environment.settings
-        let style = settings.statusItemStyle
-        let metrics = settings.orderedStatusMetrics
-        let snapshot = StatusSnapshot(monitor: environment.monitor)
+        let items = environment.settings.visibleStatusItems
+        let metrics = items.map(\.metric)
+        let configs = items.map(\.config)
+        let showsGraph = items.contains { $0.config.resolvedVisualization(for: $0.metric) == .graph }
+        let snapshot = StatusSnapshot(monitor: environment.monitor, graphs: showsGraph)
 
-        if let lastRender, lastRender.style == style, lastRender.metrics == metrics, lastRender.snapshot == snapshot {
+        if let lastRender, lastRender.metrics == metrics, lastRender.configs == configs, lastRender.snapshot == snapshot {
             return
         }
-        lastRender = (style, metrics, snapshot)
-
-        guard let button = item?.button else { return }
-        if style == .icon || metrics.isEmpty {
-            let symbol = NSImage(systemSymbolName: "gauge.with.dots.needle.67percent",
-                                 accessibilityDescription: L10n.App.name)
-            symbol?.isTemplate = true
-            button.image = symbol
-        } else {
-            button.image = StatusItemRenderer.image(style: style, metrics: metrics, snapshot: snapshot)
-        }
+        lastRender = (metrics, configs, snapshot)
+        item?.button?.image = StatusItemRenderer.render(items: items, snapshot: snapshot)
     }
 
     // MARK: - Panel

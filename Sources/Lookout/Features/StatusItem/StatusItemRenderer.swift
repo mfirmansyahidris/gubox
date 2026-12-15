@@ -1,25 +1,41 @@
 import AppKit
 
-/// Draws the menu bar item for every style except `.icon`.
+/// Draws the menu bar item from the per-metric settings.
 ///
-/// Each metric is a segment with a fixed width measured from the widest possible
-/// value, so the item never changes width as numbers change and neighbouring menu
+/// Each metric becomes one segment: left margin, label, visualization, number,
+/// right margin. Every part has a fixed width measured from the widest value it can
+/// show, so the item never changes width as numbers change and neighbouring menu
 /// bar icons stay put. Colors resolve when the image is drawn, so the item follows
 /// the menu bar's own light or dark appearance.
 @MainActor
 enum StatusItemRenderer {
     private static let height: CGFloat = 22
-    private static let segmentGap: CGFloat = 9
+    nonisolated private static let partSpacing: CGFloat = 4
+    nonisolated private static let graphWidth: CGFloat = 34
+    nonisolated private static let gaugeDiameter: CGFloat = 15
 
-    static func image(style: StatusItemStyle, metrics: [StatusMetric], snapshot: StatusSnapshot) -> NSImage {
-        let segments = metrics.map { segment(for: $0, style: style, snapshot: snapshot) }
-        let width = segments.reduce(0) { $0 + $1.width } + segmentGap * CGFloat(max(segments.count - 1, 0))
+    /// The item's image: the drawn metrics, or the Lookout icon when none are shown.
+    static func render(items: [(metric: StatusMetric, config: StatusItemConfig)], snapshot: StatusSnapshot) -> NSImage {
+        guard !items.isEmpty else { return icon }
+        return image(items: items, snapshot: snapshot)
+    }
 
-        let image = NSImage(size: NSSize(width: ceil(width), height: height), flipped: false) { rect in
+    static var icon: NSImage {
+        let symbol = NSImage(systemSymbolName: "gauge.with.dots.needle.67percent",
+                             accessibilityDescription: L10n.App.name) ?? NSImage()
+        symbol.isTemplate = true
+        return symbol
+    }
+
+    static func image(items: [(metric: StatusMetric, config: StatusItemConfig)], snapshot: StatusSnapshot) -> NSImage {
+        let segments = items.map { segment(for: $0.metric, config: $0.config, snapshot: snapshot) }
+        let width = segments.reduce(0) { $0 + $1.width }
+
+        let image = NSImage(size: NSSize(width: max(1, ceil(width)), height: height), flipped: false) { rect in
             var x: CGFloat = 0
             for segment in segments {
                 segment.draw(NSRect(x: x, y: 0, width: segment.width, height: rect.height))
-                x += segment.width + segmentGap
+                x += segment.width
             }
             return true
         }
@@ -28,167 +44,206 @@ enum StatusItemRenderer {
         return image
     }
 
-    // MARK: - Segments
+    // MARK: - Segment assembly
 
-    private struct Segment: Sendable {
+    private struct Part: Sendable {
         let width: CGFloat
         let draw: @Sendable (NSRect) -> Void
     }
 
-    private static func segment(for metric: StatusMetric, style: StatusItemStyle, snapshot: StatusSnapshot) -> Segment {
-        switch (metric, style) {
-        case (.network, .text):
-            return networkInline(snapshot)
-        case (.network, _):
-            return networkStacked(snapshot)
-        case (_, .text):
-            return labeledValue(metric.shortLabel, percent(for: metric, snapshot))
-        case (_, .stacked):
-            return stacked(metric, snapshot)
-        case (_, .pie):
-            return pie(metric, snapshot)
-        case (_, .icon):
-            return labeledValue(metric.shortLabel, percent(for: metric, snapshot))
+    private static func segment(for metric: StatusMetric, config: StatusItemConfig, snapshot: StatusSnapshot) -> Part {
+        var parts: [Part] = []
+        if config.showsLabel {
+            parts.append(label(metric.shortLabel))
+        }
+        if let visual = visualization(for: metric, config: config, snapshot: snapshot) {
+            parts.append(visual)
+        }
+        if config.showsNumber {
+            parts.append(number(for: metric, config: config, snapshot: snapshot))
+        }
+
+        let leading = CGFloat(config.leadingMargin)
+        let trailing = CGFloat(config.trailingMargin)
+        let content = parts.reduce(0) { $0 + $1.width } + partSpacing * CGFloat(max(parts.count - 1, 0))
+        let finalParts = parts
+
+        return Part(width: leading + content + trailing) { rect in
+            var x = rect.minX + leading
+            for part in finalParts {
+                part.draw(NSRect(x: x, y: rect.minY, width: part.width, height: rect.height))
+                x += part.width + partSpacing
+            }
         }
     }
 
-    /// "CPU 23%" on one line.
-    private static func labeledValue(_ label: String, _ value: String) -> Segment {
-        let labelWidth = Text.width(label, size: 10, weight: .semibold)
-        let valueWidth = Text.width("100%", size: 12, weight: .regular)
-        return Segment(width: labelWidth + 4 + valueWidth) { rect in
-            Text.draw(label, size: 10, weight: .semibold, color: .secondaryLabelColor,
-                      in: NSRect(x: rect.minX, y: 0, width: labelWidth, height: rect.height))
-            Text.draw(value, size: 12, weight: .regular, color: .labelColor, alignment: .right,
-                      in: NSRect(x: rect.minX + labelWidth + 4, y: 0, width: valueWidth, height: rect.height))
+    // MARK: - Label and number
+
+    private static func label(_ text: String) -> Part {
+        let width = Text.width(text, size: 10, weight: .semibold)
+        return Part(width: width) { rect in
+            Text.draw(text, size: 10, weight: .semibold, color: .secondaryLabelColor, in: rect)
         }
     }
 
-    /// "↓ 2.4 MB/s ↑ 0.3 MB/s" on one line.
-    private static func networkInline(_ snapshot: StatusSnapshot) -> Segment {
-        let down = "↓ " + Formatters.compactRate(snapshot.download)
-        let up = "↑ " + Formatters.compactRate(snapshot.upload)
-        let slot = Text.width("↓ " + Formatters.widestCompactRate, size: 12, weight: .regular)
-        return Segment(width: slot * 2 + 6) { rect in
-            Text.draw(down, size: 12, weight: .regular, color: .labelColor, alignment: .right,
-                      in: NSRect(x: rect.minX, y: 0, width: slot, height: rect.height))
-            Text.draw(up, size: 12, weight: .regular, color: .labelColor, alignment: .right,
-                      in: NSRect(x: rect.minX + slot + 6, y: 0, width: slot, height: rect.height))
-        }
-    }
+    private static func number(for metric: StatusMetric, config: StatusItemConfig, snapshot: StatusSnapshot) -> Part {
+        let color = config.numberColor.flatMap(NSColor.init(hexString:)) ?? .labelColor
 
-    /// Upload over download, two small lines.
-    private static func networkStacked(_ snapshot: StatusSnapshot) -> Segment {
-        let up = "↑ " + Formatters.compactRate(snapshot.upload)
-        let down = "↓ " + Formatters.compactRate(snapshot.download)
-        let slot = Text.width("↓ " + Formatters.widestCompactRate, size: 9, weight: .medium)
-        return Segment(width: slot) { rect in
-            Text.draw(up, size: 9, weight: .medium, color: .labelColor, alignment: .right,
-                      in: NSRect(x: rect.minX, y: rect.midY, width: slot, height: rect.height / 2))
-            Text.draw(down, size: 9, weight: .medium, color: .labelColor, alignment: .right,
-                      in: NSRect(x: rect.minX, y: 0, width: slot, height: rect.height / 2))
-        }
-    }
-
-    /// Label over value, followed by a CPU history graph or a fill bar.
-    private static func stacked(_ metric: StatusMetric, _ snapshot: StatusSnapshot) -> Segment {
-        let label = metric.shortLabel
-        let value = percent(for: metric, snapshot)
-        let textWidth = max(Text.width(label, size: 9, weight: .medium), Text.width("100%", size: 9, weight: .semibold))
-        let color = PaletteColor.color(for: metric)
-
-        if metric == .cpu {
-            let history = snapshot.cpuHistory
-            let barWidth: CGFloat = 2.5
-            let barGap: CGFloat = 1
-            let graphWidth = CGFloat(StatusSnapshot.historyBars) * (barWidth + barGap) - barGap
-            return Segment(width: textWidth + 4 + graphWidth) { rect in
-                drawStackedText(label, value, in: NSRect(x: rect.minX, y: 0, width: textWidth, height: rect.height))
-                let graph = NSRect(x: rect.minX + textWidth + 4, y: 3, width: graphWidth, height: rect.height - 6)
-                let offset = StatusSnapshot.historyBars - history.count
-                for index in 0..<StatusSnapshot.historyBars {
-                    let x = graph.minX + CGFloat(index) * (barWidth + barGap)
-                    NSColor.quaternaryLabelColor.setFill()
-                    NSRect(x: x, y: graph.minY, width: barWidth, height: graph.height).fill()
-                    guard index >= offset else { continue }
-                    let fraction = min(max(history[index - offset], 0), 1)
-                    color.setFill()
-                    NSRect(x: x, y: graph.minY, width: barWidth, height: max(1, graph.height * fraction)).fill()
-                }
+        if metric == .network {
+            let down = "↓ " + Formatters.compactRate(snapshot.download)
+            let up = "↑ " + Formatters.compactRate(snapshot.upload)
+            let slot = Text.width("↓ " + Formatters.widestCompactRate, size: 12, weight: .regular)
+            return Part(width: slot * 2 + partSpacing) { rect in
+                Text.draw(down, size: 12, weight: .regular, color: color, alignment: .right,
+                          in: NSRect(x: rect.minX, y: rect.minY, width: slot, height: rect.height))
+                Text.draw(up, size: 12, weight: .regular, color: color, alignment: .right,
+                          in: NSRect(x: rect.minX + slot + partSpacing, y: rect.minY, width: slot, height: rect.height))
             }
         }
 
-        let fraction = fraction(for: metric, snapshot)
-        let meterWidth: CGFloat = 4
-        return Segment(width: textWidth + 4 + meterWidth) { rect in
-            drawStackedText(label, value, in: NSRect(x: rect.minX, y: 0, width: textWidth, height: rect.height))
-            let meter = NSRect(x: rect.minX + textWidth + 4, y: 3, width: meterWidth, height: rect.height - 6)
+        let value = Formatters.percent(snapshot.fraction(for: metric))
+        let width = Text.width(Formatters.percent(1), size: 12, weight: .regular)
+        return Part(width: width) { rect in
+            Text.draw(value, size: 12, weight: .regular, color: color, alignment: .right, in: rect)
+        }
+    }
+
+    // MARK: - Visualizations
+
+    private static func visualization(for metric: StatusMetric, config: StatusItemConfig, snapshot: StatusSnapshot) -> Part? {
+        let warning = snapshot.exceedsThreshold(config, for: metric)
+        let custom = config.visualizationColor.flatMap(NSColor.init(hexString:))
+        let override = warning ? NSColor(hexString: config.thresholdColor) ?? .systemRed : custom
+        let color = override ?? PaletteColor.color(for: metric)
+        let fraction = min(max(snapshot.fraction(for: metric), 0), 1)
+
+        switch config.resolvedVisualization(for: metric) {
+        case .none:
+            return nil
+        case .ring:
+            return ring(fraction: fraction, color: color)
+        case .pie:
+            let wedges = override.map { [(fraction, $0)] } ?? defaultWedges(for: metric, snapshot)
+            return pie(wedges)
+        case .bars:
+            return metric == .cpu
+                ? historyBars(Array(snapshot.cpuHistory.suffix(StatusSnapshot.historyBars)), color: color)
+                : meter(fraction: fraction, color: color)
+        case .graph:
+            switch metric {
+            case .network:
+                let peak = (snapshot.downloadHistory + snapshot.uploadHistory).max() ?? 0
+                return graph([(snapshot.downloadHistory, color), (snapshot.uploadHistory, PaletteColor.upload)],
+                             maximum: peak > 0 ? peak * 1.15 : 1)
+            case .cpu:
+                return graph([(snapshot.cpuHistory, color)], maximum: 1)
+            default:
+                return graph([(snapshot.memoryHistory, color)], maximum: 1)
+            }
+        }
+    }
+
+    private static func ring(fraction: Double, color: NSColor) -> Part {
+        let diameter = gaugeDiameter
+        return Part(width: diameter) { rect in
+            let lineWidth: CGFloat = 2.5
+            let circle = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+                .insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
+            let track = NSBezierPath(ovalIn: circle)
+            track.lineWidth = lineWidth
+            NSColor.tertiaryLabelColor.setStroke()
+            track.stroke()
+
+            guard fraction > 0 else { return }
+            let arc = NSBezierPath()
+            arc.appendArc(withCenter: NSPoint(x: circle.midX, y: circle.midY), radius: circle.width / 2,
+                          startAngle: 90, endAngle: 90 - CGFloat(fraction) * 360, clockwise: true)
+            arc.lineWidth = lineWidth
+            arc.lineCapStyle = .round
+            color.setStroke()
+            arc.stroke()
+        }
+    }
+
+    private static func pie(_ wedges: [(Double, NSColor)]) -> Part {
+        let diameter = gaugeDiameter
+        return Part(width: diameter) { rect in
+            let circle = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+            NSColor.tertiaryLabelColor.setFill()
+            NSBezierPath(ovalIn: circle).fill()
+
+            let center = NSPoint(x: circle.midX, y: circle.midY)
+            var start: CGFloat = 90
+            for (fraction, color) in wedges where fraction > 0 {
+                let sweep = CGFloat(min(fraction, 1)) * 360
+                let path = NSBezierPath()
+                path.move(to: center)
+                path.appendArc(withCenter: center, radius: diameter / 2, startAngle: start,
+                               endAngle: start - sweep, clockwise: true)
+                path.close()
+                color.setFill()
+                path.fill()
+                start -= sweep
+            }
+        }
+    }
+
+    private static func historyBars(_ history: [Double], color: NSColor) -> Part {
+        let barWidth: CGFloat = 2.5
+        let gap: CGFloat = 1
+        let count = StatusSnapshot.historyBars
+        return Part(width: CGFloat(count) * (barWidth + gap) - gap) { rect in
+            let area = rect.insetBy(dx: 0, dy: 3)
+            let offset = count - history.count
+            for index in 0..<count {
+                let x = area.minX + CGFloat(index) * (barWidth + gap)
+                NSColor.quaternaryLabelColor.setFill()
+                NSRect(x: x, y: area.minY, width: barWidth, height: area.height).fill()
+                guard index >= offset else { continue }
+                let value = min(max(history[index - offset], 0), 1)
+                color.setFill()
+                NSRect(x: x, y: area.minY, width: barWidth, height: max(1, area.height * value)).fill()
+            }
+        }
+    }
+
+    private static func meter(fraction: Double, color: NSColor) -> Part {
+        Part(width: 4) { rect in
+            let track = NSRect(x: rect.minX, y: rect.minY + 3, width: rect.width, height: rect.height - 6)
             NSColor.quaternaryLabelColor.setFill()
-            NSBezierPath(roundedRect: meter, xRadius: 1.5, yRadius: 1.5).fill()
+            NSBezierPath(roundedRect: track, xRadius: 1.5, yRadius: 1.5).fill()
             color.setFill()
-            let filled = NSRect(x: meter.minX, y: meter.minY, width: meter.width, height: meter.height * fraction)
+            let filled = NSRect(x: track.minX, y: track.minY, width: track.width, height: track.height * fraction)
             NSBezierPath(roundedRect: filled, xRadius: 1.5, yRadius: 1.5).fill()
         }
     }
 
-    /// Small pie with one colored wedge per part, then the total.
-    private static func pie(_ metric: StatusMetric, _ snapshot: StatusSnapshot) -> Segment {
-        let wedges = wedges(for: metric, snapshot)
-        let value = percent(for: metric, snapshot)
-        let diameter: CGFloat = 15
-        let valueWidth = Text.width("100%", size: 11, weight: .regular)
-        return Segment(width: diameter + 4 + valueWidth) { rect in
-            let circle = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
-            drawPie(wedges, in: circle)
-            Text.draw(value, size: 11, weight: .regular, color: .labelColor, alignment: .right,
-                      in: NSRect(x: rect.minX + diameter + 4, y: 0, width: valueWidth, height: rect.height))
+    /// Line graphs that fill in from the right as history grows, over a faint baseline.
+    private static func graph(_ series: [([Double], NSColor)], maximum: Double) -> Part {
+        Part(width: graphWidth) { rect in
+            let area = rect.insetBy(dx: 0, dy: 4)
+            NSColor.quaternaryLabelColor.setFill()
+            NSRect(x: area.minX, y: area.minY, width: area.width, height: 1).fill()
+
+            let slots = CGFloat(StatusSnapshot.graphSamples - 1)
+            for (values, color) in series where values.count > 1 {
+                let offset = CGFloat(StatusSnapshot.graphSamples - values.count)
+                let path = NSBezierPath()
+                for (index, value) in values.enumerated() {
+                    let x = area.minX + (CGFloat(index) + offset) / slots * area.width
+                    let y = area.minY + CGFloat(min(max(value / maximum, 0), 1)) * area.height
+                    index == 0 ? path.move(to: NSPoint(x: x, y: y)) : path.line(to: NSPoint(x: x, y: y))
+                }
+                path.lineWidth = 1.5
+                path.lineJoinStyle = .round
+                color.setStroke()
+                path.stroke()
+            }
         }
     }
 
-    // MARK: - Drawing helpers
-
-    nonisolated private static func drawStackedText(_ label: String, _ value: String, in rect: NSRect) {
-        Text.draw(label, size: 9, weight: .medium, color: .secondaryLabelColor,
-                  in: NSRect(x: rect.minX, y: rect.midY, width: rect.width, height: rect.height / 2))
-        Text.draw(value, size: 9, weight: .semibold, color: .labelColor,
-                  in: NSRect(x: rect.minX, y: 0, width: rect.width, height: rect.height / 2))
-    }
-
-    nonisolated private static func drawPie(_ wedges: [(fraction: Double, color: NSColor)], in rect: NSRect) {
-        NSColor.tertiaryLabelColor.setFill()
-        NSBezierPath(ovalIn: rect).fill()
-
-        let center = NSPoint(x: rect.midX, y: rect.midY)
-        let radius = rect.width / 2
-        var start: CGFloat = 90
-        for wedge in wedges where wedge.fraction > 0 {
-            let sweep = CGFloat(min(wedge.fraction, 1)) * 360
-            let path = NSBezierPath()
-            path.move(to: center)
-            path.appendArc(withCenter: center, radius: radius, startAngle: start, endAngle: start - sweep, clockwise: true)
-            path.close()
-            wedge.color.setFill()
-            path.fill()
-            start -= sweep
-        }
-    }
-
-    // MARK: - Values
-
-    private static func percent(for metric: StatusMetric, _ snapshot: StatusSnapshot) -> String {
-        Formatters.percent(fraction(for: metric, snapshot))
-    }
-
-    private static func fraction(for metric: StatusMetric, _ snapshot: StatusSnapshot) -> Double {
-        switch metric {
-        case .cpu: snapshot.cpuTotal
-        case .memory: snapshot.memoryUsed
-        case .disk: snapshot.diskUsed
-        case .network: 0
-        }
-    }
-
-    private static func wedges(for metric: StatusMetric, _ snapshot: StatusSnapshot) -> [(fraction: Double, color: NSColor)] {
+    /// Default pie: one wedge per part in its own color.
+    private static func defaultWedges(for metric: StatusMetric, _ snapshot: StatusSnapshot) -> [(Double, NSColor)] {
         switch metric {
         case .cpu:
             [(snapshot.cpuUser, PaletteColor.cpu), (snapshot.cpuSystem, PaletteColor.cpuSystem)]

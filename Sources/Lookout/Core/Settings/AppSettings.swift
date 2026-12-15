@@ -16,12 +16,9 @@ final class AppSettings {
         didSet { defaults.set(refreshInterval.rawValue, forKey: Keys.refreshInterval) }
     }
 
-    var statusItemStyle: StatusItemStyle {
-        didSet { defaults.set(statusItemStyle.rawValue, forKey: Keys.statusItemStyle) }
-    }
-
-    var statusMetrics: Set<StatusMetric> {
-        didSet { defaults.set(statusMetrics.map(\.rawValue).sorted(), forKey: Keys.statusMetrics) }
+    /// Menu bar settings per metric. Missing entries use `StatusItemConfig.defaults(for:)`.
+    private(set) var statusItemConfigs: [StatusMetric: StatusItemConfig] {
+        didSet { saveStatusItemConfigs() }
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -32,23 +29,49 @@ final class AppSettings {
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
             ?? .oneSecond
-        statusItemStyle = defaults.string(forKey: Keys.statusItemStyle)
-            .flatMap(StatusItemStyle.init(rawValue:)) ?? .text
-        statusMetrics = defaults.stringArray(forKey: Keys.statusMetrics)
-            .map { Set($0.compactMap(StatusMetric.init(rawValue:))) } ?? [.cpu, .memory, .network]
+        statusItemConfigs = Self.loadStatusItemConfigs(from: defaults)
     }
 
-    /// Selected menu bar metrics in display order.
-    var orderedStatusMetrics: [StatusMetric] {
-        StatusMetric.allCases.filter(statusMetrics.contains)
+    func statusConfig(for metric: StatusMetric) -> StatusItemConfig {
+        statusItemConfigs[metric] ?? .defaults(for: metric)
     }
 
-    func setStatusMetric(_ metric: StatusMetric, enabled: Bool) {
-        if enabled {
-            statusMetrics.insert(metric)
-        } else {
-            statusMetrics.remove(metric)
+    func updateStatusConfig(for metric: StatusMetric, _ change: (inout StatusItemConfig) -> Void) {
+        var config = statusConfig(for: metric)
+        change(&config)
+        statusItemConfigs[metric] = config
+    }
+
+    func resetStatusConfig(for metric: StatusMetric) {
+        statusItemConfigs[metric] = nil
+    }
+
+    /// Metrics shown in the menu bar, in display order, with their settings.
+    var visibleStatusItems: [(metric: StatusMetric, config: StatusItemConfig)] {
+        StatusMetric.allCases
+            .map { ($0, statusConfig(for: $0)) }
+            .filter { $0.1.isVisible && $0.1.hasContent(for: $0.0) }
+    }
+
+    private func saveStatusItemConfigs() {
+        let keyed = Dictionary(uniqueKeysWithValues: statusItemConfigs.map { ($0.key.rawValue, $0.value) })
+        if let data = try? JSONEncoder().encode(keyed) {
+            defaults.set(data, forKey: Keys.statusItemConfigs)
         }
+    }
+
+    private static func loadStatusItemConfigs(from defaults: UserDefaults) -> [StatusMetric: StatusItemConfig] {
+        guard let data = defaults.data(forKey: Keys.statusItemConfigs),
+              let keyed = try? JSONDecoder().decode([String: StatusItemConfig].self, from: data) else {
+            return [:]
+        }
+        var configs: [StatusMetric: StatusItemConfig] = [:]
+        for (key, config) in keyed {
+            if let metric = StatusMetric(rawValue: key) {
+                configs[metric] = config
+            }
+        }
+        return configs
     }
 
     /// Applies the appearance to every window of the app.
@@ -59,8 +82,7 @@ final class AppSettings {
     private enum Keys {
         static let appearance = "settings.appearance"
         static let refreshInterval = "settings.refreshInterval"
-        static let statusItemStyle = "settings.statusItem.style"
-        static let statusMetrics = "settings.statusItem.metrics"
+        static let statusItemConfigs = "settings.statusItem.configs"
     }
 }
 

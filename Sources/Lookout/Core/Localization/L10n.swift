@@ -112,6 +112,7 @@ enum L10n {
     }
 
     enum Settings {
+        static var tabGeneral: String { tr("settings.tab.general") }
         static var appearance: String { tr("settings.appearance") }
         static var appearanceSystem: String { tr("settings.appearance.system") }
         static var appearanceLight: String { tr("settings.appearance.light") }
@@ -126,16 +127,38 @@ enum L10n {
 
     enum StatusItem {
         static var title: String { tr("statusItem.title") }
-        static var style: String { tr("statusItem.style") }
-        static var styleIcon: String { tr("statusItem.style.icon") }
-        static var styleText: String { tr("statusItem.style.text") }
-        static var styleStacked: String { tr("statusItem.style.stacked") }
-        static var stylePie: String { tr("statusItem.style.pie") }
+        static var show: String { tr("statusItem.show") }
         static var footer: String { tr("statusItem.footer") }
+        static var preview: String { tr("statusItem.preview") }
+        static var content: String { tr("statusItem.content") }
+        static var showLabel: String { tr("statusItem.showLabel") }
+        static var showNumber: String { tr("statusItem.showNumber") }
+        static var visualization: String { tr("statusItem.visualization") }
+        static var vizNone: String { tr("statusItem.viz.none") }
+        static var vizRing: String { tr("statusItem.viz.ring") }
+        static var vizGraph: String { tr("statusItem.viz.graph") }
+        static var vizBars: String { tr("statusItem.viz.bars") }
+        static var vizPie: String { tr("statusItem.viz.pie") }
+        static var colors: String { tr("statusItem.colors") }
+        static var numberColor: String { tr("statusItem.numberColor") }
+        static var visualizationColor: String { tr("statusItem.visualizationColor") }
+        static var defaultColor: String { tr("statusItem.defaultColor") }
+        static var useDefault: String { tr("statusItem.useDefault") }
+        static var spacing: String { tr("statusItem.spacing") }
+        static var leadingMargin: String { tr("statusItem.leadingMargin") }
+        static var trailingMargin: String { tr("statusItem.trailingMargin") }
+        static var threshold: String { tr("statusItem.threshold") }
+        static var warnAbove: String { tr("statusItem.warnAbove") }
+        static var thresholdValue: String { tr("statusItem.thresholdValue") }
+        static var warningColor: String { tr("statusItem.warningColor") }
+        static var thresholdFooter: String { tr("statusItem.thresholdFooter") }
+        static var thresholdFooterNetwork: String { tr("statusItem.thresholdFooterNetwork") }
+        static var reset: String { tr("statusItem.reset") }
         static var labelCPU: String { tr("statusItem.label.cpu") }
         static var labelMemory: String { tr("statusItem.label.memory") }
         static var labelNetwork: String { tr("statusItem.label.network") }
         static var labelDisk: String { tr("statusItem.label.disk") }
+        static func points(_ value: Int) -> String { tr("statusItem.points", value) }
     }
 
     enum Panel {

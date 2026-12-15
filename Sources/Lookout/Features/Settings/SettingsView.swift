@@ -1,6 +1,21 @@
 import SwiftUI
 
+/// Settings, split into tabs like a standard macOS settings window.
+/// Used both in the dashboard and in the ⌘, Settings window.
 struct SettingsView: View {
+    var body: some View {
+        TabView {
+            GeneralSettingsView()
+                .tabItem { Label(L10n.Settings.tabGeneral, systemImage: "gearshape") }
+            StatusItemSettingsView()
+                .tabItem { Label(L10n.StatusItem.title, systemImage: "menubar.rectangle") }
+        }
+        .padding(.top, 8)
+        .navigationTitle(L10n.Section.settings)
+    }
+}
+
+struct GeneralSettingsView: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
@@ -15,25 +30,6 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-            }
-
-            Section {
-                Picker(L10n.StatusItem.style, selection: $settings.statusItemStyle) {
-                    ForEach(StatusItemStyle.allCases) { style in
-                        Text(style.title).tag(style)
-                    }
-                }
-                ForEach(StatusMetric.allCases) { metric in
-                    Toggle(metric.title, isOn: Binding(
-                        get: { settings.statusMetrics.contains(metric) },
-                        set: { settings.setStatusMetric(metric, enabled: $0) }
-                    ))
-                }
-            } header: {
-                Text(L10n.StatusItem.title)
-            } footer: {
-                Text(L10n.StatusItem.footer)
-                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -59,7 +55,6 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
-        .navigationTitle(L10n.Section.settings)
     }
 
     private var currentLanguageName: String {
