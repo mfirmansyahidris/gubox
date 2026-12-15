@@ -1,0 +1,112 @@
+/*
+  Lookout — English strings.
+
+  To add a language, copy this folder to <code>.lproj (for example id.lproj
+  or ja.lproj), translate the values on the right, and rebuild. Keys on the
+  left stay in English and must not change.
+*/
+
+/* App */
+"app.name" = "Lookout";
+
+/* Sidebar */
+"sidebar.features" = "Features";
+"sidebar.soon" = "Soon";
+
+/* Sections */
+"section.home" = "Home";
+"section.system" = "System";
+"section.scroll" = "Scroll";
+"section.menuBar" = "Menu bar";
+"section.island" = "Island";
+"section.settings" = "Settings";
+
+/* Section descriptions */
+"section.system.description" = "CPU, memory, network and disk at a glance.";
+"section.scroll.description" = "Reverse the scroll direction for mice while keeping natural scrolling on the trackpad.";
+"section.menuBar.description" = "Collapse and expand menu bar icons to keep the bar tidy.";
+"section.island.description" = "Quick tools that open from the notch at the top of the screen.";
+
+/* Common */
+"common.comingSoon" = "Coming soon";
+"common.open" = "Open";
+
+/* Home */
+"home.title" = "Overview";
+"home.subtitle" = "%@ · macOS %@";
+"home.features" = "Features";
+
+/* Metric display styles */
+"style.label" = "Display style";
+"style.number" = "Number";
+"style.ring" = "Number and ring";
+"style.graph" = "Graph";
+"style.bars" = "Bars";
+
+/* Metric names */
+"metric.cpu" = "CPU";
+"metric.memory" = "Memory";
+"metric.network" = "Network";
+"metric.disk" = "Disk";
+"metric.systemInfo" = "This Mac";
+
+/* CPU */
+"cpu.user" = "User";
+"cpu.system" = "System";
+"cpu.idle" = "Idle";
+"cpu.cores" = "%d cores";
+"cpu.perCore" = "Per core";
+
+/* Memory */
+"memory.used" = "Used";
+"memory.app" = "App";
+"memory.wired" = "Wired";
+"memory.compressed" = "Compressed";
+"memory.cached" = "Cached";
+"memory.free" = "Free";
+"memory.swap" = "Swap";
+"memory.usedOfTotal" = "%@ of %@";
+
+/* Network */
+"network.download" = "Download";
+"network.upload" = "Upload";
+"network.totalSinceBoot" = "Since boot: ↓ %@  ↑ %@";
+
+/* Disk */
+"disk.free" = "%@ free";
+"disk.freeOfTotal" = "%@ free of %@";
+"disk.read" = "Read";
+"disk.write" = "Write";
+"disk.used" = "Used";
+
+/* Units */
+"unit.perSecond" = "%@/s";
+
+/* System info */
+"info.chip" = "Chip";
+"info.model" = "Model";
+"info.cores" = "Cores";
+"info.coresValue" = "%d performance, %d efficiency";
+"info.memory" = "Memory";
+"info.macOS" = "macOS";
+"info.uptime" = "Uptime";
+"info.thermal" = "Thermal state";
+"info.lookoutMemory" = "Lookout uses";
+
+/* Thermal states */
+"thermal.nominal" = "Normal";
+"thermal.fair" = "Fair";
+"thermal.serious" = "Serious";
+"thermal.critical" = "Critical";
+
+/* Settings */
+"settings.appearance" = "Appearance";
+"settings.appearance.system" = "System";
+"settings.appearance.light" = "Light";
+"settings.appearance.dark" = "Dark";
+"settings.monitoring" = "Monitoring";
+"settings.refreshInterval" = "Refresh every";
+"settings.refreshInterval.seconds" = "%d s";
+"settings.refreshInterval.footer" = "Longer intervals use less energy. Monitoring pauses when the window is closed.";
+"settings.language" = "Language";
+"settings.language.footer" = "Lookout follows the language set in System Settings.";
