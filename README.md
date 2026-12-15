@@ -10,12 +10,20 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | Feature  | Status      | What it does                                                         |
 | -------- | ----------- | -------------------------------------------------------------------- |
 | System   | Available   | Live CPU, memory, network and disk, with hardware info               |
+| Menu bar item | Available | Live stats in the menu bar and a mini dashboard panel             |
 | Scroll   | Planned     | Reverse scrolling for mice while the trackpad keeps natural scrolling |
 | Menu bar | Planned     | Collapse and expand menu bar icons                                    |
 | Island   | Planned     | Quick tools that open from the notch                                  |
 
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
+
+The menu bar item has four styles: icon, text, stacked (with a CPU history graph)
+and pie (one colored wedge per part, such as user and system CPU time). Choose the
+style and which metrics appear in Settings. Clicking it opens a mini dashboard.
+
+Closing the dashboard keeps Lookout running in the menu bar without a Dock icon.
+The dashboard window is released when closed, so menu-bar-only use stays light.
 
 Light and dark appearance are supported, following the system or set in Settings.
 
@@ -44,7 +52,7 @@ Sources/
     Calculations/         Pure math (CPU load, rates), unit tested
     Support/              History buffer, sysctl helpers
   Lookout/                SwiftUI app
-    App/                  Entry point and app delegate
+    App/                  Entry point, app delegate, composition root, dashboard window
     Navigation/           Sidebar, sections, root split view
     Features/             One folder per feature (Home, System, Settings, ...)
     Components/           Reusable views: MetricCard, RingGauge, Sparkline, BarMeter, CoreGrid
@@ -74,7 +82,9 @@ To add a language:
 
 ## Efficiency
 
-- One shared sampler for all metrics, running only while the window is open.
+- One shared sampler for all metrics.
+- The dashboard window and the menu bar panel exist only while open.
+- The menu bar item has fixed-width slots and is redrawn only when a value changes.
 - Refresh interval of 1, 2 or 5 seconds, with timer tolerance so macOS can coalesce wake-ups.
 - Disk capacity is refreshed every 10 samples; throughput every sample.
 - No animations on live values.

@@ -1,19 +1,17 @@
 import SwiftUI
 
+/// The dashboard window and menu bar item are managed in AppKit (see `AppEnvironment`)
+/// so they can be created and released on demand. SwiftUI provides the main menu
+/// and the standard Settings window (⌘,).
 @main
 struct LookoutApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var settings = AppSettings()
-    @State private var monitor = SystemMonitor()
 
     var body: some Scene {
-        Window(L10n.App.name, id: "main") {
-            RootView()
-                .environment(settings)
-                .environment(monitor)
-                .frame(minWidth: 760, minHeight: 520)
+        Settings {
+            SettingsView()
+                .environment(appDelegate.environment.settings)
+                .frame(width: 520)
         }
-        .defaultSize(width: 1000, height: 680)
-        .windowToolbarStyle(.unified)
     }
 }

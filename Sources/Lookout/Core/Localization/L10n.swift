@@ -124,6 +124,26 @@ enum L10n {
         static func seconds(_ value: Int) -> String { tr("settings.refreshInterval.seconds", value) }
     }
 
+    enum StatusItem {
+        static var title: String { tr("statusItem.title") }
+        static var style: String { tr("statusItem.style") }
+        static var styleIcon: String { tr("statusItem.style.icon") }
+        static var styleText: String { tr("statusItem.style.text") }
+        static var styleStacked: String { tr("statusItem.style.stacked") }
+        static var stylePie: String { tr("statusItem.style.pie") }
+        static var footer: String { tr("statusItem.footer") }
+        static var labelCPU: String { tr("statusItem.label.cpu") }
+        static var labelMemory: String { tr("statusItem.label.memory") }
+        static var labelNetwork: String { tr("statusItem.label.network") }
+        static var labelDisk: String { tr("statusItem.label.disk") }
+    }
+
+    enum Panel {
+        static var openDashboard: String { tr("panel.openDashboard") }
+        static var settings: String { tr("panel.settings") }
+        static var quit: String { tr("panel.quit") }
+    }
+
     enum Section {
         static var home: String { tr("section.home") }
         static var system: String { tr("section.system") }

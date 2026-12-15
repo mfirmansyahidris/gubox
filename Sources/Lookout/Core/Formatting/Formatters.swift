@@ -40,6 +40,24 @@ enum Formatters {
         return L10n.Unit.perSecond(fileBytes.string(fromByteCount: bytes))
     }
 
+    /// Short, bounded-width rate for the menu bar: at most three digits, KB/s minimum.
+    static func compactRate(_ bytesPerSecond: Double) -> String {
+        let units = ["KB/s", "MB/s", "GB/s"]
+        var value = max(0, bytesPerSecond) / 1_000
+        var unit = 0
+        while value >= 999.5, unit < units.count - 1 {
+            value /= 1_000
+            unit += 1
+        }
+        let number = value < 9.95
+            ? String(format: "%.1f", locale: .current, value)
+            : String(format: "%.0f", locale: .current, value)
+        return "\(number) \(units[unit])"
+    }
+
+    /// The widest string `compactRate` can return, used to size fixed slots.
+    static let widestCompactRate = "999 MB/s"
+
     static func duration(_ seconds: TimeInterval) -> String {
         uptime.string(from: seconds) ?? ""
     }

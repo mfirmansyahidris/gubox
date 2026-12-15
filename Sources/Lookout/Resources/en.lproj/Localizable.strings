@@ -99,6 +99,24 @@
 "thermal.serious" = "Serious";
 "thermal.critical" = "Critical";
 
+/* Menu bar item */
+"statusItem.title" = "Menu bar item";
+"statusItem.style" = "Style";
+"statusItem.style.icon" = "Icon";
+"statusItem.style.text" = "Text";
+"statusItem.style.stacked" = "Stacked";
+"statusItem.style.pie" = "Pie";
+"statusItem.footer" = "Choose what the menu bar shows. Network has no pie, so it appears as speeds. With nothing selected, only the icon is shown.";
+"statusItem.label.cpu" = "CPU";
+"statusItem.label.memory" = "RAM";
+"statusItem.label.network" = "NET";
+"statusItem.label.disk" = "SSD";
+
+/* Menu bar panel */
+"panel.openDashboard" = "Open dashboard";
+"panel.settings" = "Settings";
+"panel.quit" = "Quit";
+
 /* Settings */
 "settings.appearance" = "Appearance";
 "settings.appearance.system" = "System";
@@ -107,6 +125,6 @@
 "settings.monitoring" = "Monitoring";
 "settings.refreshInterval" = "Refresh every";
 "settings.refreshInterval.seconds" = "%d s";
-"settings.refreshInterval.footer" = "Longer intervals use less energy. Monitoring pauses when the window is closed.";
+"settings.refreshInterval.footer" = "Longer intervals use less energy.";
 "settings.language" = "Language";
 "settings.language.footer" = "Lookout follows the language set in System Settings.";

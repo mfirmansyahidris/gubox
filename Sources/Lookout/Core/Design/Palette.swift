@@ -1,18 +1,34 @@
 import AppKit
 import SwiftUI
 
-/// App colors. Each one has a light and a dark value and follows the current appearance.
+/// App colors as AppKit colors. Each has a light and a dark value and resolves
+/// against the appearance it is drawn in, so the same color works in SwiftUI
+/// views and in images drawn for the menu bar.
+enum PaletteColor {
+    static let cpu = NSColor(light: 0x185FA5, dark: 0x85B7EB)
+    static let cpuSystem = NSColor(light: 0xD85A30, dark: 0xF0997B)
+    static let memory = NSColor(light: 0x534AB7, dark: 0xAFA9EC)
+    static let memoryWired = NSColor(light: 0xD4537E, dark: 0xED93B1)
+    static let memoryCompressed = NSColor(light: 0xBA7517, dark: 0xEF9F27)
+    static let download = NSColor(light: 0x0F6E56, dark: 0x5DCAA5)
+    static let upload = NSColor(light: 0x993C1D, dark: 0xF0997B)
+    static let disk = NSColor(light: 0x854F0B, dark: 0xFAC775)
+    static let diskWrite = NSColor(light: 0x993556, dark: 0xED93B1)
+    static let neutral = NSColor(light: 0x5F5E5A, dark: 0xB4B2A9)
+}
+
+/// The same palette for SwiftUI.
 enum Palette {
-    static let cpu = Color(light: 0x185FA5, dark: 0x85B7EB)
-    static let cpuSystem = Color(light: 0xD85A30, dark: 0xF0997B)
-    static let memory = Color(light: 0x534AB7, dark: 0xAFA9EC)
-    static let memoryWired = Color(light: 0xD4537E, dark: 0xED93B1)
-    static let memoryCompressed = Color(light: 0xBA7517, dark: 0xEF9F27)
-    static let download = Color(light: 0x0F6E56, dark: 0x5DCAA5)
-    static let upload = Color(light: 0x993C1D, dark: 0xF0997B)
-    static let disk = Color(light: 0x854F0B, dark: 0xFAC775)
-    static let diskWrite = Color(light: 0x993556, dark: 0xED93B1)
-    static let neutral = Color(light: 0x5F5E5A, dark: 0xB4B2A9)
+    static let cpu = Color(nsColor: PaletteColor.cpu)
+    static let cpuSystem = Color(nsColor: PaletteColor.cpuSystem)
+    static let memory = Color(nsColor: PaletteColor.memory)
+    static let memoryWired = Color(nsColor: PaletteColor.memoryWired)
+    static let memoryCompressed = Color(nsColor: PaletteColor.memoryCompressed)
+    static let download = Color(nsColor: PaletteColor.download)
+    static let upload = Color(nsColor: PaletteColor.upload)
+    static let disk = Color(nsColor: PaletteColor.disk)
+    static let diskWrite = Color(nsColor: PaletteColor.diskWrite)
+    static let neutral = Color(nsColor: PaletteColor.neutral)
 
     /// Background of an empty meter or ring track.
     static let track = Color(nsColor: .quaternaryLabelColor)
@@ -20,17 +36,15 @@ enum Palette {
     static let cardBorder = Color(nsColor: .separatorColor)
 }
 
-extension Color {
+extension NSColor {
     /// A color that resolves to `light` or `dark` depending on the effective appearance.
-    init(light: UInt32, dark: UInt32) {
-        self.init(nsColor: NSColor(name: nil) { appearance in
+    convenience init(light: UInt32, dark: UInt32) {
+        self.init(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             return NSColor(hex: isDark ? dark : light)
-        })
+        }
     }
-}
 
-private extension NSColor {
     convenience init(hex: UInt32) {
         self.init(
             srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,

@@ -1,26 +1,17 @@
 import SwiftUI
 
 /// Main window: sidebar on the left, the selected section on the right.
-/// Owns the monitoring lifecycle so sampling stops when the window closes.
 struct RootView: View {
-    @Environment(SystemMonitor.self) private var monitor
-    @Environment(AppSettings.self) private var settings
-    @State private var selection: AppSection? = .home
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
+        @Bindable var navigator = navigator
+
         NavigationSplitView {
-            SidebarView(selection: $selection)
+            SidebarView(selection: $navigator.selection)
                 .navigationSplitViewColumnWidth(min: 180, ideal: 200, max: 260)
         } detail: {
-            detail(for: selection ?? .home)
-        }
-        .onAppear {
-            settings.applyAppearance()
-            monitor.start()
-        }
-        .onDisappear { monitor.stop() }
-        .onChange(of: settings.refreshInterval, initial: true) { _, interval in
-            monitor.interval = interval.duration
+            detail(for: navigator.selection ?? .home)
         }
     }
 
@@ -28,7 +19,7 @@ struct RootView: View {
     private func detail(for section: AppSection) -> some View {
         switch section {
         case .home:
-            HomeView { selection = $0 }
+            HomeView { navigator.selection = $0 }
         case .system:
             SystemView()
         case .settings:
