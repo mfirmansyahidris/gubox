@@ -52,8 +52,8 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// False while a feature is still being built; the sidebar marks it "Soon".
     var isAvailable: Bool {
         switch self {
-        case .home, .system, .settings: true
-        case .scroll, .menuBar, .island: false
+        case .home, .system, .menuBar, .settings: true
+        case .scroll, .island: false
         }
     }
 }

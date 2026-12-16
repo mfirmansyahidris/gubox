@@ -22,6 +22,9 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private var moveObserver: NSObjectProtocol?
     private var pendingOrderRead: Task<Void, Never>?
     private let hoverCard = HoverCardController()
+    /// Called after Lookout's items were created anew, so the collapse divider can be
+    /// created after them again (macOS puts later items further left).
+    var onItemsCreated: (() -> Void)?
 
     init(settings: AppSettings, monitor: SystemMonitor) {
         self.settings = settings
@@ -57,6 +60,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             } else {
                 if group == nil {
                     group = GroupStatusItem(hoverCard: hoverCard, target: self, action: #selector(togglePanel(_:)))
+                    onItemsCreated?()
                 }
                 group?.update(entries: visible, gap: settings.statusItemGap, monitor: monitor)
             }
@@ -106,6 +110,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             }
         }
         order = newOrder
+        if !newOrder.isEmpty { onItemsCreated?() }
         updateIcon(isEmpty: newOrder.isEmpty)
     }
 
@@ -126,6 +131,25 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             NSStatusBar.system.removeStatusItem(iconItem)
             self.iconItem = nil
         }
+    }
+
+    // MARK: - Positions for the collapse divider
+
+    /// Lookout's own visible items as (autosave name, frame on screen).
+    var ownItemFrames: [(name: String, frame: NSRect)] {
+        var frames: [(String, NSRect)] = []
+        if let window = group?.button?.window {
+            frames.append((GroupStatusItem.autosaveName, window.frame))
+        }
+        for (metric, item) in items {
+            if let window = item.window {
+                frames.append((MetricStatusItem.autosaveName(for: metric), window.frame))
+            }
+        }
+        if let window = iconItem?.button?.window {
+            frames.append(("lookout.icon", window.frame))
+        }
+        return frames
     }
 
     // MARK: - Order from the menu bar

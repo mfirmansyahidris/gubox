@@ -21,6 +21,9 @@ final class BarAppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings()
     private let monitor = SystemMonitor()
     private lazy var statusItem = StatusItemController(settings: settings, monitor: monitor)
+    private lazy var collapser = MenuBarCollapser(settings: settings) { [weak self] in
+        self?.statusItem.ownItemFrames ?? []
+    }
     private var observers: [NSObjectProtocol] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -31,7 +34,9 @@ final class BarAppDelegate: NSObject, NSApplicationDelegate {
             self.monitor.interval = self.settings.refreshInterval.duration
         }
         monitor.start()
+        statusItem.onItemsCreated = { [weak self] in self?.collapser.ownItemsRecreated() }
         statusItem.install()
+        collapser.install()
 
         observers = [
             LookoutMessage.settingsChanged.observe { [weak self] _ in self?.settings.reload() },

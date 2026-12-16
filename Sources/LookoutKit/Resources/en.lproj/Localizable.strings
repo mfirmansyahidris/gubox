@@ -193,3 +193,14 @@
 "settings.openAtLogin" = "Start menu bar items at login";
 "settings.openAtLogin.footer" = "The menu bar items start when you log in. The dashboard opens only when you open Lookout.";
 "settings.openAtLogin.approval" = "Allow Lookout in System Settings → General → Login Items.";
+
+/* Menu bar collapse */
+"menuBar.collapse" = "Collapse menu bar icons";
+"menuBar.collapseFooter" = "Adds an arrow and a divider to the menu bar. Icons left of the divider hide until you click the arrow. Needs no permissions.";
+"menuBar.autoCollapse" = "Hide again after";
+"menuBar.never" = "Never";
+"menuBar.howTo" = "Choosing what hides";
+"menuBar.howToSteps" = "Hold ⌘ and drag icons in the menu bar. Icons left of the divider hide; icons between the divider and the arrow stay visible. Keep the arrow right of the divider.";
+"menuBar.show" = "Show hidden icons";
+"menuBar.hide" = "Hide icons";
+"menuBar.divider" = "Divider for hidden icons";

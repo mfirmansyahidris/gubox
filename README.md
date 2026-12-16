@@ -32,6 +32,12 @@ Settings → Menu bar item, with a live preview:
 - a threshold (percentage, speed or °C); above it the visualization switches to a
   warning color
 
+Menu bar → "Collapse menu bar icons" adds an arrow and a divider. Icons ⌘-dragged
+left of the divider hide until the arrow is clicked, and hide again after a delay you
+choose. It works like a divider that grows wide enough to push those icons off screen,
+so it needs no permissions. macOS shows and hides the icons at once; only the arrow
+animates.
+
 Temperatures come from the IOHIDEventSystem sensors and are read every 3 seconds,
 only while a temperature item is shown. Settings → General can start the menu bar
 items at login.

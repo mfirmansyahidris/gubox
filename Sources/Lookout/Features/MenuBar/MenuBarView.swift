@@ -1,0 +1,61 @@
+import LookoutKit
+import SwiftUI
+
+/// Menu bar tidying: hide the icons left of Lookout's divider behind an arrow.
+struct MenuBarView: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+
+        Form {
+            Section {
+                Toggle(L10n.MenuBar.collapse, isOn: $settings.menuBarCollapseEnabled)
+                Picker(L10n.MenuBar.autoCollapse, selection: $settings.menuBarAutoCollapse) {
+                    ForEach(AutoCollapseDelay.allCases) { delay in
+                        Text(delay.title).tag(delay)
+                    }
+                }
+                .disabled(!settings.menuBarCollapseEnabled)
+            } footer: {
+                Text(L10n.MenuBar.collapseFooter)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section(L10n.MenuBar.howTo) {
+                MenuBarDiagram()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                Text(L10n.MenuBar.howToSteps)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .navigationTitle(L10n.Section.menuBar)
+    }
+}
+
+/// A sketch of the menu bar: hidden icons, the divider, visible icons, the arrow.
+private struct MenuBarDiagram: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(["cloud", "person.2", "hammer"], id: \.self) { symbol in
+                Image(systemName: symbol).foregroundStyle(.tertiary)
+            }
+            Capsule().frame(width: 2, height: 16).foregroundStyle(.secondary)
+            ForEach(["gauge.with.dots.needle.67percent", "wifi"], id: \.self) { symbol in
+                Image(systemName: symbol)
+            }
+            Image(systemName: "chevron.left").fontWeight(.semibold)
+            Image(systemName: "battery.75percent")
+        }
+        .font(.system(size: 14))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(.bar, in: RoundedRectangle(cornerRadius: 6))
+        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(Palette.cardBorder, lineWidth: 0.5) }
+    }
+}

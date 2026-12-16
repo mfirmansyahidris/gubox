@@ -136,6 +136,18 @@ public enum L10n {
         public static func seconds(_ value: Int) -> String { tr("settings.refreshInterval.seconds", value) }
     }
 
+    public enum MenuBar {
+        public static var collapse: String { tr("menuBar.collapse") }
+        public static var collapseFooter: String { tr("menuBar.collapseFooter") }
+        public static var autoCollapse: String { tr("menuBar.autoCollapse") }
+        public static var never: String { tr("menuBar.never") }
+        public static var howTo: String { tr("menuBar.howTo") }
+        public static var howToSteps: String { tr("menuBar.howToSteps") }
+        public static var show: String { tr("menuBar.show") }
+        public static var hide: String { tr("menuBar.hide") }
+        public static var divider: String { tr("menuBar.divider") }
+    }
+
     public enum StatusItem {
         public static var title: String { tr("statusItem.title") }
         public static var show: String { tr("statusItem.show") }

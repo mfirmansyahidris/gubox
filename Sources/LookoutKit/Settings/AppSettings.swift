@@ -25,6 +25,16 @@ public final class AppSettings {
         didSet { persist { $0.set(statusItemGap, forKey: Keys.statusItemGap) } }
     }
 
+    /// Hides the menu bar icons left of Lookout's divider until its arrow is clicked.
+    public var menuBarCollapseEnabled: Bool {
+        didSet { persist { $0.set(menuBarCollapseEnabled, forKey: Keys.menuBarCollapse) } }
+    }
+
+    /// Collapses again this long after the icons were shown.
+    public var menuBarAutoCollapse: AutoCollapseDelay {
+        didSet { persist { $0.set(menuBarAutoCollapse.rawValue, forKey: Keys.menuBarAutoCollapse) } }
+    }
+
     /// The user's menu bar items, in display order (left to right).
     public private(set) var statusItems: [StatusItemEntry] {
         didSet { persist(saveStatusItems) }
@@ -42,6 +52,8 @@ public final class AppSettings {
             ?? .oneSecond
         statusItemLayout = Self.loadLayout(from: defaults)
         statusItemGap = Self.loadGap(from: defaults)
+        menuBarCollapseEnabled = defaults.bool(forKey: Keys.menuBarCollapse)
+        menuBarAutoCollapse = Self.loadAutoCollapse(from: defaults)
         statusItems = Self.loadStatusItems(from: defaults)
     }
 
@@ -121,6 +133,14 @@ public final class AppSettings {
         if gap != statusItemGap {
             statusItemGap = gap
         }
+        let collapse = defaults.bool(forKey: Keys.menuBarCollapse)
+        if collapse != menuBarCollapseEnabled {
+            menuBarCollapseEnabled = collapse
+        }
+        let autoCollapse = Self.loadAutoCollapse(from: defaults)
+        if autoCollapse != menuBarAutoCollapse {
+            menuBarAutoCollapse = autoCollapse
+        }
         let items = Self.loadStatusItems(from: defaults)
         if items != statusItems {
             statusItems = items
@@ -138,6 +158,11 @@ public final class AppSettings {
         if let data = try? JSONEncoder().encode(statusItems) {
             defaults.set(data, forKey: Keys.statusItems)
         }
+    }
+
+    private static func loadAutoCollapse(from defaults: UserDefaults) -> AutoCollapseDelay {
+        guard defaults.object(forKey: Keys.menuBarAutoCollapse) != nil else { return .tenSeconds }
+        return AutoCollapseDelay(rawValue: defaults.integer(forKey: Keys.menuBarAutoCollapse)) ?? .tenSeconds
     }
 
     private static func loadLayout(from defaults: UserDefaults) -> StatusItemLayout {
@@ -182,6 +207,8 @@ public final class AppSettings {
         static let statusItems = "settings.statusItem.items"
         static let statusItemLayout = "settings.statusItem.layout"
         static let statusItemGap = "settings.statusItem.gap"
+        static let menuBarCollapse = "settings.menuBar.collapse"
+        static let menuBarAutoCollapse = "settings.menuBar.autoCollapse"
         static let legacyStatusItemConfigs = "settings.statusItem.configs"
     }
 }
@@ -208,6 +235,18 @@ public enum AppearanceMode: String, CaseIterable, Identifiable, Sendable {
         case .dark: NSAppearance(named: .darkAqua)
         }
     }
+}
+
+public enum AutoCollapseDelay: Int, CaseIterable, Identifiable, Sendable {
+    case never = 0
+    case fiveSeconds = 5
+    case tenSeconds = 10
+    case thirtySeconds = 30
+    case oneMinute = 60
+
+    public var id: Int { rawValue }
+    public var duration: Duration? { self == .never ? nil : .seconds(rawValue) }
+    public var title: String { self == .never ? L10n.MenuBar.never : L10n.Settings.seconds(rawValue) }
 }
 
 public enum RefreshInterval: Int, CaseIterable, Identifiable, Sendable {
