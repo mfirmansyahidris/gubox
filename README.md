@@ -28,7 +28,12 @@ Settings → Menu bar item, with a live preview:
 - drag to reorder; separate items can also be ⌘-dragged in the menu bar, and both stay in sync
 - per item: label, number, visualization (none, ring, graph, bars or pie, as the
   metric allows), size, text size, what appears on hover (nothing, a tooltip or a detail card),
-  number and visualization colors, left and right margins
+  number and visualization colors, left and right margins, space between icon and number
+- network and disk activity rings are split: the right half is download or read, the
+  left half upload or write. Network fills at 2 MB/s at first, then at the fastest speed
+  seen on the current network (never above its link speed) and starts over when the
+  network changes; disk fills at the fastest speed of the last minute, at least 5 MB/s.
+  No permissions needed
 - a threshold (percentage, speed or °C); above it the visualization switches to a
   warning color
 

@@ -76,3 +76,23 @@ public final class NetworkReader {
         return ignoredPrefixes.contains { interface.hasPrefix($0) }
     }
 }
+
+extension NetworkReader {
+    /// Link speed of an interface in bytes per second (Wi-Fi: the current transmit rate),
+    /// or nil when the system does not report one.
+    public static func linkSpeed(interface name: String) -> Double? {
+        var list: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&list) == 0 else { return nil }
+        defer { freeifaddrs(list) }
+        var entry = list
+        while let current = entry {
+            defer { entry = current.pointee.ifa_next }
+            guard let address = current.pointee.ifa_addr, address.pointee.sa_family == UInt8(AF_LINK),
+                  let data = current.pointee.ifa_data,
+                  String(cString: current.pointee.ifa_name) == name else { continue }
+            let bits = data.assumingMemoryBound(to: if_data.self).pointee.ifi_baudrate
+            return bits > 0 ? Double(bits) / 8 : nil
+        }
+        return nil
+    }
+}

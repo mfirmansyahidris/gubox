@@ -82,7 +82,7 @@ public enum StatusMetric: String, CaseIterable, Identifiable, Codable, Sendable 
     public var supportedVisualizations: [StatusVisualization] {
         switch self {
         case .cpu, .memory: [.none, .ring, .graph, .bars, .pie]
-        case .network, .diskActivity: [.none, .graph]
+        case .network, .diskActivity: [.none, .ring, .graph]
         case .diskSpace: [.none, .ring, .bars, .pie]
         case .chipTemperature, .ssdTemperature, .batteryTemperature: [.none, .ring, .graph]
         }

@@ -12,6 +12,8 @@ public struct StatusValues: Equatable, Sendable {
     public var primary: Double?
     /// Upload or write speed for rate metrics.
     public var secondary: Double?
+    /// Speed of a full ring for rate metrics, in bytes per second.
+    public var scale: Double = 1
     /// Pie wedges as shares of 0...1, in palette order.
     public var parts: [Double] = []
     public var history: [Double] = []
@@ -43,11 +45,13 @@ public struct StatusValues: Equatable, Sendable {
             secondary = monitor.network.uploadPerSecond
             history = recent(monitor.downloadHistory.values)
             secondaryHistory = recent(monitor.uploadHistory.values)
+            scale = monitor.networkScale.reference
         case .diskActivity:
             primary = monitor.disk?.readPerSecond ?? 0
             secondary = monitor.disk?.writePerSecond ?? 0
             history = recent(monitor.diskReadHistory.values)
             secondaryHistory = recent(monitor.diskWriteHistory.values)
+            scale = monitor.diskScale.reference
         case .diskSpace:
             primary = monitor.disk?.usedFraction
             parts = primary.map { [$0] } ?? []
@@ -67,8 +71,15 @@ public struct StatusValues: Equatable, Sendable {
         case .celsius:
             let range = StatusMetricUnit.celsiusRange
             return min(max((primary - range.lowerBound) / (range.upperBound - range.lowerBound), 0), 1)
-        case .rate: return 0
+        case .rate: return Self.share(primary, of: scale)
         }
+    }
+
+    /// Second value (upload, write) as a share of the scale.
+    public var secondaryFraction: Double { Self.share(secondary ?? 0, of: scale) }
+
+    private static func share(_ value: Double, of scale: Double) -> Double {
+        scale > 0 ? min(max(value / scale, 0), 1) : 0
     }
 
     /// Whether the value is at or above the item's threshold.

@@ -198,6 +198,11 @@ public enum StatusItemRenderer {
         switch config.resolvedVisualization(for: metric) {
         case .none:
             return nil
+        case .ring where metric.unit == .rate:
+            // Right half: download or read. Left half: upload or write.
+            return splitRing(right: fraction, rightColor: color,
+                             left: values.secondaryFraction, leftColor: PaletteColor.secondary(for: metric),
+                             metrics: metrics)
         case .ring:
             return ring(fraction: fraction, color: color, metrics: metrics)
         case .pie:
@@ -243,6 +248,33 @@ public enum StatusItemRenderer {
             arc.lineCapStyle = .round
             color.setStroke()
             arc.stroke()
+        }
+    }
+
+    /// Two half rings growing down from the top: `right` clockwise, `left` counterclockwise.
+    private static func splitRing(right: Double, rightColor: NSColor, left: Double, leftColor: NSColor,
+                                  metrics: Metrics) -> Part {
+        let diameter = metrics.gauge
+        return Part(width: diameter) { rect in
+            let lineWidth = max(2, diameter / 6)
+            let circle = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+                .insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
+            let center = NSPoint(x: circle.midX, y: circle.midY)
+            let track = NSBezierPath(ovalIn: circle)
+            track.lineWidth = lineWidth
+            NSColor.tertiaryLabelColor.setStroke()
+            track.stroke()
+
+            for (share, color, clockwise) in [(right, rightColor, true), (left, leftColor, false)] where share > 0.005 {
+                let sweep = CGFloat(share) * 180
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: center, radius: circle.width / 2, startAngle: 90,
+                              endAngle: clockwise ? 90 - sweep : 90 + sweep, clockwise: clockwise)
+                arc.lineWidth = lineWidth
+                arc.lineCapStyle = .round
+                color.setStroke()
+                arc.stroke()
+            }
         }
     }
 

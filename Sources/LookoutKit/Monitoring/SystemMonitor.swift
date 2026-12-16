@@ -1,5 +1,6 @@
 import Foundation
 import LookoutCore
+import Network
 import Observation
 
 /// Samples every system metric on one shared timer and keeps a short history for graphs.
@@ -23,6 +24,11 @@ public final class SystemMonitor {
     public private(set) var uploadHistory = History<Double>(capacity: historyLength)
     public private(set) var diskReadHistory = History<Double>(capacity: historyLength)
     public private(set) var diskWriteHistory = History<Double>(capacity: historyLength)
+    /// Full-ring speeds. Network: at least 2 MB/s, raised by the fastest speed on the
+    /// current network, capped at its link speed, and reset when the network changes.
+    /// Disk: at least 5 MB/s, raised by the fastest speed in the last minute.
+    public private(set) var networkScale = RateScale(floor: 2_000_000, memory: nil)
+    public private(set) var diskScale = RateScale(floor: 5_000_000, memory: 60)
     /// Latest reading per requested sensor group, in °C.
     public private(set) var temperatures: [TemperatureSensor: Double] = [:]
     public private(set) var temperatureHistories: [TemperatureSensor: History<Double>] = [:]
@@ -37,6 +43,7 @@ public final class SystemMonitor {
     @ObservationIgnored private let networkReader = NetworkReader()
     @ObservationIgnored private let diskReader = DiskReader()
     @ObservationIgnored private var samplingTask: Task<Void, Never>?
+    @ObservationIgnored private var pathMonitor: NWPathMonitor?
     @ObservationIgnored private lazy var temperatureReader = TemperatureReader()
     @ObservationIgnored private var lastTemperatureRead: ContinuousClock.Instant?
 
@@ -59,6 +66,7 @@ public final class SystemMonitor {
 
     public func start() {
         guard samplingTask == nil else { return }
+        watchNetwork()
         samplingTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
@@ -71,6 +79,25 @@ public final class SystemMonitor {
     public func stop() {
         samplingTask?.cancel()
         samplingTask = nil
+        pathMonitor?.cancel()
+        pathMonitor = nil
+    }
+
+    /// Resets the network scale when the network changes (Wi-Fi, cable, hotspot) and caps
+    /// it at the new link speed. Needs no permission.
+    private func watchNetwork() {
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            // A VPN tunnel ("other") rides on a physical link; use that link's speed.
+            let link = path.availableInterfaces.first { $0.type != .other && $0.type != .loopback }
+            let speed = link.flatMap { NetworkReader.linkSpeed(interface: $0.name) }
+            Task { @MainActor [weak self] in
+                self?.networkScale.reset()
+                self?.networkScale.cap = speed
+            }
+        }
+        monitor.start(queue: .global(qos: .utility))
+        pathMonitor = monitor
     }
 
     private func sample() {
@@ -86,11 +113,13 @@ public final class SystemMonitor {
             self.network = network
             downloadHistory.append(network.downloadPerSecond)
             uploadHistory.append(network.uploadPerSecond)
+            networkScale.add(max(network.downloadPerSecond, network.uploadPerSecond))
         }
         if let disk = diskReader.read() {
             self.disk = disk
             diskReadHistory.append(disk.readPerSecond)
             diskWriteHistory.append(disk.writePerSecond)
+            diskScale.add(max(disk.readPerSecond, disk.writePerSecond))
         }
         sampleTemperatures()
         appMemoryFootprint = SystemInfoReader.appMemoryFootprint()
