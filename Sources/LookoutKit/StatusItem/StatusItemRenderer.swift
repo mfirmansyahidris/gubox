@@ -92,7 +92,7 @@ public enum StatusItemRenderer {
         }
         var gauge: CGFloat { min(20, (15 * scale).rounded()) }
         var graphWidth: CGFloat { (34 * scale).rounded() }
-        var spacing: CGFloat { (4 * scale).rounded() }
+        var spacing: CGFloat { (3 * scale).rounded() }
         /// Vertical inset of bars and graphs; larger items use more of the bar's height.
         var inset: CGFloat { max(2, (4 / scale).rounded()) }
     }
@@ -149,13 +149,15 @@ public enum StatusItemRenderer {
             }
         case .fraction:
             let value = values.primary.map(Formatters.percent) ?? "–"
+            // Left-aligned so the number sits right next to the label or visualization; the part
+            // keeps the widest value's width so neighbouring items do not move.
             return Part(width: Text.width(Formatters.percent(1), size: size, weight: .regular)) { rect in
-                Text.draw(value, size: size, weight: .regular, color: color, alignment: .right, in: rect)
+                Text.draw(value, size: size, weight: .regular, color: color, in: rect)
             }
         case .celsius:
             let value = values.primary.map { L10n.StatusItem.celsius(Int($0.rounded())) } ?? "–"
             return Part(width: Text.width(L10n.StatusItem.celsius(100), size: size, weight: .regular)) { rect in
-                Text.draw(value, size: size, weight: .regular, color: color, alignment: .right, in: rect)
+                Text.draw(value, size: size, weight: .regular, color: color, in: rect)
             }
         }
     }
