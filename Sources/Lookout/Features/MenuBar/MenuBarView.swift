@@ -1,8 +1,40 @@
 import LookoutKit
 import SwiftUI
 
-/// Menu bar tidying: hide the icons left of Lookout's divider behind an arrow.
+/// Everything Lookout does in the menu bar, one tab per feature: system indicators,
+/// collapsing other apps' icons, and (later) grouping them.
 struct MenuBarView: View {
+    var body: some View {
+        TabView {
+            StatusItemSettingsView()
+                .tabItem { Text(L10n.MenuBar.tabIndicators) }
+                .navigationTitle(L10n.Section.menuBar)
+            CollapseSettingsView()
+                .tabItem { Text(L10n.MenuBar.tabCollapse) }
+                .navigationTitle(L10n.Section.menuBar)
+            GroupingPlaceholderView()
+                .tabItem { Text(L10n.MenuBar.tabGrouping) }
+                .navigationTitle(L10n.Section.menuBar)
+        }
+        .padding(.top, 8)
+    }
+}
+
+/// Grouping other apps' icons is planned; this tab says so.
+private struct GroupingPlaceholderView: View {
+    var body: some View {
+        ContentUnavailableView {
+            Label(L10n.MenuBar.tabGrouping, systemImage: "square.stack.3d.up")
+        } description: {
+            Text(L10n.MenuBar.groupingSummary)
+        } actions: {
+            SoonBadge()
+        }
+    }
+}
+
+/// Hide the icons left of Lookout's divider behind an arrow.
+private struct CollapseSettingsView: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
@@ -34,7 +66,6 @@ struct MenuBarView: View {
         .formStyle(.grouped)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
-        .navigationTitle(L10n.Section.menuBar)
     }
 }
 

@@ -137,6 +137,10 @@ public enum L10n {
     }
 
     public enum MenuBar {
+        public static var tabIndicators: String { tr("menuBar.tab.indicators") }
+        public static var tabCollapse: String { tr("menuBar.tab.collapse") }
+        public static var tabGrouping: String { tr("menuBar.tab.grouping") }
+        public static var groupingSummary: String { tr("menuBar.grouping.summary") }
         public static var collapse: String { tr("menuBar.collapse") }
         public static var collapseFooter: String { tr("menuBar.collapseFooter") }
         public static var autoCollapse: String { tr("menuBar.autoCollapse") }

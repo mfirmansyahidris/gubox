@@ -100,7 +100,7 @@ final class StatusPanelController: NSViewController {
     }
 
     @objc private func openTapped() { openDashboard(nil) }
-    @objc private func settingsTapped() { openDashboard("settings") }
+    @objc private func settingsTapped() { openDashboard("menuBar") }
     @objc private func quitTapped() { quit() }
 }
 

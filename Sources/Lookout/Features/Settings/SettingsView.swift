@@ -1,18 +1,13 @@
 import LookoutKit
 import SwiftUI
 
-/// Settings, split into tabs like a standard macOS settings window.
+/// App-wide settings. Each feature keeps its own settings on its own page.
 /// Used both in the dashboard and in the ⌘, Settings window.
 struct SettingsView: View {
     var body: some View {
-        TabView {
-            GeneralSettingsView()
-                .tabItem { Label(L10n.Settings.tabGeneral, systemImage: "gearshape") }
-            StatusItemSettingsView()
-                .tabItem { Label(L10n.StatusItem.title, systemImage: "menubar.rectangle") }
-        }
-        .padding(.top, 8)
-        .navigationTitle(L10n.Section.settings)
+        GeneralSettingsView()
+            .padding(.top, 8)
+            .navigationTitle(L10n.Section.settings)
     }
 }
 

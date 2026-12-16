@@ -10,9 +10,9 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | Feature  | Status      | What it does                                                         |
 | -------- | ----------- | -------------------------------------------------------------------- |
 | System   | Available   | Live CPU, memory, network and disk, with hardware info               |
-| Menu bar item | Available | Live stats in the menu bar and a mini dashboard panel             |
+| Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. Grouping: planned |
 | Scroll   | Planned     | Reverse scrolling for mice while the trackpad keeps natural scrolling |
-| Menu bar | Planned     | Collapse and expand menu bar icons                                    |
+| Disk wear | Planned    | SSD health, per-app disk activity and daily swap writes               |
 | Island   | Planned     | Quick tools that open from the notch                                  |
 
 Each metric card can switch between display styles: number, number and ring,
@@ -21,7 +21,7 @@ graph, and bars (with a per-core grid for CPU). The choice is remembered.
 Metrics show together in one menu bar item (the default, with a gap you set) or as
 separate items. Grouped, one click shows every metric in the mini dashboard; separate,
 each item can sit anywhere in the menu bar and opens a panel for its own metric. In
-Settings → Menu bar item, with a live preview:
+Menu bar → Indicators, with a live preview:
 
 - add items from a catalog: CPU, memory, network, disk activity (read/write speed),
   disk space, and chip, SSD and battery temperature
@@ -37,7 +37,7 @@ Settings → Menu bar item, with a live preview:
 - a threshold (percentage, speed or °C); above it the visualization switches to a
   warning color
 
-Menu bar → "Collapse menu bar icons" adds an arrow and a divider. Icons ⌘-dragged
+Menu bar → Collapse → "Collapse menu bar icons" adds an arrow and a divider. Icons ⌘-dragged
 left of the divider hide until the arrow is clicked, and hide again after a delay you
 choose. It works like a divider that grows wide enough to push those icons off screen,
 so it needs no permissions. macOS shows and hides the icons at once; only the arrow
