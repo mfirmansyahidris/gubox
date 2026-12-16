@@ -50,6 +50,7 @@ struct StatusItemDetailForm: View {
             Section(L10n.StatusItem.spacing) {
                 marginRow(L10n.StatusItem.leadingMargin, keyPath: \.leadingMargin)
                 marginRow(L10n.StatusItem.trailingMargin, keyPath: \.trailingMargin)
+                marginRow(L10n.StatusItem.partSpacing, keyPath: \.partSpacing, range: StatusItemConfig.partSpacingRange)
             }
 
             Section {
@@ -133,12 +134,13 @@ struct StatusItemDetailForm: View {
         }
     }
 
-    private func marginRow(_ title: String, keyPath: WritableKeyPath<StatusItemConfig, Double>) -> some View {
+    private func marginRow(_ title: String, keyPath: WritableKeyPath<StatusItemConfig, Double>,
+                           range: ClosedRange<Double> = StatusItemConfig.marginRange) -> some View {
         LabeledContent(title) {
             HStack(spacing: 6) {
                 Text(L10n.StatusItem.points(Int(config[keyPath: keyPath])))
                     .monospacedDigit()
-                Stepper(title, value: binding(keyPath), in: StatusItemConfig.marginRange, step: 1)
+                Stepper(title, value: binding(keyPath), in: range, step: 1)
                     .labelsHidden()
             }
         }

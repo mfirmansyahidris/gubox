@@ -177,6 +177,8 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     public var visualizationColor: String?
     public var leadingMargin: Double = 4
     public var trailingMargin: Double = 4
+    /// Space between the label, the visualization and the number, in points.
+    public var partSpacing: Double = StatusItemConfig.defaultPartSpacing
     public var size: StatusItemSize = .medium
     /// Point size of the number; nil follows `size`. Two stacked values cap at
     /// `stackedTextSizeLimit` so both lines fit in the menu bar.
@@ -189,6 +191,8 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
 
     public static let defaultThresholdColor = "#E24B4A"
     public static let marginRange: ClosedRange<Double> = 0...20
+    public static let partSpacingRange: ClosedRange<Double> = 0...12
+    public static let defaultPartSpacing: Double = 3
     public static let textSizes = Array(8...15)
     public static let stackedTextSizeLimit = 11
 
@@ -225,7 +229,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     // Decoding tolerates settings saved by older versions, which lack newer fields.
     private enum CodingKeys: String, CodingKey {
         case isVisible, showsLabel, showsNumber, visualization, numberColor, visualizationColor
-        case leadingMargin, trailingMargin, size, textSize, hover, thresholdEnabled, threshold, thresholdColor
+        case leadingMargin, trailingMargin, partSpacing, size, textSize, hover, thresholdEnabled, threshold, thresholdColor
     }
 
     public init(from decoder: Decoder) throws {
@@ -239,6 +243,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
         visualizationColor = try c.decodeIfPresent(String.self, forKey: .visualizationColor)
         leadingMargin = try c.decodeIfPresent(Double.self, forKey: .leadingMargin) ?? 4
         trailingMargin = try c.decodeIfPresent(Double.self, forKey: .trailingMargin) ?? 4
+        partSpacing = try c.decodeIfPresent(Double.self, forKey: .partSpacing) ?? Self.defaultPartSpacing
         size = try c.decodeIfPresent(StatusItemSize.self, forKey: .size) ?? .medium
         textSize = try c.decodeIfPresent(Int.self, forKey: .textSize)
         hover = try c.decodeIfPresent(StatusHoverStyle.self, forKey: .hover) ?? .card

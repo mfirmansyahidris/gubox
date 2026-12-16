@@ -21,7 +21,8 @@ public enum StatusItemRenderer {
     public static func image(for entry: StatusItemEntry, values: StatusValues) -> NSImage {
         let metric = entry.metric
         let config = entry.config
-        let metrics = Metrics(scale: CGFloat(config.size.scale), textSize: config.textSize.map { CGFloat($0) })
+        let metrics = Metrics(scale: CGFloat(config.size.scale), textSize: config.textSize.map { CGFloat($0) },
+                              spacing: CGFloat(config.partSpacing))
 
         var parts: [Part] = []
         if config.showsLabel {
@@ -84,6 +85,8 @@ public enum StatusItemRenderer {
         let scale: CGFloat
         /// The user's text size, when set; otherwise text follows `scale`.
         let textSize: CGFloat?
+        /// Space between the label, the visualization and the number, as the user set it.
+        let spacing: CGFloat
         var labelSize: CGFloat { textSize.map { max(8, $0 - 2) } ?? (10 * scale).rounded() }
         var numberSize: CGFloat { textSize ?? (12 * scale).rounded() }
         /// Two lines stacked in the bar's height.
@@ -92,7 +95,6 @@ public enum StatusItemRenderer {
         }
         var gauge: CGFloat { min(20, (15 * scale).rounded()) }
         var graphWidth: CGFloat { (34 * scale).rounded() }
-        var spacing: CGFloat { (3 * scale).rounded() }
         /// Vertical inset of bars and graphs; larger items use more of the bar's height.
         var inset: CGFloat { max(2, (4 / scale).rounded()) }
     }

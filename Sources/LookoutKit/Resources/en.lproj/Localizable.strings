@@ -135,6 +135,7 @@
 "statusItem.defaultColor" = "Default";
 "statusItem.useDefault" = "Use default";
 "statusItem.spacing" = "Spacing";
+"statusItem.partSpacing" = "Between icon and number";
 "statusItem.leadingMargin" = "Left margin";
 "statusItem.trailingMargin" = "Right margin";
 "statusItem.points" = "%d pt";
