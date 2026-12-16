@@ -49,12 +49,23 @@ public final class SystemMonitor {
 
     /// Sensor groups to read. Empty (the default) costs nothing.
     @ObservationIgnored public var temperatureSensors: Set<TemperatureSensor> = [] {
-        didSet {
-            guard temperatureSensors != oldValue else { return }
-            lastTemperatureRead = nil
-            temperatures = temperatures.filter { temperatureSensors.contains($0.key) }
-            temperatureHistories = temperatureHistories.filter { temperatureSensors.contains($0.key) }
-        }
+        didSet { sensorsChanged(from: oldValue.union(panelTemperatureSensors)) }
+    }
+
+    /// Sensors an open panel asks for on top of `temperatureSensors`, kept apart so the
+    /// menu bar's own list can change while the panel is open.
+    @ObservationIgnored public var panelTemperatureSensors: Set<TemperatureSensor> = [] {
+        didSet { sensorsChanged(from: temperatureSensors.union(oldValue)) }
+    }
+
+    private var activeSensors: Set<TemperatureSensor> { temperatureSensors.union(panelTemperatureSensors) }
+
+    private func sensorsChanged(from old: Set<TemperatureSensor>) {
+        let active = activeSensors
+        guard active != old else { return }
+        lastTemperatureRead = nil
+        temperatures = temperatures.filter { active.contains($0.key) }
+        temperatureHistories = temperatureHistories.filter { active.contains($0.key) }
     }
 
     /// Reading every sensor costs about 1 ms each, so temperatures are read at most this often.
@@ -128,12 +139,13 @@ public final class SystemMonitor {
     }
 
     private func sampleTemperatures() {
-        guard !temperatureSensors.isEmpty else { return }
+        let sensors = activeSensors
+        guard !sensors.isEmpty else { return }
         let now = ContinuousClock.now
         if let lastTemperatureRead, now - lastTemperatureRead < Self.temperatureInterval { return }
         lastTemperatureRead = now
 
-        let readings = temperatureReader.read(temperatureSensors)
+        let readings = temperatureReader.read(sensors)
         temperatures = readings
         for (sensor, value) in readings {
             temperatureHistories[sensor, default: History<Double>(capacity: Self.historyLength)].append(value)

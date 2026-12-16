@@ -215,6 +215,11 @@ public enum L10n {
     }
 
     public enum Panel {
+        public static var temperatures: String { tr("panel.temperatures") }
+        public static var chip: String { tr("panel.chip") }
+        public static var ssd: String { tr("panel.ssd") }
+        public static var battery: String { tr("panel.battery") }
+        public static func charging(_ level: String) -> String { tr("panel.charging", level) }
         public static var openDashboard: String { tr("panel.openDashboard") }
         public static var settings: String { tr("panel.settings") }
         public static var quit: String { tr("panel.quit") }
@@ -233,5 +238,17 @@ public enum L10n {
         public static var menuBarDescription: String { tr("section.menuBar.description") }
         public static var islandDescription: String { tr("section.island.description") }
         public static var diskUsageDescription: String { tr("section.diskUsage.description") }
+    }
+}
+
+extension ProcessInfo.ThermalState {
+    public var title: String {
+        switch self {
+        case .nominal: L10n.Thermal.nominal
+        case .fair: L10n.Thermal.fair
+        case .serious: L10n.Thermal.serious
+        case .critical: L10n.Thermal.critical
+        @unknown default: L10n.Thermal.nominal
+        }
     }
 }

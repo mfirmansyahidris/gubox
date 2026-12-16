@@ -184,12 +184,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             return
         }
 
-        // A separate item shows its own metric; the group and the icon show every one.
-        let metrics = items.first(where: { $0.value.button === sender }).map { [$0.key] }
-            ?? settings.visibleStatusItems.map(\.metric)
+        // A separate item shows its own metric; the group and the icon show its metrics as
+        // tiles and everything else as rows.
+        let separate = items.first(where: { $0.value.button === sender }).map { [$0.key] }
         let panel = StatusPanelController(
             monitor: monitor,
-            metrics: metrics,
+            metrics: separate ?? settings.visibleStatusItems.map(\.metric),
+            showsEverything: separate == nil,
             openDashboard: { [weak self] section in self?.openDashboard(section: section) },
             quit: {
                 LookoutMessage.quitAll.post()

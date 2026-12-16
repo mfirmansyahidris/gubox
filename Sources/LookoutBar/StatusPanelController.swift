@@ -17,10 +17,12 @@ final class StatusPanelController: NSViewController {
 
     init(monitor: SystemMonitor,
          metrics: [StatusMetric],
+         showsEverything: Bool,
          openDashboard: @escaping (_ section: String?) -> Void,
          quit: @escaping () -> Void) {
         self.monitor = monitor
         self.metrics = metrics.isEmpty ? StatusPanelController.fallbackMetrics : metrics
+        self.showsEverything = showsEverything
         self.openDashboard = openDashboard
         self.quit = quit
         super.init(nibName: nil, bundle: nil)
@@ -29,7 +31,10 @@ final class StatusPanelController: NSViewController {
     /// Shown when no metric is in the menu bar (only Lookout's icon is).
     static let fallbackMetrics: [StatusMetric] = [.cpu, .memory, .network, .diskSpace]
 
-    private var showsDetail: Bool { metrics.count == 1 }
+    /// Group or icon panel: the menu bar's metrics as tiles, then every other reading as a row.
+    private let showsEverything: Bool
+    private var showsDetail: Bool { metrics.count == 1 && !showsEverything }
+
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -76,9 +81,22 @@ final class StatusPanelController: NSViewController {
             if self.showsDetail {
                 self.detail.content = HoverContent(metric: self.metrics[0], monitor: self.monitor)
             } else {
-                self.tiles.model = PanelModel(metrics: self.metrics, monitor: self.monitor)
+                self.tiles.model = PanelModel(metrics: self.metrics, monitor: self.monitor,
+                                              rows: self.showsEverything)
             }
         }
+    }
+
+    // Every temperature is read only while the panel is open.
+    override func viewWillAppear() {
+        super.viewWillAppear()
+        guard showsEverything else { return }
+        monitor.panelTemperatureSensors = Set(TemperatureSensor.allCases)
+    }
+
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        monitor.panelTemperatureSensors = []
     }
 
     @objc private func openTapped() { openDashboard(nil) }
@@ -98,15 +116,67 @@ struct PanelModel: Equatable {
         var meterColor: NSColor = .clear
     }
 
+    struct Row: Equatable {
+        var title: String
+        var value: String
+    }
+
     var chip = ""
     var tiles: [Tile] = []
+    var rows: [Row] = []
 
     init() {}
 
     @MainActor
-    init(metrics: [StatusMetric], monitor: SystemMonitor) {
+    init(metrics: [StatusMetric], monitor: SystemMonitor, rows showsRows: Bool) {
         chip = monitor.info.chip
         tiles = metrics.map { Self.tile($0, monitor: monitor) }
+        if showsRows { rows = Self.rows(excluding: Set(metrics), monitor: monitor) }
+    }
+
+    /// One line each for the metrics without a tile, then temperatures, swap, battery,
+    /// thermal state and uptime.
+    @MainActor
+    private static func rows(excluding tiled: Set<StatusMetric>, monitor: SystemMonitor) -> [Row] {
+        var rows: [Row] = []
+        for metric in StatusMetric.allCases where !tiled.contains(metric) && metric.temperatureSensor == nil {
+            let value: String
+            switch metric {
+            case .network:
+                value = "↓ " + Formatters.compactRate(monitor.network.downloadPerSecond)
+                    + " · ↑ " + Formatters.compactRate(monitor.network.uploadPerSecond)
+            case .diskActivity:
+                value = L10n.Disk.readShort + " " + Formatters.compactRate(monitor.disk?.readPerSecond ?? 0)
+                    + " · " + L10n.Disk.writeShort + " " + Formatters.compactRate(monitor.disk?.writePerSecond ?? 0)
+            case .diskSpace:
+                value = monitor.disk.map {
+                    L10n.Disk.free(Formatters.storage($0.availableCapacity)) + " · " + Formatters.percent($0.usedFraction)
+                } ?? "–"
+            default:
+                value = HoverContent(metric: metric, monitor: monitor).value
+            }
+            rows.append(Row(title: metric.title, value: value))
+        }
+
+        let temperatures: [(TemperatureSensor, String)] = [(.chip, L10n.Panel.chip), (.ssd, L10n.Panel.ssd),
+                                                           (.battery, L10n.Panel.battery)]
+        let readings = temperatures.compactMap { sensor, name -> String? in
+            guard let metric = StatusMetric.allCases.first(where: { $0.temperatureSensor == sensor }),
+                  !tiled.contains(metric), let value = monitor.temperatures[sensor] else { return nil }
+            return name + " " + L10n.StatusItem.celsius(Int(value.rounded()))
+        }
+        if !readings.isEmpty { rows.append(Row(title: L10n.Panel.temperatures, value: readings.joined(separator: " · "))) }
+
+        if let memory = monitor.memory {
+            rows.append(Row(title: L10n.Memory.swap, value: Formatters.memory(memory.swapUsed)))
+        }
+        if let battery = BatteryReader.read() {
+            let level = Formatters.percent(battery.level)
+            rows.append(Row(title: L10n.Panel.battery, value: battery.isCharging ? L10n.Panel.charging(level) : level))
+        }
+        rows.append(Row(title: L10n.Info.thermal, value: monitor.thermalState.title))
+        rows.append(Row(title: L10n.Info.uptime, value: Formatters.duration(monitor.uptime)))
+        return rows
     }
 
     @MainActor
@@ -136,12 +206,15 @@ final class PanelTilesView: NSView {
     private static let headerHeight: CGFloat = 18
     private static let tileHeight: CGFloat = 76
     private static let gap: CGFloat = 8
+    private static let rowHeight: CGFloat = 24
 
     var model = PanelModel() {
         didSet {
             guard model != oldValue else { return }
             needsDisplay = true
-            if model.tiles.count != oldValue.tiles.count { invalidateIntrinsicContentSize() }
+            if model.tiles.count != oldValue.tiles.count || model.rows.count != oldValue.rows.count {
+                invalidateIntrinsicContentSize()
+            }
         }
     }
 
@@ -149,7 +222,9 @@ final class PanelTilesView: NSView {
 
     override var intrinsicContentSize: NSSize {
         let rows = CGFloat(max(1, (model.tiles.count + 1) / 2))
-        return NSSize(width: Self.width, height: Self.headerHeight + 12 + Self.tileHeight * rows + Self.gap * (rows - 1))
+        let lines = model.rows.isEmpty ? 0 : 6 + Self.rowHeight * CGFloat(model.rows.count)
+        return NSSize(width: Self.width,
+                      height: Self.headerHeight + 12 + Self.tileHeight * rows + Self.gap * (rows - 1) + lines)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -175,6 +250,18 @@ final class PanelTilesView: NSView {
                     drawSeries(item.series, in: rect)
                 }
             }
+        }
+
+        let tileRows = CGFloat(max(1, (model.tiles.count + 1) / 2))
+        var y = top + Self.tileHeight * tileRows + Self.gap * (tileRows - 1) + 6
+        for row in model.rows {
+            NSColor.separatorColor.setFill()
+            NSRect(x: 2, y: y, width: bounds.width - 4, height: 0.5).fill()
+            let line = NSRect(x: 2, y: y + 5, width: bounds.width - 4, height: 15)
+            draw(row.title, font: .systemFont(ofSize: 11), color: .secondaryLabelColor, in: line)
+            draw(row.value, font: .monospacedDigitSystemFont(ofSize: 12, weight: .regular), color: .labelColor,
+                 alignment: .right, in: line)
+            y += Self.rowHeight
         }
     }
 

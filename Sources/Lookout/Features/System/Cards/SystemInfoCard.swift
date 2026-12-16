@@ -30,15 +30,3 @@ struct SystemInfoCard: View {
         }
     }
 }
-
-extension ProcessInfo.ThermalState {
-    var title: String {
-        switch self {
-        case .nominal: L10n.Thermal.nominal
-        case .fair: L10n.Thermal.fair
-        case .serious: L10n.Thermal.serious
-        case .critical: L10n.Thermal.critical
-        @unknown default: L10n.Thermal.nominal
-        }
-    }
-}
