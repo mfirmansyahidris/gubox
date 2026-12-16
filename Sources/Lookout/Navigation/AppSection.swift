@@ -6,16 +6,17 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case system
     case scroll
     case menuBar
+    case diskUsage
     case island
     case settings
 
     var id: String { rawValue }
 
     /// Sections listed under "Features" in the sidebar, in order.
-    static let features: [AppSection] = [.home, .system, .scroll, .menuBar, .island]
+    static let features: [AppSection] = [.home, .system, .scroll, .menuBar, .diskUsage, .island]
 
     /// Features shown as tiles on the home page.
-    static let homeFeatures: [AppSection] = [.system, .scroll, .menuBar, .island]
+    static let homeFeatures: [AppSection] = [.system, .scroll, .menuBar, .diskUsage, .island]
 
     var title: String {
         switch self {
@@ -23,6 +24,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .system: L10n.Section.system
         case .scroll: L10n.Section.scroll
         case .menuBar: L10n.Section.menuBar
+        case .diskUsage: L10n.Section.diskUsage
         case .island: L10n.Section.island
         case .settings: L10n.Section.settings
         }
@@ -33,6 +35,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .system: L10n.Section.systemDescription
         case .scroll: L10n.Section.scrollDescription
         case .menuBar: L10n.Section.menuBarDescription
+        case .diskUsage: L10n.Section.diskUsageDescription
         case .island: L10n.Section.islandDescription
         case .home, .settings: ""
         }
@@ -44,6 +47,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .system: "gauge.with.dots.needle.67percent"
         case .scroll: "computermouse"
         case .menuBar: "menubar.rectangle"
+        case .diskUsage: "internaldrive"
         case .island: "capsule"
         case .settings: "gearshape"
         }
@@ -53,7 +57,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var isAvailable: Bool {
         switch self {
         case .home, .system, .menuBar, .settings: true
-        case .scroll, .island: false
+        case .scroll, .diskUsage, .island: false
         }
     }
 }

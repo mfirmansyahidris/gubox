@@ -226,10 +226,12 @@ public enum L10n {
         public static var scroll: String { tr("section.scroll") }
         public static var menuBar: String { tr("section.menuBar") }
         public static var island: String { tr("section.island") }
+        public static var diskUsage: String { tr("section.diskUsage") }
         public static var settings: String { tr("section.settings") }
         public static var systemDescription: String { tr("section.system.description") }
         public static var scrollDescription: String { tr("section.scroll.description") }
         public static var menuBarDescription: String { tr("section.menuBar.description") }
         public static var islandDescription: String { tr("section.island.description") }
+        public static var diskUsageDescription: String { tr("section.diskUsage.description") }
     }
 }

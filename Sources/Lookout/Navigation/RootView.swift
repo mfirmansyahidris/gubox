@@ -27,7 +27,7 @@ struct RootView: View {
             SettingsView()
         case .menuBar:
             MenuBarView()
-        case .scroll, .island:
+        case .scroll, .diskUsage, .island:
             ComingSoonView(section: section)
         }
     }
