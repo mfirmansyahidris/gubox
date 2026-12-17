@@ -188,7 +188,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     /// In the metric's unit: a share of 0...1, bytes per second, or °C.
     public var threshold: Double
     public var thresholdColor: String = StatusItemConfig.defaultThresholdColor
-    /// Swap, in GB, that fills the inner memory ring; above it the ring shows "!".
+    /// Swap, in GB, that fills the rest of the memory ring; above it the ring shows "!".
     public var swapLimit: Double = StatusItemConfig.defaultSwapLimit
 
     public static let defaultThresholdColor = "#E24B4A"

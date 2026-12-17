@@ -139,7 +139,7 @@
 "statusItem.spacing" = "Spacing";
 "statusItem.partSpacing" = "Between icon and number";
 "statusItem.swapLimit" = "Swap limit";
-"statusItem.swapLimitFooter" = "The inner ring shows swap and is full at the limit. Above it, the inner ring becomes a dot in the warning color with !. Around 2 GB suits a 16 GB Mac.";
+"statusItem.swapLimitFooter" = "Swap continues the ring after memory; the space left after memory stands for the limit. Above it, that space turns the warning color and ! appears in the middle. Around 2 GB suits a 16 GB Mac.";
 "statusItem.gigabytes" = "GB";
 "statusItem.leadingMargin" = "Left margin";
 "statusItem.trailingMargin" = "Right margin";

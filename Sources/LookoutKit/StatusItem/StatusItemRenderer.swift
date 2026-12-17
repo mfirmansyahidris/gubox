@@ -204,12 +204,12 @@ public enum StatusItemRenderer {
                              left: values.secondaryFraction, leftColor: PaletteColor.secondary(for: metric),
                              metrics: metrics)
         case .ring where metric == .memory:
-            // Outer ring: memory in use. Inner ring: swap, full at the swap limit; above it the
-            // inner ring turns the warning color and "!" sits in the middle.
+            // Memory in use, then swap continuing from its end; the space left after memory
+            // stands for the swap limit. Above it, that space turns the warning color with "!".
             let swap = values.swap(limit: config.swapLimit)
             let alert = NSColor(hexString: config.thresholdColor) ?? .systemRed
-            return nestedRing(outer: fraction, outerColor: color, inner: swap.fraction,
-                              innerColor: PaletteColor.swap, alert: swap.exceeds ? alert : nil, metrics: metrics)
+            return chainedRing(first: fraction, firstColor: color, second: swap.fraction,
+                               secondColor: PaletteColor.swap, alert: swap.exceeds ? alert : nil, metrics: metrics)
         case .ring:
             return ring(fraction: fraction, color: color, metrics: metrics)
         case .pie:
@@ -285,42 +285,44 @@ public enum StatusItemRenderer {
         }
     }
 
-    /// Two rings growing clockwise from the top. With `alert`, the inner ring becomes a dot
-    /// in that color with "!" in it.
-    private static func nestedRing(outer: Double, outerColor: NSColor, inner: Double, innerColor: NSColor,
-                                   alert: NSColor?, metrics: Metrics) -> Part {
+    /// One ring growing clockwise from the top: `first`, then `second` as a share of the
+    /// space left after it. With `alert`, the second arc fills that space in the alert color
+    /// and "!" sits in the middle.
+    private static func chainedRing(first: Double, firstColor: NSColor, second: Double, secondColor: NSColor,
+                                    alert: NSColor?, metrics: Metrics) -> Part {
         let diameter = metrics.gauge
         return Part(width: diameter) { rect in
-            let lineWidth = max(1.5, (diameter / 8).rounded(.toNearestOrEven))
-            let gap: CGFloat = 1
-            let bounds = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
-            let outerCircle = bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-            let innerCircle = outerCircle.insetBy(dx: lineWidth + gap, dy: lineWidth + gap)
+            let lineWidth = max(2, diameter / 6)
+            let circle = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+                .insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
+            let center = NSPoint(x: circle.midX, y: circle.midY)
+            let track = NSBezierPath(ovalIn: circle)
+            track.lineWidth = lineWidth
+            NSColor.tertiaryLabelColor.setStroke()
+            track.stroke()
 
-            for (circle, share, color, whole) in [(outerCircle, outer, outerColor, false),
-                                                 (innerCircle, inner, alert ?? innerColor, alert != nil)] {
-                let center = NSPoint(x: circle.midX, y: circle.midY)
-                let track = NSBezierPath(ovalIn: circle)
-                track.lineWidth = lineWidth
-                (whole ? color : NSColor.tertiaryLabelColor).setStroke()
-                track.stroke()
-                guard !whole, share > 0.005 else { continue }
-                let arc = NSBezierPath()
-                arc.appendArc(withCenter: center, radius: circle.width / 2, startAngle: 90,
-                              endAngle: 90 - CGFloat(min(share, 1)) * 360, clockwise: true)
-                arc.lineWidth = lineWidth
-                arc.lineCapStyle = .round
+            func arc(from start: Double, length: Double, color: NSColor) {
+                guard length > 0.005 else { return }
+                let path = NSBezierPath()
+                path.appendArc(withCenter: center, radius: circle.width / 2,
+                               startAngle: 90 - CGFloat(start) * 360,
+                               endAngle: 90 - CGFloat(start + length) * 360, clockwise: true)
+                path.lineWidth = lineWidth
+                path.lineCapStyle = .round
                 color.setStroke()
-                arc.stroke()
+                path.stroke()
             }
 
+            let used = min(max(first, 0), 1)
+            let rest = 1 - used
+            // Second arc first, so the first arc's rounded end sits on top of the joint.
+            arc(from: used, length: alert == nil ? rest * min(max(second, 0), 1) : rest, color: alert ?? secondColor)
+            arc(from: 0, length: used, color: firstColor)
+
             if let alert {
-                // A solid dot with a white "!" stays readable at menu bar size.
-                let dot = innerCircle.insetBy(dx: -lineWidth / 2, dy: -lineWidth / 2)
-                alert.setFill()
-                NSBezierPath(ovalIn: dot).fill()
-                Text.draw("!", size: max(7, (dot.height * 0.95).rounded()), weight: .heavy, color: .white,
-                          alignment: .center, in: dot.insetBy(dx: -2, dy: -2))
+                let hole = circle.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
+                Text.draw("!", size: max(8, (hole.height * 1.1).rounded()), weight: .heavy, color: alert,
+                          alignment: .center, in: hole.insetBy(dx: -3, dy: -3))
             }
         }
     }
