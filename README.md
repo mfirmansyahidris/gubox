@@ -34,9 +34,9 @@ Menu bar → Indicators, with a live preview:
   seen on the current network (never above its link speed) and starts over when the
   network changes; disk fills at the fastest speed of the last minute, at least 5 MB/s.
   No permissions needed
-- the memory ring continues with swap after memory in use; the space left after memory
-  stands for a swap limit you type in GB (2 GB by default, about right for 16 GB of
-  memory). Above the limit that space turns red and "!" appears in the middle
+- the memory ring carries a thin yellow swap line from the same start; a full turn is a
+  swap limit you type in GB (2 GB by default, about right for 16 GB of memory). Above
+  the limit the line becomes a red circle and "!" appears in the middle
 - a threshold (percentage, speed or °C); above it the visualization switches to a
   warning color
 

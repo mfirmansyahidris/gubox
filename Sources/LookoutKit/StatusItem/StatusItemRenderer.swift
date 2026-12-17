@@ -204,12 +204,12 @@ public enum StatusItemRenderer {
                              left: values.secondaryFraction, leftColor: PaletteColor.secondary(for: metric),
                              metrics: metrics)
         case .ring where metric == .memory:
-            // Memory in use, then swap continuing from its end; the space left after memory
-            // stands for the swap limit. Above it, that space turns the warning color with "!".
+            // Memory in use, with a thinner swap line on top from the same start; a full turn is
+            // the swap limit. Above it the swap line is a whole circle in the warning color with "!".
             let swap = values.swap(limit: config.swapLimit)
             let alert = NSColor(hexString: config.thresholdColor) ?? .systemRed
-            return chainedRing(first: fraction, firstColor: color, second: swap.fraction,
-                               secondColor: PaletteColor.swap, alert: swap.exceeds ? alert : nil, metrics: metrics)
+            return overlaidRing(value: fraction, color: color, overlay: swap.fraction,
+                                overlayColor: PaletteColor.swap, alert: swap.exceeds ? alert : nil, metrics: metrics)
         case .ring:
             return ring(fraction: fraction, color: color, metrics: metrics)
         case .pie:
@@ -285,11 +285,11 @@ public enum StatusItemRenderer {
         }
     }
 
-    /// One ring growing clockwise from the top: `first`, then `second` as a share of the
-    /// space left after it. With `alert`, the second arc fills that space in the alert color
-    /// and "!" sits in the middle.
-    private static func chainedRing(first: Double, firstColor: NSColor, second: Double, secondColor: NSColor,
-                                    alert: NSColor?, metrics: Metrics) -> Part {
+    /// A ring for `value` with a thinner line on top of it for `overlay`, both growing
+    /// clockwise from the top. With `alert`, the overlay is a whole circle in that color and
+    /// "!" sits in the middle.
+    private static func overlaidRing(value: Double, color: NSColor, overlay: Double, overlayColor: NSColor,
+                                     alert: NSColor?, metrics: Metrics) -> Part {
         let diameter = metrics.gauge
         return Part(width: diameter) { rect in
             let lineWidth = max(2, diameter / 6)
@@ -301,23 +301,23 @@ public enum StatusItemRenderer {
             NSColor.tertiaryLabelColor.setStroke()
             track.stroke()
 
-            func arc(from start: Double, length: Double, color: NSColor) {
-                guard length > 0.005 else { return }
+            func arc(_ share: Double, width: CGFloat, color: NSColor) {
+                guard share > 0.005 else { return }
                 let path = NSBezierPath()
-                path.appendArc(withCenter: center, radius: circle.width / 2,
-                               startAngle: 90 - CGFloat(start) * 360,
-                               endAngle: 90 - CGFloat(start + length) * 360, clockwise: true)
-                path.lineWidth = lineWidth
+                if share >= 1 {
+                    path.appendOval(in: circle)
+                } else {
+                    path.appendArc(withCenter: center, radius: circle.width / 2, startAngle: 90,
+                                   endAngle: 90 - CGFloat(share) * 360, clockwise: true)
+                }
+                path.lineWidth = width
                 path.lineCapStyle = .round
                 color.setStroke()
                 path.stroke()
             }
 
-            let used = min(max(first, 0), 1)
-            let rest = 1 - used
-            // Second arc first, so the first arc's rounded end sits on top of the joint.
-            arc(from: used, length: alert == nil ? rest * min(max(second, 0), 1) : rest, color: alert ?? secondColor)
-            arc(from: 0, length: used, color: firstColor)
+            arc(min(max(value, 0), 1), width: lineWidth, color: color)
+            arc(alert == nil ? min(max(overlay, 0), 1) : 1, width: max(1, lineWidth * 0.45), color: alert ?? overlayColor)
 
             if let alert {
                 let hole = circle.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)

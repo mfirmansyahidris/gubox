@@ -9,7 +9,8 @@ public enum PaletteColor {
     public static let memory = NSColor(light: 0x534AB7, dark: 0xAFA9EC)
     public static let memoryWired = NSColor(light: 0xD4537E, dark: 0xED93B1)
     public static let memoryCompressed = NSColor(light: 0xBA7517, dark: 0xEF9F27)
-    public static let swap = memoryCompressed
+    /// Yellow, opposite the memory violet on the color wheel.
+    public static let swap = NSColor(light: 0x8A7400, dark: 0xE5D43A)
     public static let download = NSColor(light: 0x0F6E56, dark: 0x5DCAA5)
     public static let upload = NSColor(light: 0x993C1D, dark: 0xF0997B)
     public static let disk = NSColor(light: 0x854F0B, dark: 0xFAC775)
