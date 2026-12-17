@@ -203,6 +203,9 @@
 "settings.appearance.dark" = "Dark";
 "settings.monitoring" = "Monitoring";
 "settings.refreshInterval" = "Refresh every";
+"settings.temperatureUnit" = "Temperature unit";
+"settings.temperatureUnit.celsius" = "°C";
+"settings.temperatureUnit.fahrenheit" = "°F";
 "settings.refreshInterval.seconds" = "%d s";
 "settings.refreshInterval.footer" = "Longer intervals use less energy.";
 "settings.language" = "Language";

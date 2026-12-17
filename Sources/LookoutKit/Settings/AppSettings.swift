@@ -16,6 +16,10 @@ public final class AppSettings {
         didSet { persist { $0.set(refreshInterval.rawValue, forKey: Keys.refreshInterval) } }
     }
 
+    public var temperatureUnit: TemperatureUnit {
+        didSet { persist { $0.set(temperatureUnit.rawValue, forKey: Keys.temperatureUnit) } }
+    }
+
     public var statusItemLayout: StatusItemLayout {
         didSet { persist { $0.set(statusItemLayout.rawValue, forKey: Keys.statusItemLayout) } }
     }
@@ -50,6 +54,7 @@ public final class AppSettings {
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
             ?? .oneSecond
+        temperatureUnit = TemperatureUnit.load(from: defaults)
         statusItemLayout = Self.loadLayout(from: defaults)
         statusItemGap = Self.loadGap(from: defaults)
         menuBarCollapseEnabled = defaults.bool(forKey: Keys.menuBarCollapse)
@@ -125,6 +130,10 @@ public final class AppSettings {
             .flatMap(AppearanceMode.init(rawValue:)) ?? .system
         refreshInterval = RefreshInterval(rawValue: defaults.integer(forKey: Keys.refreshInterval))
             ?? .oneSecond
+        let unit = TemperatureUnit.load(from: defaults)
+        if unit != temperatureUnit {
+            temperatureUnit = unit
+        }
         let layout = Self.loadLayout(from: defaults)
         if layout != statusItemLayout {
             statusItemLayout = layout
@@ -204,6 +213,7 @@ public final class AppSettings {
     private enum Keys {
         static let appearance = "settings.appearance"
         static let refreshInterval = "settings.refreshInterval"
+        static let temperatureUnit = TemperatureUnit.key
         static let statusItems = "settings.statusItem.items"
         static let statusItemLayout = "settings.statusItem.layout"
         static let statusItemGap = "settings.statusItem.gap"
@@ -257,4 +267,33 @@ public enum RefreshInterval: Int, CaseIterable, Identifiable, Sendable {
     public var id: Int { rawValue }
     public var duration: Duration { .seconds(rawValue) }
     public var title: String { L10n.Settings.seconds(rawValue) }
+}
+
+/// How temperatures are shown. Readings and thresholds are always stored in °C.
+public enum TemperatureUnit: String, CaseIterable, Identifiable, Sendable {
+    case celsius
+    case fahrenheit
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .celsius: L10n.Settings.celsius
+        case .fahrenheit: L10n.Settings.fahrenheit
+        }
+    }
+
+    static let key = "settings.temperatureUnit"
+
+    static func load(from defaults: UserDefaults) -> TemperatureUnit {
+        defaults.string(forKey: key).flatMap(TemperatureUnit.init(rawValue:)) ?? .celsius
+    }
+
+    /// The unit the user chose, read fresh so every process follows changes.
+    public static var current: TemperatureUnit { load(from: LookoutProcess.sharedDefaults) }
+
+    /// A °C value in this unit.
+    public func value(_ celsius: Double) -> Double {
+        self == .celsius ? celsius : celsius * 9 / 5 + 32
+    }
 }

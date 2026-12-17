@@ -126,6 +126,9 @@ public enum L10n {
         public static var appearanceDark: String { tr("settings.appearance.dark") }
         public static var monitoring: String { tr("settings.monitoring") }
         public static var refreshInterval: String { tr("settings.refreshInterval") }
+        public static var temperatureUnit: String { tr("settings.temperatureUnit") }
+        public static var celsius: String { tr("settings.temperatureUnit.celsius") }
+        public static var fahrenheit: String { tr("settings.temperatureUnit.fahrenheit") }
         public static var refreshIntervalFooter: String { tr("settings.refreshInterval.footer") }
         public static var language: String { tr("settings.language") }
         public static var languageFooter: String { tr("settings.language.footer") }
@@ -226,7 +229,10 @@ public enum L10n {
         public static var thresholdFooterTemperature: String { tr("statusItem.thresholdFooterTemperature") }
         public static var minimum: String { tr("statusItem.minimum") }
         public static var maximum: String { tr("statusItem.maximum") }
-        public static func celsius(_ value: Int) -> String { tr("statusItem.celsius", value) }
+        /// A °C reading in the user's temperature unit, as a whole number with "°".
+        public static func temperature(_ celsius: Double) -> String {
+            tr("statusItem.celsius", Int(TemperatureUnit.current.value(celsius).rounded()))
+        }
         public static func points(_ value: Int) -> String { tr("statusItem.points", value) }
     }
 

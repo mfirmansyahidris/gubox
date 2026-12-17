@@ -157,8 +157,8 @@ public enum StatusItemRenderer {
                 Text.draw(value, size: size, weight: .regular, color: color, in: rect)
             }
         case .celsius:
-            let value = values.primary.map { L10n.StatusItem.celsius(Int($0.rounded())) } ?? "–"
-            return Part(width: Text.width(L10n.StatusItem.celsius(100), size: size, weight: .regular)) { rect in
+            let value = values.primary.map { L10n.StatusItem.temperature($0) } ?? "–"
+            return Part(width: Text.width(L10n.StatusItem.temperature(100), size: size, weight: .regular)) { rect in
                 Text.draw(value, size: size, weight: .regular, color: color, in: rect)
             }
         }

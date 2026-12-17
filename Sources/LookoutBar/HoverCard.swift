@@ -70,11 +70,11 @@ struct HoverContent: Equatable {
             }
         case .chipTemperature, .ssdTemperature, .batteryTemperature:
             let sensor = metric.temperatureSensor ?? .chip
-            value = monitor.temperatures[sensor].map { L10n.StatusItem.celsius(Int($0.rounded())) } ?? "–"
+            value = monitor.temperatures[sensor].map { L10n.StatusItem.temperature($0) } ?? "–"
             let history = monitor.temperatureHistories[sensor]?.values ?? []
             if let low = history.min(), let high = history.max() {
-                rows = [(L10n.StatusItem.minimum, L10n.StatusItem.celsius(Int(low.rounded()))),
-                        (L10n.StatusItem.maximum, L10n.StatusItem.celsius(Int(high.rounded())))]
+                rows = [(L10n.StatusItem.minimum, L10n.StatusItem.temperature(low)),
+                        (L10n.StatusItem.maximum, L10n.StatusItem.temperature(high))]
                 series = [Series(values: history, color: PaletteColor.temperature,
                                  range: (low - 3)...max(high + 3, low + 10))]
             }

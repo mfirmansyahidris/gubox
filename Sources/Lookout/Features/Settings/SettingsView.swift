@@ -35,6 +35,12 @@ struct GeneralSettingsView: View {
                         Text(interval.title).tag(interval)
                     }
                 }
+                Picker(L10n.Settings.temperatureUnit, selection: $settings.temperatureUnit) {
+                    ForEach(TemperatureUnit.allCases) { unit in
+                        Text(unit.title).tag(unit)
+                    }
+                }
+                .pickerStyle(.segmented)
             } header: {
                 Text(L10n.Settings.monitoring)
             } footer: {

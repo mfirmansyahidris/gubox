@@ -153,7 +153,7 @@ struct StatusItemDetailForm: View {
             sliderRow(range: 0.05...1, step: 0.05, label: Formatters.percent(config.threshold))
         case .celsius:
             sliderRow(range: StatusMetricUnit.celsiusRange, step: 1,
-                      label: L10n.StatusItem.celsius(Int(config.threshold.rounded())))
+                      label: L10n.StatusItem.temperature(config.threshold))
         }
     }
 

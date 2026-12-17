@@ -163,7 +163,7 @@ struct PanelModel: Equatable {
         let readings = temperatures.compactMap { sensor, name -> String? in
             guard let metric = StatusMetric.allCases.first(where: { $0.temperatureSensor == sensor }),
                   !tiled.contains(metric), let value = monitor.temperatures[sensor] else { return nil }
-            return name + " " + L10n.StatusItem.celsius(Int(value.rounded()))
+            return name + " " + L10n.StatusItem.temperature(value)
         }
         if !readings.isEmpty { rows.append(Row(title: L10n.Panel.temperatures, value: readings.joined(separator: " · "))) }
 
