@@ -38,6 +38,8 @@ Menu bar → Indicators, with a live preview:
   type in GB (2 GB by default, about right for 16 GB of memory). Where memory and swap
   overlap the ring is coral, swap past memory is yellow. Above the limit swap turns red
   and "!" appears in the middle
+- temperature rings and graphs can take their color from the reading: green while cool,
+  yellow at 80% of the threshold, the warning color at the threshold (on by default)
 - the memory graph and bar use the same colors from the bottom, with "!" beside them above
   the limit; the memory pie keeps its wedges and gets a thin swap line around it
 - a threshold (percentage, speed or °C); above it the visualization switches to a

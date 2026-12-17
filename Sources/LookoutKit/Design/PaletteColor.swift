@@ -53,3 +53,24 @@ extension NSColor {
         )
     }
 }
+
+extension PaletteColor {
+    /// Green, then yellow, then `hot` as `celsius` rises towards `threshold`: green up to 60% of
+    /// the threshold, yellow at 80%, `hot` at the threshold.
+    public static func heat(celsius: Double, threshold: Double, hot: NSColor) -> NSColor {
+        let cool: (light: UInt32, dark: UInt32) = (0x0F6E56, 0x5DCAA5)
+        let warm: (light: UInt32, dark: UInt32) = (0xBA7517, 0xEF9F27)
+        let low = threshold * 0.6, mid = threshold * 0.8
+        return NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            let green = NSColor(hex: isDark ? cool.dark : cool.light)
+            let yellow = NSColor(hex: isDark ? warm.dark : warm.light)
+            if celsius <= low { return green }
+            if celsius <= mid {
+                return green.blended(withFraction: (celsius - low) / (mid - low), of: yellow) ?? yellow
+            }
+            let red = hot.usingColorSpace(.sRGB) ?? hot
+            return yellow.blended(withFraction: min((celsius - mid) / max(threshold - mid, 1), 1), of: red) ?? red
+        }
+    }
+}

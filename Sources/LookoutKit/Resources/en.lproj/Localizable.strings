@@ -140,6 +140,8 @@
 "statusItem.partSpacing" = "Between icon and number";
 "statusItem.swapLimit" = "Swap limit";
 "statusItem.memoryColor" = "Memory color";
+"statusItem.followsTemperature" = "Color follows temperature";
+"statusItem.followsTemperatureFooter" = "Green while cool, yellow at 80% of the threshold, then the warning color at the threshold.";
 "statusItem.downloadColor" = "Download color";
 "statusItem.uploadColor" = "Upload color";
 "statusItem.readColor" = "Read color";

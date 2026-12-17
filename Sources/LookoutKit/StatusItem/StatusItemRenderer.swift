@@ -190,8 +190,12 @@ public enum StatusItemRenderer {
     private static func visualization(for metric: StatusMetric, config: StatusItemConfig, values: StatusValues,
                                       metrics: Metrics) -> Part? {
         let warning = values.exceedsThreshold(config)
-        let custom = config.visualizationColor.flatMap(NSColor.init(hexString:))
-        let override = warning ? NSColor(hexString: config.thresholdColor) ?? .systemRed : custom
+        let hot = NSColor(hexString: config.thresholdColor) ?? .systemRed
+        let heat = metric.unit == .celsius && config.followsTemperature
+            ? values.primary.map { PaletteColor.heat(celsius: $0, threshold: config.threshold, hot: hot) }
+            : nil
+        let custom = heat ?? config.visualizationColor.flatMap(NSColor.init(hexString:))
+        let override = warning ? hot : custom
         let color = override ?? PaletteColor.color(for: metric)
         let fraction = values.fraction(for: metric)
         let secondary = config.secondaryColor.flatMap(NSColor.init(hexString:)) ?? PaletteColor.secondary(for: metric)

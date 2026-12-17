@@ -60,9 +60,15 @@ struct StatusItemDetailForm: View {
                 }
             }
 
-            Section(L10n.StatusItem.colors) {
+            Section {
                 colorRow(L10n.StatusItem.numberColor, keyPath: \.numberColor, fallback: .labelColor)
-                colorRow(visualizationColorTitle, keyPath: \.visualizationColor, fallback: PaletteColor.color(for: metric))
+                if metric.unit == .celsius {
+                    Toggle(L10n.StatusItem.followsTemperature, isOn: binding(\.followsTemperature))
+                }
+                if !(metric.unit == .celsius && config.followsTemperature) {
+                    colorRow(visualizationColorTitle, keyPath: \.visualizationColor,
+                             fallback: PaletteColor.color(for: metric))
+                }
                 if metric.unit == .rate {
                     colorRow(metric == .network ? L10n.StatusItem.uploadColor : L10n.StatusItem.writeColor,
                              keyPath: \.secondaryColor, fallback: PaletteColor.secondary(for: metric))
@@ -71,6 +77,13 @@ struct StatusItemDetailForm: View {
                     colorRow(L10n.StatusItem.swapColor, keyPath: \.swapColor, fallback: PaletteColor.swap)
                     colorRow(L10n.StatusItem.swapOverlapColor, keyPath: \.swapOverlapColor,
                              fallback: PaletteColor.memorySwapOverlap)
+                }
+            } header: {
+                Text(L10n.StatusItem.colors)
+            } footer: {
+                if metric.unit == .celsius, config.followsTemperature {
+                    Text(L10n.StatusItem.followsTemperatureFooter)
+                        .foregroundStyle(.secondary)
                 }
             }
 

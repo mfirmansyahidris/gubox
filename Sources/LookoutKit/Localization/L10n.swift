@@ -184,6 +184,8 @@ public enum L10n {
         public static var partSpacing: String { tr("statusItem.partSpacing") }
         public static var swapLimit: String { tr("statusItem.swapLimit") }
         public static var memoryColor: String { tr("statusItem.memoryColor") }
+        public static var followsTemperature: String { tr("statusItem.followsTemperature") }
+        public static var followsTemperatureFooter: String { tr("statusItem.followsTemperatureFooter") }
         public static var downloadColor: String { tr("statusItem.downloadColor") }
         public static var uploadColor: String { tr("statusItem.uploadColor") }
         public static var readColor: String { tr("statusItem.readColor") }
