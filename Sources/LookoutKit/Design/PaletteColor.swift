@@ -11,6 +11,8 @@ public enum PaletteColor {
     public static let memoryCompressed = NSColor(light: 0xBA7517, dark: 0xEF9F27)
     /// Yellow, opposite the memory violet on the color wheel.
     public static let swap = NSColor(light: 0x8A7400, dark: 0xE5D43A)
+    /// Where memory and swap overlap on the memory ring.
+    public static let memorySwapOverlap = NSColor(light: 0xD85A30, dark: 0xF0997B)
     public static let download = NSColor(light: 0x0F6E56, dark: 0x5DCAA5)
     public static let upload = NSColor(light: 0x993C1D, dark: 0xF0997B)
     public static let disk = NSColor(light: 0x854F0B, dark: 0xFAC775)

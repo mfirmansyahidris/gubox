@@ -204,12 +204,14 @@ public enum StatusItemRenderer {
                              left: values.secondaryFraction, leftColor: PaletteColor.secondary(for: metric),
                              metrics: metrics)
         case .ring where metric == .memory:
-            // Memory in use, with a thinner swap line on top from the same start; a full turn is
-            // the swap limit. Above it the swap line is a whole circle in the warning color with "!".
+            // Memory in use and swap both from the top (a full turn of swap is the limit); where
+            // they overlap the ring takes a third color. Above the limit, swap turns the warning
+            // color and "!" sits in the middle.
             let swap = values.swap(limit: config.swapLimit)
             let alert = NSColor(hexString: config.thresholdColor) ?? .systemRed
-            return overlaidRing(value: fraction, color: color, overlay: swap.fraction,
-                                overlayColor: PaletteColor.swap, alert: swap.exceeds ? alert : nil, metrics: metrics)
+            return overlapRing(first: fraction, firstColor: color, second: swap.fraction,
+                               secondColor: PaletteColor.swap, overlapColor: PaletteColor.memorySwapOverlap,
+                               alert: swap.exceeds ? alert : nil, metrics: metrics)
         case .ring:
             return ring(fraction: fraction, color: color, metrics: metrics)
         case .pie:
@@ -285,11 +287,11 @@ public enum StatusItemRenderer {
         }
     }
 
-    /// A ring for `value` with a thinner line on top of it for `overlay`, both growing
-    /// clockwise from the top. With `alert`, the overlay is a whole circle in that color and
-    /// "!" sits in the middle.
-    private static func overlaidRing(value: Double, color: NSColor, overlay: Double, overlayColor: NSColor,
-                                     alert: NSColor?, metrics: Metrics) -> Part {
+    /// One ring with two arcs from the top. Where both reach, the ring takes `overlapColor`;
+    /// past that it takes the color of the longer arc. With `alert`, `second` counts as a full
+    /// turn in that color and "!" sits in the middle.
+    private static func overlapRing(first: Double, firstColor: NSColor, second: Double, secondColor: NSColor,
+                                    overlapColor: NSColor, alert: NSColor?, metrics: Metrics) -> Part {
         let diameter = metrics.gauge
         return Part(width: diameter) { rect in
             let lineWidth = max(2, diameter / 6)
@@ -301,7 +303,7 @@ public enum StatusItemRenderer {
             NSColor.tertiaryLabelColor.setStroke()
             track.stroke()
 
-            func arc(_ share: Double, width: CGFloat, color: NSColor) {
+            func arc(_ share: Double, color: NSColor) {
                 guard share > 0.005 else { return }
                 let path = NSBezierPath()
                 if share >= 1 {
@@ -309,15 +311,18 @@ public enum StatusItemRenderer {
                 } else {
                     path.appendArc(withCenter: center, radius: circle.width / 2, startAngle: 90,
                                    endAngle: 90 - CGFloat(share) * 360, clockwise: true)
+                    path.lineCapStyle = .round
                 }
-                path.lineWidth = width
-                path.lineCapStyle = .round
+                path.lineWidth = lineWidth
                 color.setStroke()
                 path.stroke()
             }
 
-            arc(min(max(value, 0), 1), width: lineWidth, color: color)
-            arc(alert == nil ? min(max(overlay, 0), 1) : 1, width: max(1, lineWidth * 0.45), color: alert ?? overlayColor)
+            let a = min(max(first, 0), 1)
+            let b = alert == nil ? min(max(second, 0), 1) : 1
+            // The longer arc first, then the shared part over it from the same start.
+            arc(max(a, b), color: b > a ? (alert ?? secondColor) : firstColor)
+            arc(min(a, b), color: overlapColor)
 
             if let alert {
                 let hole = circle.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
