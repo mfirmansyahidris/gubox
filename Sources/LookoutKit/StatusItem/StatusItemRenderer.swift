@@ -295,43 +295,42 @@ public enum StatusItemRenderer {
     private static func overlapRing(first: Double, firstColor: NSColor, second: Double, secondColor: NSColor,
                                     overlapColor: NSColor, alert: NSColor?, metrics: Metrics) -> Part {
         let diameter = metrics.gauge
+        let memory = min(max(first, 0), 1)
+        let swap = alert == nil ? min(max(second, 0), 1) : 1
+        // The longer arc is drawn first, then the shared part over it from the same start.
+        let longer = max(memory, swap)
+        let shared = min(memory, swap)
+        let longerColor: NSColor = swap > memory ? (alert ?? secondColor) : firstColor
+        let markColor: NSColor? = alert
         return Part(width: diameter) { rect in
             let lineWidth = max(2, diameter / 6)
             let circle = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
                 .insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-            let center = NSPoint(x: circle.midX, y: circle.midY)
-            let track = NSBezierPath(ovalIn: circle)
-            track.lineWidth = lineWidth
-            NSColor.tertiaryLabelColor.setStroke()
-            track.stroke()
-
-            func arc(_ share: Double, color: NSColor) {
-                guard share > 0.005 else { return }
-                let path = NSBezierPath()
-                if share >= 1 {
-                    path.appendOval(in: circle)
-                } else {
-                    path.appendArc(withCenter: center, radius: circle.width / 2, startAngle: 90,
-                                   endAngle: 90 - CGFloat(share) * 360, clockwise: true)
-                    path.lineCapStyle = .round
-                }
-                path.lineWidth = lineWidth
-                color.setStroke()
-                path.stroke()
-            }
-
-            let a = min(max(first, 0), 1)
-            let b = alert == nil ? min(max(second, 0), 1) : 1
-            // The longer arc first, then the shared part over it from the same start.
-            arc(max(a, b), color: b > a ? (alert ?? secondColor) : firstColor)
-            arc(min(a, b), color: overlapColor)
-
-            if let alert {
+            strokeArc(1, in: circle, lineWidth: lineWidth, color: .tertiaryLabelColor)
+            strokeArc(longer, in: circle, lineWidth: lineWidth, color: longerColor)
+            strokeArc(shared, in: circle, lineWidth: lineWidth, color: overlapColor)
+            if let markColor {
                 let hole = circle.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-                Text.draw("!", size: max(8, (hole.height * 1.1).rounded()), weight: .heavy, color: alert,
+                Text.draw("!", size: max(8, (hole.height * 1.1).rounded()), weight: .heavy, color: markColor,
                           alignment: .center, in: hole.insetBy(dx: -3, dy: -3))
             }
         }
+    }
+
+    /// An arc from the top, clockwise, covering `share` of `circle`.
+    nonisolated private static func strokeArc(_ share: Double, in circle: NSRect, lineWidth: CGFloat, color: NSColor) {
+        guard share > 0.005 else { return }
+        let path = NSBezierPath()
+        if share >= 1 {
+            path.appendOval(in: circle)
+        } else {
+            path.appendArc(withCenter: NSPoint(x: circle.midX, y: circle.midY), radius: circle.width / 2,
+                           startAngle: 90, endAngle: 90 - CGFloat(share) * 360, clockwise: true)
+            path.lineCapStyle = .round
+        }
+        path.lineWidth = lineWidth
+        color.setStroke()
+        path.stroke()
     }
 
     private static func pie(_ wedges: [(Double, NSColor)], metrics: Metrics) -> Part {
