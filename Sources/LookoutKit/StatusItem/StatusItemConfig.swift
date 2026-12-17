@@ -190,6 +190,9 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     public var thresholdColor: String = StatusItemConfig.defaultThresholdColor
     /// Swap, in GB, for a full turn of swap on the memory ring; above it the ring shows "!".
     public var swapLimit: Double = StatusItemConfig.defaultSwapLimit
+    /// Swap and memory-swap overlap colors on the memory ring; nil means the default.
+    public var swapColor: String?
+    public var swapOverlapColor: String?
 
     public static let defaultThresholdColor = "#E24B4A"
     public static let marginRange: ClosedRange<Double> = 0...20
@@ -235,7 +238,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     // Decoding tolerates settings saved by older versions, which lack newer fields.
     private enum CodingKeys: String, CodingKey {
         case isVisible, showsLabel, showsNumber, visualization, numberColor, visualizationColor
-        case leadingMargin, trailingMargin, partSpacing, size, textSize, hover, thresholdEnabled, threshold, thresholdColor, swapLimit
+        case leadingMargin, trailingMargin, partSpacing, size, textSize, hover, thresholdEnabled, threshold, thresholdColor, swapLimit, swapColor, swapOverlapColor
     }
 
     public init(from decoder: Decoder) throws {
@@ -256,6 +259,8 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
         thresholdEnabled = try c.decodeIfPresent(Bool.self, forKey: .thresholdEnabled) ?? false
         thresholdColor = try c.decodeIfPresent(String.self, forKey: .thresholdColor) ?? Self.defaultThresholdColor
         swapLimit = try c.decodeIfPresent(Double.self, forKey: .swapLimit) ?? Self.defaultSwapLimit
+        swapColor = try c.decodeIfPresent(String.self, forKey: .swapColor)
+        swapOverlapColor = try c.decodeIfPresent(String.self, forKey: .swapOverlapColor)
     }
 }
 

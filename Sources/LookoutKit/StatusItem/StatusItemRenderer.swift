@@ -210,7 +210,9 @@ public enum StatusItemRenderer {
             let swap = values.swap(limit: config.swapLimit)
             let alert = NSColor(hexString: config.thresholdColor) ?? .systemRed
             return overlapRing(first: fraction, firstColor: color, second: swap.fraction,
-                               secondColor: PaletteColor.swap, overlapColor: PaletteColor.memorySwapOverlap,
+                               secondColor: config.swapColor.flatMap(NSColor.init(hexString:)) ?? PaletteColor.swap,
+                               overlapColor: config.swapOverlapColor.flatMap(NSColor.init(hexString:))
+                                   ?? PaletteColor.memorySwapOverlap,
                                alert: swap.exceeds ? alert : nil, metrics: metrics)
         case .ring:
             return ring(fraction: fraction, color: color, metrics: metrics)

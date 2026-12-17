@@ -183,6 +183,9 @@ public enum L10n {
         public static var spacing: String { tr("statusItem.spacing") }
         public static var partSpacing: String { tr("statusItem.partSpacing") }
         public static var swapLimit: String { tr("statusItem.swapLimit") }
+        public static var memoryColor: String { tr("statusItem.memoryColor") }
+        public static var swapColor: String { tr("statusItem.swapColor") }
+        public static var swapOverlapColor: String { tr("statusItem.swapOverlapColor") }
         public static var swapLimitFooter: String { tr("statusItem.swapLimitFooter") }
         public static var gigabytes: String { tr("statusItem.gigabytes") }
         public static var leadingMargin: String { tr("statusItem.leadingMargin") }

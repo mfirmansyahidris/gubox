@@ -21,7 +21,7 @@ struct StatusItemDetailForm: View {
                 }
             }
 
-            if metric == .memory, config.resolvedVisualization(for: metric) == .ring {
+            if showsSwap {
                 Section {
                     LabeledContent(L10n.StatusItem.swapLimit) {
                         HStack(spacing: 6) {
@@ -62,8 +62,13 @@ struct StatusItemDetailForm: View {
 
             Section(L10n.StatusItem.colors) {
                 colorRow(L10n.StatusItem.numberColor, keyPath: \.numberColor, fallback: .labelColor)
-                colorRow(L10n.StatusItem.visualizationColor, keyPath: \.visualizationColor,
-                         fallback: PaletteColor.color(for: metric))
+                colorRow(showsSwap ? L10n.StatusItem.memoryColor : L10n.StatusItem.visualizationColor,
+                         keyPath: \.visualizationColor, fallback: PaletteColor.color(for: metric))
+                if showsSwap {
+                    colorRow(L10n.StatusItem.swapColor, keyPath: \.swapColor, fallback: PaletteColor.swap)
+                    colorRow(L10n.StatusItem.swapOverlapColor, keyPath: \.swapOverlapColor,
+                             fallback: PaletteColor.memorySwapOverlap)
+                }
             }
 
             Section(L10n.StatusItem.spacing) {
@@ -96,6 +101,11 @@ struct StatusItemDetailForm: View {
     }
 
     // MARK: - Rows
+
+    /// The memory ring also draws swap.
+    private var showsSwap: Bool {
+        metric == .memory && config.resolvedVisualization(for: metric) == .ring
+    }
 
     private var thresholdFooter: String {
         switch metric.unit {
