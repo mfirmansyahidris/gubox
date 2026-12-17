@@ -194,6 +194,7 @@ public enum StatusItemRenderer {
         let override = warning ? NSColor(hexString: config.thresholdColor) ?? .systemRed : custom
         let color = override ?? PaletteColor.color(for: metric)
         let fraction = values.fraction(for: metric)
+        let secondary = config.secondaryColor.flatMap(NSColor.init(hexString:)) ?? PaletteColor.secondary(for: metric)
 
         switch config.resolvedVisualization(for: metric) {
         case .none:
@@ -201,7 +202,7 @@ public enum StatusItemRenderer {
         case .ring where metric.unit == .rate:
             // Right half: download or read. Left half: upload or write.
             return splitRing(right: fraction, rightColor: color,
-                             left: values.secondaryFraction, leftColor: PaletteColor.secondary(for: metric),
+                             left: values.secondaryFraction, leftColor: secondary,
                              metrics: metrics)
         case .ring where metric == .memory:
             // Memory in use and swap both from the top (a full turn of swap is the limit); where
@@ -238,7 +239,7 @@ public enum StatusItemRenderer {
             switch metric.unit {
             case .rate:
                 let peak = (values.history + values.secondaryHistory).max() ?? 0
-                return graph([(values.history, color), (values.secondaryHistory, PaletteColor.secondary(for: metric))],
+                return graph([(values.history, color), (values.secondaryHistory, secondary)],
                              range: 0...(peak > 0 ? peak * 1.15 : 1), metrics: metrics)
             case .fraction:
                 return graph([(values.history, color)], range: 0...1, metrics: metrics)

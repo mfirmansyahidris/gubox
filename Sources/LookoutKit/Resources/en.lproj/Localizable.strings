@@ -140,6 +140,10 @@
 "statusItem.partSpacing" = "Between icon and number";
 "statusItem.swapLimit" = "Swap limit";
 "statusItem.memoryColor" = "Memory color";
+"statusItem.downloadColor" = "Download color";
+"statusItem.uploadColor" = "Upload color";
+"statusItem.readColor" = "Read color";
+"statusItem.writeColor" = "Write color";
 "statusItem.swapColor" = "Swap color";
 "statusItem.swapOverlapColor" = "Overlap color";
 "statusItem.swapLimitFooter" = "Swap is drawn with memory from the same start, and full means the limit. Where the two overlap the color is coral; swap past memory is yellow. Above the limit, swap turns the warning color and ! appears (on the pie, a red circle). Around 2 GB suits a 16 GB Mac.";

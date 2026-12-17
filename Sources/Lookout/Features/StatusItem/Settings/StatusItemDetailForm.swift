@@ -62,8 +62,11 @@ struct StatusItemDetailForm: View {
 
             Section(L10n.StatusItem.colors) {
                 colorRow(L10n.StatusItem.numberColor, keyPath: \.numberColor, fallback: .labelColor)
-                colorRow(showsSwap ? L10n.StatusItem.memoryColor : L10n.StatusItem.visualizationColor,
-                         keyPath: \.visualizationColor, fallback: PaletteColor.color(for: metric))
+                colorRow(visualizationColorTitle, keyPath: \.visualizationColor, fallback: PaletteColor.color(for: metric))
+                if metric.unit == .rate {
+                    colorRow(metric == .network ? L10n.StatusItem.uploadColor : L10n.StatusItem.writeColor,
+                             keyPath: \.secondaryColor, fallback: PaletteColor.secondary(for: metric))
+                }
                 if showsSwap {
                     colorRow(L10n.StatusItem.swapColor, keyPath: \.swapColor, fallback: PaletteColor.swap)
                     colorRow(L10n.StatusItem.swapOverlapColor, keyPath: \.swapOverlapColor,
@@ -101,6 +104,15 @@ struct StatusItemDetailForm: View {
     }
 
     // MARK: - Rows
+
+    private var visualizationColorTitle: String {
+        switch metric {
+        case .network: L10n.StatusItem.downloadColor
+        case .diskActivity: L10n.StatusItem.readColor
+        case .memory where showsSwap: L10n.StatusItem.memoryColor
+        default: L10n.StatusItem.visualizationColor
+        }
+    }
 
     /// Every memory visualization also draws swap.
     private var showsSwap: Bool {
