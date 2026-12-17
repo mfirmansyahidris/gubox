@@ -212,9 +212,8 @@
 "settings.language.footer" = "Lookout follows the language set in System Settings.";
 
 /* Startup */
-"settings.startup" = "Startup";
-"settings.openAtLogin" = "Start menu bar items at login";
-"settings.openAtLogin.footer" = "The menu bar items start when you log in. The dashboard opens only when you open Lookout.";
+"settings.openAtLogin" = "Start at login";
+"settings.openAtLogin.footer" = "The menu bar items start when you log in, without opening the dashboard.";
 "settings.openAtLogin.approval" = "Allow Lookout in System Settings → General → Login Items.";
 
 /* Menu bar collapse */

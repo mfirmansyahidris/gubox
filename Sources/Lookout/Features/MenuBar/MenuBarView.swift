@@ -4,7 +4,18 @@ import SwiftUI
 /// Everything Lookout does in the menu bar, one tab per feature: system indicators,
 /// collapsing other apps' icons, and (later) grouping them.
 struct MenuBarView: View {
+    @State private var loginItem = LoginItem()
+
     var body: some View {
+        VStack(spacing: 0) {
+            StartAtLoginRow(loginItem: loginItem, footer: L10n.Settings.openAtLoginFooter)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+            tabs
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             StatusItemSettingsView()
                 .tabItem { Text(L10n.MenuBar.tabIndicators) }
@@ -17,6 +28,36 @@ struct MenuBarView: View {
                 .navigationTitle(L10n.Section.menuBar)
         }
         .padding(.top, 8)
+    }
+}
+
+/// A feature's own "start at login" switch, shown above its settings. Each helper app
+/// starts at login on its own.
+struct StartAtLoginRow: View {
+    let loginItem: LoginItem
+    let footer: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.Settings.openAtLogin)
+                Text(loginItem.needsApproval ? L10n.Settings.openAtLoginApproval : footer)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Toggle(L10n.Settings.openAtLogin, isOn: Binding(
+                get: { loginItem.isEnabled },
+                set: { loginItem.setEnabled($0) }
+            ))
+            .toggleStyle(.switch)
+            .labelsHidden()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
     }
 }
 

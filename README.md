@@ -53,8 +53,9 @@ so it needs no permissions. macOS shows and hides the icons at once; only the ar
 animates.
 
 Temperatures come from the IOHIDEventSystem sensors and are read every 3 seconds,
-only while a temperature item is shown. Settings → General can start the menu bar
-items at login.
+only while a temperature item is shown. Each feature that runs on its own has its own
+"Start at login" switch at the top of its page; for the menu bar items it sits above
+the Menu bar tabs.
 
 Clicking any item opens a mini dashboard.
 

@@ -135,7 +135,6 @@ public enum L10n {
         public static var openAtLogin: String { tr("settings.openAtLogin") }
         public static var openAtLoginFooter: String { tr("settings.openAtLogin.footer") }
         public static var openAtLoginApproval: String { tr("settings.openAtLogin.approval") }
-        public static var startup: String { tr("settings.startup") }
         public static func seconds(_ value: Int) -> String { tr("settings.refreshInterval.seconds", value) }
     }
 
