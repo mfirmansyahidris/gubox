@@ -102,9 +102,9 @@ struct StatusItemDetailForm: View {
 
     // MARK: - Rows
 
-    /// The memory ring also draws swap.
+    /// Every memory visualization also draws swap.
     private var showsSwap: Bool {
-        metric == .memory && config.resolvedVisualization(for: metric) == .ring
+        metric == .memory && config.resolvedVisualization(for: metric) != .none
     }
 
     private var thresholdFooter: String {

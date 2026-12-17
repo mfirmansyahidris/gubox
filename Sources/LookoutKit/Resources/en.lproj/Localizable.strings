@@ -142,7 +142,7 @@
 "statusItem.memoryColor" = "Memory color";
 "statusItem.swapColor" = "Swap color";
 "statusItem.swapOverlapColor" = "Overlap color";
-"statusItem.swapLimitFooter" = "Swap starts where memory starts, and a full turn is the limit. Where the two overlap the ring is coral; swap past memory is yellow. Above the limit, swap turns the warning color and ! appears in the middle. Around 2 GB suits a 16 GB Mac.";
+"statusItem.swapLimitFooter" = "Swap is drawn with memory from the same start, and full means the limit. Where the two overlap the color is coral; swap past memory is yellow. Above the limit, swap turns the warning color and ! appears (on the pie, a red circle). Around 2 GB suits a 16 GB Mac.";
 "statusItem.gigabytes" = "GB";
 "statusItem.leadingMargin" = "Left margin";
 "statusItem.trailingMargin" = "Right margin";
