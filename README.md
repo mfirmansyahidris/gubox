@@ -34,6 +34,9 @@ Menu bar → Indicators, with a live preview:
   seen on the current network (never above its link speed) and starts over when the
   network changes; disk fills at the fastest speed of the last minute, at least 5 MB/s.
   No permissions needed
+- the memory ring has an inner ring for swap, full at a swap limit you type in GB
+  (2 GB by default, about right for 16 GB of memory). Above the limit the inner ring
+  becomes a red dot with "!"
 - a threshold (percentage, speed or °C); above it the visualization switches to a
   warning color
 

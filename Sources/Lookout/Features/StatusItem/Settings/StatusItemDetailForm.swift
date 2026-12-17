@@ -21,6 +21,25 @@ struct StatusItemDetailForm: View {
                 }
             }
 
+            if metric == .memory, config.resolvedVisualization(for: metric) == .ring {
+                Section {
+                    LabeledContent(L10n.StatusItem.swapLimit) {
+                        HStack(spacing: 6) {
+                            TextField(L10n.StatusItem.swapLimit, value: swapLimitBinding,
+                                      format: .number.precision(.fractionLength(0...1)))
+                                .labelsHidden()
+                                .multilineTextAlignment(.trailing)
+                                .frame(width: 60)
+                            Text(L10n.StatusItem.gigabytes)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } footer: {
+                    Text(L10n.StatusItem.swapLimitFooter)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section(L10n.StatusItem.display) {
                 Picker(L10n.StatusItem.size, selection: binding(\.size)) {
                     ForEach(StatusItemSize.allCases) { size in
@@ -147,6 +166,18 @@ struct StatusItemDetailForm: View {
     }
 
     // MARK: - Bindings
+
+    private var swapLimitBinding: Binding<Double> {
+        Binding(
+            get: { config.swapLimit },
+            set: { value in
+                let range = StatusItemConfig.swapLimitRange
+                settings.updateStatusConfig(for: metric) {
+                    $0.swapLimit = min(max(value, range.lowerBound), range.upperBound)
+                }
+            }
+        )
+    }
 
     private func binding<Value>(_ keyPath: WritableKeyPath<StatusItemConfig, Value>) -> Binding<Value> {
         Binding(

@@ -182,6 +182,9 @@ public enum L10n {
         public static var useDefault: String { tr("statusItem.useDefault") }
         public static var spacing: String { tr("statusItem.spacing") }
         public static var partSpacing: String { tr("statusItem.partSpacing") }
+        public static var swapLimit: String { tr("statusItem.swapLimit") }
+        public static var swapLimitFooter: String { tr("statusItem.swapLimitFooter") }
+        public static var gigabytes: String { tr("statusItem.gigabytes") }
         public static var leadingMargin: String { tr("statusItem.leadingMargin") }
         public static var trailingMargin: String { tr("statusItem.trailingMargin") }
         public static var threshold: String { tr("statusItem.threshold") }

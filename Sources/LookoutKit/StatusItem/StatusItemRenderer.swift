@@ -203,6 +203,13 @@ public enum StatusItemRenderer {
             return splitRing(right: fraction, rightColor: color,
                              left: values.secondaryFraction, leftColor: PaletteColor.secondary(for: metric),
                              metrics: metrics)
+        case .ring where metric == .memory:
+            // Outer ring: memory in use. Inner ring: swap, full at the swap limit; above it the
+            // inner ring turns the warning color and "!" sits in the middle.
+            let swap = values.swap(limit: config.swapLimit)
+            let alert = NSColor(hexString: config.thresholdColor) ?? .systemRed
+            return nestedRing(outer: fraction, outerColor: color, inner: swap.fraction,
+                              innerColor: PaletteColor.swap, alert: swap.exceeds ? alert : nil, metrics: metrics)
         case .ring:
             return ring(fraction: fraction, color: color, metrics: metrics)
         case .pie:
@@ -274,6 +281,46 @@ public enum StatusItemRenderer {
                 arc.lineCapStyle = .round
                 color.setStroke()
                 arc.stroke()
+            }
+        }
+    }
+
+    /// Two rings growing clockwise from the top. With `alert`, the inner ring becomes a dot
+    /// in that color with "!" in it.
+    private static func nestedRing(outer: Double, outerColor: NSColor, inner: Double, innerColor: NSColor,
+                                   alert: NSColor?, metrics: Metrics) -> Part {
+        let diameter = metrics.gauge
+        return Part(width: diameter) { rect in
+            let lineWidth = max(1.5, (diameter / 8).rounded(.toNearestOrEven))
+            let gap: CGFloat = 1
+            let bounds = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+            let outerCircle = bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
+            let innerCircle = outerCircle.insetBy(dx: lineWidth + gap, dy: lineWidth + gap)
+
+            for (circle, share, color, whole) in [(outerCircle, outer, outerColor, false),
+                                                 (innerCircle, inner, alert ?? innerColor, alert != nil)] {
+                let center = NSPoint(x: circle.midX, y: circle.midY)
+                let track = NSBezierPath(ovalIn: circle)
+                track.lineWidth = lineWidth
+                (whole ? color : NSColor.tertiaryLabelColor).setStroke()
+                track.stroke()
+                guard !whole, share > 0.005 else { continue }
+                let arc = NSBezierPath()
+                arc.appendArc(withCenter: center, radius: circle.width / 2, startAngle: 90,
+                              endAngle: 90 - CGFloat(min(share, 1)) * 360, clockwise: true)
+                arc.lineWidth = lineWidth
+                arc.lineCapStyle = .round
+                color.setStroke()
+                arc.stroke()
+            }
+
+            if let alert {
+                // A solid dot with a white "!" stays readable at menu bar size.
+                let dot = innerCircle.insetBy(dx: -lineWidth / 2, dy: -lineWidth / 2)
+                alert.setFill()
+                NSBezierPath(ovalIn: dot).fill()
+                Text.draw("!", size: max(7, (dot.height * 0.95).rounded()), weight: .heavy, color: .white,
+                          alignment: .center, in: dot.insetBy(dx: -2, dy: -2))
             }
         }
     }

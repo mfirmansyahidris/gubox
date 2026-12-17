@@ -10,7 +10,7 @@ public struct StatusValues: Equatable, Sendable {
 
     /// A share of 0...1, bytes per second (download or read), or °C. Nil when not yet known.
     public var primary: Double?
-    /// Upload or write speed for rate metrics.
+    /// Upload or write speed for rate metrics; swap in use, in bytes, for memory.
     public var secondary: Double?
     /// Speed of a full ring for rate metrics, in bytes per second.
     public var scale: Double = 1
@@ -38,6 +38,7 @@ public struct StatusValues: Equatable, Sendable {
                 let total = Double(memory.total)
                 primary = memory.usedFraction
                 parts = [Double(memory.app) / total, Double(memory.wired) / total, Double(memory.compressed) / total]
+                secondary = Double(memory.swapUsed)
             }
             history = recent(monitor.memoryHistory.values)
         case .network:
@@ -77,6 +78,13 @@ public struct StatusValues: Equatable, Sendable {
 
     /// Second value (upload, write) as a share of the scale.
     public var secondaryFraction: Double { Self.share(secondary ?? 0, of: scale) }
+
+    /// Swap as a share of the item's swap limit, and whether it is above the limit.
+    public func swap(limit gigabytes: Double) -> (fraction: Double, exceeds: Bool) {
+        let limit = gigabytes * 1_073_741_824
+        let used = secondary ?? 0
+        return (Self.share(used, of: limit), limit > 0 && used > limit)
+    }
 
     private static func share(_ value: Double, of scale: Double) -> Double {
         scale > 0 ? min(max(value / scale, 0), 1) : 0

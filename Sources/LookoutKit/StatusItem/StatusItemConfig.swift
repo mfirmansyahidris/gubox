@@ -188,6 +188,8 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     /// In the metric's unit: a share of 0...1, bytes per second, or °C.
     public var threshold: Double
     public var thresholdColor: String = StatusItemConfig.defaultThresholdColor
+    /// Swap, in GB, that fills the inner memory ring; above it the ring shows "!".
+    public var swapLimit: Double = StatusItemConfig.defaultSwapLimit
 
     public static let defaultThresholdColor = "#E24B4A"
     public static let marginRange: ClosedRange<Double> = 0...20
@@ -195,6 +197,10 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     public static let defaultPartSpacing: Double = 3
     public static let textSizes = Array(8...15)
     public static let stackedTextSizeLimit = 11
+    /// About an eighth of 16 GB: macOS always swaps a little, but more than this for long
+    /// means memory is short and the SSD is taking heavy writes.
+    public static let defaultSwapLimit: Double = 2
+    public static let swapLimitRange: ClosedRange<Double> = 0.1...512
 
     public init(threshold: Double) {
         self.threshold = threshold
@@ -229,7 +235,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
     // Decoding tolerates settings saved by older versions, which lack newer fields.
     private enum CodingKeys: String, CodingKey {
         case isVisible, showsLabel, showsNumber, visualization, numberColor, visualizationColor
-        case leadingMargin, trailingMargin, partSpacing, size, textSize, hover, thresholdEnabled, threshold, thresholdColor
+        case leadingMargin, trailingMargin, partSpacing, size, textSize, hover, thresholdEnabled, threshold, thresholdColor, swapLimit
     }
 
     public init(from decoder: Decoder) throws {
@@ -249,6 +255,7 @@ public struct StatusItemConfig: Codable, Equatable, Sendable {
         hover = try c.decodeIfPresent(StatusHoverStyle.self, forKey: .hover) ?? .card
         thresholdEnabled = try c.decodeIfPresent(Bool.self, forKey: .thresholdEnabled) ?? false
         thresholdColor = try c.decodeIfPresent(String.self, forKey: .thresholdColor) ?? Self.defaultThresholdColor
+        swapLimit = try c.decodeIfPresent(Double.self, forKey: .swapLimit) ?? Self.defaultSwapLimit
     }
 }
 
