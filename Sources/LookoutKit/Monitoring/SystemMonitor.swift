@@ -20,6 +20,8 @@ public final class SystemMonitor {
 
     public private(set) var cpuHistory = History<Double>(capacity: historyLength)
     public private(set) var memoryHistory = History<Double>(capacity: historyLength)
+    /// Swap in use, in bytes.
+    public private(set) var swapHistory = History<Double>(capacity: historyLength)
     public private(set) var downloadHistory = History<Double>(capacity: historyLength)
     public private(set) var uploadHistory = History<Double>(capacity: historyLength)
     public private(set) var diskReadHistory = History<Double>(capacity: historyLength)
@@ -119,6 +121,7 @@ public final class SystemMonitor {
         if let memory = memoryReader.read() {
             self.memory = memory
             memoryHistory.append(memory.usedFraction)
+            swapHistory.append(Double(memory.swapUsed))
         }
         if let network = networkReader.read() {
             self.network = network

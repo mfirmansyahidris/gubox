@@ -41,6 +41,7 @@ public struct StatusValues: Equatable, Sendable {
                 secondary = Double(memory.swapUsed)
             }
             history = recent(monitor.memoryHistory.values)
+            secondaryHistory = recent(monitor.swapHistory.values)
         case .network:
             primary = monitor.network.downloadPerSecond
             secondary = monitor.network.uploadPerSecond
@@ -78,6 +79,12 @@ public struct StatusValues: Equatable, Sendable {
 
     /// Second value (upload, write) as a share of the scale.
     public var secondaryFraction: Double { Self.share(secondary ?? 0, of: scale) }
+
+    /// Recent swap as shares of the swap limit, for graphs.
+    public func swapHistory(limit gigabytes: Double) -> [Double] {
+        let limit = gigabytes * 1_073_741_824
+        return secondaryHistory.map { Self.share($0, of: limit) }
+    }
 
     /// Swap as a share of the item's swap limit, and whether it is above the limit.
     public func swap(limit gigabytes: Double) -> (fraction: Double, exceeds: Bool) {

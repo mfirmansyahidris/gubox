@@ -207,13 +207,24 @@ public enum StatusItemRenderer {
             // Memory in use and swap both from the top (a full turn of swap is the limit); where
             // they overlap the ring takes a third color. Above the limit, swap turns the warning
             // color and "!" sits in the middle.
-            let swap = values.swap(limit: config.swapLimit)
-            let alert = NSColor(hexString: config.thresholdColor) ?? .systemRed
+            let swap = SwapStyle(config: config, values: values)
             return overlapRing(first: fraction, firstColor: color, second: swap.fraction,
-                               secondColor: config.swapColor.flatMap(NSColor.init(hexString:)) ?? PaletteColor.swap,
-                               overlapColor: config.swapOverlapColor.flatMap(NSColor.init(hexString:))
-                                   ?? PaletteColor.memorySwapOverlap,
-                               alert: swap.exceeds ? alert : nil, metrics: metrics)
+                               secondColor: swap.color, overlapColor: swap.overlap,
+                               alert: swap.alert, metrics: metrics)
+        case .pie where metric == .memory:
+            // The pie stays memory; a thin line around it shows swap, a whole red circle above the limit.
+            let wedges = override.map { [(fraction, $0)] } ?? defaultWedges(for: metric, values)
+            let swap = SwapStyle(config: config, values: values)
+            return pie(wedges, rim: (swap.alert == nil ? swap.fraction : 1, swap.alert ?? swap.color), metrics: metrics)
+        case .bars where metric == .memory:
+            let swap = SwapStyle(config: config, values: values)
+            return overlapMeter(first: fraction, firstColor: color, second: swap.fraction, secondColor: swap.color,
+                                overlapColor: swap.overlap, alert: swap.alert, metrics: metrics)
+        case .graph where metric == .memory:
+            let swap = SwapStyle(config: config, values: values)
+            return overlapGraph(first: values.history, firstColor: color,
+                                second: values.swapHistory(limit: config.swapLimit), secondColor: swap.alert ?? swap.color,
+                                overlapColor: swap.overlap, alert: swap.alert, metrics: metrics)
         case .ring:
             return ring(fraction: fraction, color: color, metrics: metrics)
         case .pie:
@@ -333,10 +344,111 @@ public enum StatusItemRenderer {
         path.stroke()
     }
 
-    private static func pie(_ wedges: [(Double, NSColor)], metrics: Metrics) -> Part {
+    /// Swap colors and level for a memory item.
+    private struct SwapStyle {
+        let fraction: Double
+        let color: NSColor
+        let overlap: NSColor
+        /// The warning color when swap is above the limit.
+        let alert: NSColor?
+
+        init(config: StatusItemConfig, values: StatusValues) {
+            let swap = values.swap(limit: config.swapLimit)
+            fraction = swap.fraction
+            color = config.swapColor.flatMap(NSColor.init(hexString:)) ?? PaletteColor.swap
+            overlap = config.swapOverlapColor.flatMap(NSColor.init(hexString:)) ?? PaletteColor.memorySwapOverlap
+            alert = swap.exceeds ? NSColor(hexString: config.thresholdColor) ?? .systemRed : nil
+        }
+    }
+
+    /// Width of the "!" drawn beside a bar or graph when swap is above the limit.
+    nonisolated private static func markWidth(_ metrics: Metrics) -> CGFloat { (6 * metrics.scale).rounded() }
+
+    nonisolated private static func drawMark(_ color: NSColor, metrics: Metrics, in rect: NSRect) {
+        Text.draw("!", size: (13 * metrics.scale).rounded(), weight: .heavy, color: color, alignment: .center, in: rect)
+    }
+
+    /// A vertical bar with two fills from the bottom; where both reach it takes `overlapColor`.
+    /// With `alert`, `second` fills the whole bar in that color and "!" follows the bar.
+    private static func overlapMeter(first: Double, firstColor: NSColor, second: Double, secondColor: NSColor,
+                                     overlapColor: NSColor, alert: NSColor?, metrics: Metrics) -> Part {
+        let inset = metrics.inset - 1
+        let barWidth = (4 * metrics.scale).rounded()
+        let memory = min(max(first, 0), 1)
+        let swap = alert == nil ? min(max(second, 0), 1) : 1
+        let longer = max(memory, swap)
+        let shared = min(memory, swap)
+        let longerColor: NSColor = swap > memory ? (alert ?? secondColor) : firstColor
+        let markColor: NSColor? = alert
+        let extra = alert == nil ? 0 : markWidth(metrics) + 1
+        return Part(width: barWidth + extra) { rect in
+            let track = NSRect(x: rect.minX, y: rect.minY, width: barWidth, height: rect.height).insetBy(dx: 0, dy: inset)
+            NSColor.quaternaryLabelColor.setFill()
+            NSBezierPath(roundedRect: track, xRadius: 1.5, yRadius: 1.5).fill()
+            for (share, color) in [(longer, longerColor), (shared, overlapColor)] where share > 0 {
+                color.setFill()
+                let filled = NSRect(x: track.minX, y: track.minY, width: track.width, height: track.height * share)
+                NSBezierPath(roundedRect: filled, xRadius: 1.5, yRadius: 1.5).fill()
+            }
+            if let markColor {
+                drawMark(markColor, metrics: metrics,
+                         in: NSRect(x: track.maxX + 1, y: rect.minY, width: rect.maxX - track.maxX - 1, height: rect.height))
+            }
+        }
+    }
+
+    /// Two filled areas from the bottom on a 0...1 scale; where both reach the graph takes
+    /// `overlapColor`. With `alert`, "!" follows the graph.
+    private static func overlapGraph(first: [Double], firstColor: NSColor, second: [Double], secondColor: NSColor,
+                                     overlapColor: NSColor, alert: NSColor?, metrics: Metrics) -> Part {
+        let inset = metrics.inset
+        let graphWidth = metrics.graphWidth
+        let count = min(first.count, second.count)
+        let memory = Array(first.suffix(count)).map { min(max($0, 0), 1) }
+        let swap = Array(second.suffix(count)).map { min(max($0, 0), 1) }
+        let shared = zip(memory, swap).map { min($0, $1) }
+        let markColor: NSColor? = alert
+        let extra = alert == nil ? 0 : markWidth(metrics) + 1
+        return Part(width: graphWidth + extra) { rect in
+            let area = NSRect(x: rect.minX, y: rect.minY, width: graphWidth, height: rect.height).insetBy(dx: 0, dy: inset)
+            NSColor.quaternaryLabelColor.setFill()
+            NSRect(x: area.minX, y: area.minY, width: area.width, height: 1).fill()
+            if count > 1 {
+                let slots = CGFloat(StatusValues.graphSamples - 1)
+                let offset = CGFloat(StatusValues.graphSamples - count)
+                for (values, color) in [(swap, secondColor), (memory, firstColor), (shared, overlapColor)] {
+                    let path = NSBezierPath()
+                    let startX = area.minX + offset / slots * area.width
+                    path.move(to: NSPoint(x: startX, y: area.minY))
+                    for (index, value) in values.enumerated() {
+                        let x = area.minX + (CGFloat(index) + offset) / slots * area.width
+                        path.line(to: NSPoint(x: x, y: area.minY + CGFloat(value) * area.height))
+                    }
+                    path.line(to: NSPoint(x: area.maxX, y: area.minY))
+                    path.close()
+                    color.setFill()
+                    path.fill()
+                }
+            }
+            if let markColor {
+                drawMark(markColor, metrics: metrics,
+                         in: NSRect(x: area.maxX + 1, y: rect.minY, width: rect.maxX - area.maxX - 1, height: rect.height))
+            }
+        }
+    }
+
+    /// - Parameter rim: a thin line around the pie from the top: share and color.
+    private static func pie(_ wedges: [(Double, NSColor)], rim: (Double, NSColor)? = nil, metrics: Metrics) -> Part {
         let diameter = metrics.gauge
+        let rimWidth: CGFloat = rim == nil ? 0 : max(1.5, (diameter / 10).rounded())
         return Part(width: diameter) { rect in
-            let circle = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+            let outer = NSRect(x: rect.minX, y: rect.midY - diameter / 2, width: diameter, height: diameter)
+            if let rim {
+                let line = outer.insetBy(dx: rimWidth / 2, dy: rimWidth / 2)
+                strokeArc(1, in: line, lineWidth: rimWidth, color: .quaternaryLabelColor)
+                strokeArc(rim.0, in: line, lineWidth: rimWidth, color: rim.1)
+            }
+            let circle = rim == nil ? outer : outer.insetBy(dx: rimWidth + 1, dy: rimWidth + 1)
             NSColor.tertiaryLabelColor.setFill()
             NSBezierPath(ovalIn: circle).fill()
 
@@ -346,7 +458,7 @@ public enum StatusItemRenderer {
                 let sweep = CGFloat(min(fraction, 1)) * 360
                 let path = NSBezierPath()
                 path.move(to: center)
-                path.appendArc(withCenter: center, radius: diameter / 2, startAngle: start,
+                path.appendArc(withCenter: center, radius: circle.width / 2, startAngle: start,
                                endAngle: start - sweep, clockwise: true)
                 path.close()
                 color.setFill()
