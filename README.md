@@ -10,7 +10,7 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | Feature  | Status      | What it does                                                         |
 | -------- | ----------- | -------------------------------------------------------------------- |
 | System   | Available   | Live CPU, memory, network and disk, with hardware info               |
-| Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. Grouping: planned |
+| Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Planned     | Reverse scrolling for mice while the trackpad keeps natural scrolling |
 | Disk wear | Planned    | SSD health, per-app disk activity and daily swap writes               |
 | Island   | Planned     | Quick tools that open from the notch                                  |
