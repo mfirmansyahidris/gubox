@@ -151,6 +151,7 @@ public enum L10n {
     public enum MenuBar {
         public static var collapse: String { tr("menuBar.collapse") }
         public static var collapseCaption: String { tr("menuBar.collapseCaption") }
+        public static var items: String { tr("menuBar.items") }
         public static var collapseFooter: String { tr("menuBar.collapseFooter") }
         public static var autoCollapse: String { tr("menuBar.autoCollapse") }
         public static var never: String { tr("menuBar.never") }

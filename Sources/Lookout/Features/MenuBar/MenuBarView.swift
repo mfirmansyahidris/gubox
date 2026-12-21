@@ -1,97 +1,108 @@
 import LookoutKit
 import SwiftUI
 
-/// Everything Lookout does in the menu bar, on one page: start at login and collapsing
-/// other apps' icons as rows at the top, the system indicators below.
+/// Everything Lookout does in the menu bar, on one page: a live preview, then the
+/// items, the selected item's options, and a settings panel on the right with start at
+/// login, collapse and how the items are laid out.
 struct MenuBarView: View {
-    @Environment(FeatureCatalog.self) private var catalog
-
     var body: some View {
-        VStack(spacing: 8) {
-            StartAtLoginRow(loginItem: catalog.loginItem(for: .menuBar), footer: L10n.Settings.openAtLoginFooter)
-            CollapseRow()
-            StatusItemSettingsView()
+        StatusItemSettingsView {
+            MenuBarSettingsPanel()
         }
-        .padding(.top, 12)
         .navigationTitle(L10n.Section.menuBar)
     }
 }
 
-/// A compact settings row: title and caption on the left, controls on the right.
-struct SettingRow<Accessory: View, Trailing: View>: View {
-    let title: String
-    let caption: String
-    @ViewBuilder let accessory: () -> Accessory
-    @ViewBuilder let trailing: () -> Trailing
+/// The right-hand panel of the Menu bar page.
+private struct MenuBarSettingsPanel: View {
+    @Environment(FeatureCatalog.self) private var catalog
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(title)
-                    accessory()
-                }
-                Text(caption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                PanelHeader(L10n.Section.menuBar)
+                StartAtLoginControl(loginItem: catalog.loginItem(for: .menuBar), caption: L10n.Settings.openAtLoginFooter)
+                CollapseControls()
+                Divider()
+                PanelHeader(L10n.MenuBar.items)
+                StatusItemLayoutControls()
             }
-            Spacer()
-            trailing()
+            .padding(14)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-        .frame(maxWidth: 560)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
+        .background(.quaternary.opacity(0.25))
     }
 }
 
-extension SettingRow where Accessory == EmptyView {
-    init(title: String, caption: String, @ViewBuilder trailing: @escaping () -> Trailing) {
-        self.init(title: title, caption: caption, accessory: { EmptyView() }, trailing: trailing)
-    }
-}
-
-/// A feature's own "start at login" switch, shown above its settings. Each feature app
-/// starts at login on its own.
-struct StartAtLoginRow: View {
-    let loginItem: LoginItem
-    let footer: String
+/// A section title in a settings panel.
+struct PanelHeader: View {
+    let title: String
+    init(_ title: String) { self.title = title }
 
     var body: some View {
-        SettingRow(
-            title: L10n.Settings.openAtLogin,
-            caption: loginItem.needsApproval ? L10n.Settings.openAtLoginApproval : footer
-        ) {
-            Toggle(L10n.Settings.openAtLogin, isOn: Binding(
+        Text(title)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .textCase(.uppercase)
+    }
+}
+
+/// A short explanation under a control in a settings panel.
+struct PanelCaption: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A feature's own "start at login" switch. Each feature app starts at login on its own.
+struct StartAtLoginControl: View {
+    let loginItem: LoginItem
+    let caption: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Toggle(isOn: Binding(
                 get: { loginItem.isEnabled },
                 set: { loginItem.setEnabled($0) }
-            ))
+            )) {
+                Text(L10n.Settings.openAtLogin)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             .toggleStyle(.switch)
-            .labelsHidden()
+            .controlSize(.small)
+            PanelCaption(loginItem.needsApproval ? L10n.Settings.openAtLoginApproval : caption)
         }
     }
 }
 
 /// Hide the icons left of Lookout's divider behind an arrow. How to choose what hides
 /// is behind the info button.
-private struct CollapseRow: View {
+private struct CollapseControls: View {
     @Environment(AppSettings.self) private var settings
     @State private var showsHowTo = false
 
     var body: some View {
         @Bindable var settings = settings
 
-        SettingRow(
-            title: L10n.MenuBar.collapse,
-            caption: L10n.MenuBar.collapseCaption,
-            accessory: { infoButton }
-        ) {
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: $settings.menuBarCollapseEnabled) {
+                HStack(spacing: 4) {
+                    Text(L10n.MenuBar.collapse)
+                    infoButton
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            PanelCaption(L10n.MenuBar.collapseCaption)
+            HStack {
                 Text(L10n.MenuBar.autoCollapse)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Spacer()
                 Picker(L10n.MenuBar.autoCollapse, selection: $settings.menuBarAutoCollapse) {
                     ForEach(AutoCollapseDelay.allCases) { delay in
                         Text(delay.title).tag(delay)
@@ -99,11 +110,8 @@ private struct CollapseRow: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-                .disabled(!settings.menuBarCollapseEnabled)
-                Toggle(L10n.MenuBar.collapse, isOn: $settings.menuBarCollapseEnabled)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
             }
+            .disabled(!settings.menuBarCollapseEnabled)
         }
     }
 
@@ -116,7 +124,7 @@ private struct CollapseRow: View {
         }
         .buttonStyle(.plain)
         .help(L10n.MenuBar.howTo)
-        .popover(isPresented: $showsHowTo, arrowEdge: .bottom) {
+        .popover(isPresented: $showsHowTo, arrowEdge: .leading) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(L10n.MenuBar.howTo).font(.headline)
                 MenuBarDiagram()

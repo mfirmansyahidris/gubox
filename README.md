@@ -54,9 +54,10 @@ animates.
 
 Temperatures come from the IOHIDEventSystem sensors and are read every 3 seconds,
 only while a temperature item is shown. Each feature that runs on its own has its own
-"Start at login" switch at the top of its page. The Menu bar page is one page: start at
-login and collapse as rows at the top (the ⓘ button explains how to choose what
-hides), the indicator settings below.
+"Start at login" switch at the top of its page. The Menu bar page is one page in three
+columns under a live preview: the items, the selected item's options, and a settings
+panel on the right with start at login, collapse (the ⓘ button explains how to choose
+what hides), show items together or separately, and the space between items.
 
 Clicking any item opens a mini dashboard.
 

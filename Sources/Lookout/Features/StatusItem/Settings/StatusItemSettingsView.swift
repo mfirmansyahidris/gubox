@@ -1,23 +1,22 @@
 import LookoutKit
 import SwiftUI
 
-/// Menu bar item settings: a live preview, the user's items (drag to reorder, add
-/// from the catalog), and the selected item's options.
-struct StatusItemSettingsView: View {
+/// Menu bar item settings in three columns under a live preview: the user's items
+/// (drag to reorder, add from the catalog), the selected item's options, and a panel
+/// on the right for settings of the whole page.
+struct StatusItemSettingsView<Panel: View>: View {
     @Environment(AppSettings.self) private var settings
     @State private var selection: StatusMetric?
+    @ViewBuilder let panel: () -> Panel
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                StatusItemLayoutControls()
-                StatusItemPreview()
-            }
-            .padding(16)
+            StatusItemPreview()
+                .padding(16)
             Divider()
             HStack(spacing: 0) {
                 itemList
-                    .frame(width: 240)
+                    .frame(width: 230)
                 Divider()
                 if let selected = selectedMetric {
                     StatusItemDetailForm(metric: selected)
@@ -27,8 +26,11 @@ struct StatusItemSettingsView: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                Divider()
+                panel()
+                    .frame(width: 250)
             }
-            // The list and the form scroll; let them give up height to the controls above.
+            // The columns scroll; let them give up height to the preview above.
             .frame(minHeight: 0, maxHeight: .infinity)
         }
     }
@@ -106,43 +108,43 @@ private struct StatusItemRow: View {
     }
 }
 
-/// Together or separately, and the gap between grouped metrics.
-private struct StatusItemLayoutControls: View {
+/// Together or separately, and the gap between grouped metrics, laid out for the
+/// narrow settings panel.
+struct StatusItemLayoutControls: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
         @Bindable var settings = settings
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.StatusItem.layout)
                 Picker(L10n.StatusItem.layout, selection: $settings.statusItemLayout) {
                     ForEach(StatusItemLayout.allCases) { layout in
                         Text(layout.title).tag(layout)
                     }
                 }
                 .pickerStyle(.segmented)
-                .fixedSize()
-
-                if settings.statusItemLayout == .grouped {
-                    HStack(spacing: 8) {
-                        Text(L10n.StatusItem.gap)
-                        Slider(value: Binding(
-                            get: { Double(settings.statusItemGap) },
-                            set: { settings.statusItemGap = Int($0.rounded()) }
-                        ), in: Double(StatusItemLayout.gapRange.lowerBound)...Double(StatusItemLayout.gapRange.upperBound), step: 1)
-                        .frame(width: 140)
-                        Text(L10n.StatusItem.points(settings.statusItemGap))
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                            .frame(width: 36, alignment: .leading)
-                    }
-                }
-                Spacer()
+                .labelsHidden()
             }
-            Text(settings.statusItemLayout == .grouped ? L10n.StatusItem.layoutFooterGrouped : L10n.StatusItem.layoutFooterSeparate)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(L10n.StatusItem.gap)
+                    Spacer()
+                    Text(L10n.StatusItem.points(settings.statusItemGap))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                }
+                Slider(value: Binding(
+                    get: { Double(settings.statusItemGap) },
+                    set: { settings.statusItemGap = Int($0.rounded()) }
+                ), in: Double(StatusItemLayout.gapRange.lowerBound)...Double(StatusItemLayout.gapRange.upperBound), step: 1)
+                .labelsHidden()
+            }
+            // Separate items are spaced by macOS itself.
+            .disabled(settings.statusItemLayout != .grouped)
+
+            PanelCaption(settings.statusItemLayout == .grouped ? L10n.StatusItem.layoutFooterGrouped : L10n.StatusItem.layoutFooterSeparate)
         }
     }
 }
