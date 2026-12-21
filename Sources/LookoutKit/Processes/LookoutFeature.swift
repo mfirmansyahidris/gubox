@@ -6,10 +6,12 @@ import ServiceManagement
 /// and only shows those. Add a case here when a feature gets its own helper app.
 public enum LookoutFeature: String, CaseIterable, Sendable {
     case menuBar
+    case scroll
 
     public var bundleID: String {
         switch self {
         case .menuBar: LookoutProcess.menuBarID
+        case .scroll: LookoutProcess.scrollID
         }
     }
 
@@ -17,6 +19,7 @@ public enum LookoutFeature: String, CaseIterable, Sendable {
     public var appName: String {
         switch self {
         case .menuBar: "Lookout Menu Bar"
+        case .scroll: "Lookout Scroll"
         }
     }
 
@@ -24,6 +27,7 @@ public enum LookoutFeature: String, CaseIterable, Sendable {
     public var cask: String {
         switch self {
         case .menuBar: "lookout-menubar"
+        case .scroll: "lookout-scroll"
         }
     }
 

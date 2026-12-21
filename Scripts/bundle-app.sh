@@ -4,11 +4,12 @@
 #
 #   Lookout.app            dashboard (cask lookout; runs only while open)
 #   Lookout Menu Bar.app   menu bar feature (cask lookout-menubar; always running)
+#   Lookout Scroll.app     scroll direction feature (cask lookout-scroll; always running)
 #
 # Each feature is installed on its own; the dashboard shows only the ones it finds.
 #
 # Usage: Scripts/bundle-app.sh [output-dir]
-#   FEATURES="menubar"  which feature apps to build (default: all)
+#   FEATURES="menubar scroll"  which feature apps to build (default: all)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -41,7 +42,7 @@ make_app() {
         "$ROOT/Support/Info.plist" > "$app/Contents/Info.plist"
 }
 
-FEATURES="${FEATURES:-menubar}"
+FEATURES="${FEATURES:-menubar scroll}"
 DIST="$OUT_DIR/dist"
 mkdir -p "$OUT_DIR" "$DIST"
 
@@ -65,6 +66,7 @@ bundle "Lookout" Lookout "$BUNDLE_ID" false lookout
 for feature in $FEATURES; do
     case "$feature" in
         menubar) bundle "Lookout Menu Bar" LookoutBar "$BUNDLE_ID.bar" true lookout-menubar ;;
+        scroll) bundle "Lookout Scroll" LookoutScroll "$BUNDLE_ID.scroll" true lookout-scroll ;;
         *) echo "Unknown feature: $feature" >&2; exit 1 ;;
     esac
 done

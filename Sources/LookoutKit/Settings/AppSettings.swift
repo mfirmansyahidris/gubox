@@ -39,6 +39,11 @@ public final class AppSettings {
         didSet { persist { $0.set(menuBarAutoCollapse.rawValue, forKey: Keys.menuBarAutoCollapse) } }
     }
 
+    /// Scroll direction per device, applied by the Scroll helper.
+    public var scroll: ScrollSettings {
+        didSet { persist { scroll.save(to: $0) } }
+    }
+
     /// The user's menu bar items, in display order (left to right).
     public private(set) var statusItems: [StatusItemEntry] {
         didSet { persist(saveStatusItems) }
@@ -59,6 +64,7 @@ public final class AppSettings {
         statusItemGap = Self.loadGap(from: defaults)
         menuBarCollapseEnabled = defaults.bool(forKey: Keys.menuBarCollapse)
         menuBarAutoCollapse = Self.loadAutoCollapse(from: defaults)
+        scroll = ScrollSettings.load(from: defaults)
         statusItems = Self.loadStatusItems(from: defaults)
     }
 
@@ -149,6 +155,10 @@ public final class AppSettings {
         let autoCollapse = Self.loadAutoCollapse(from: defaults)
         if autoCollapse != menuBarAutoCollapse {
             menuBarAutoCollapse = autoCollapse
+        }
+        let scroll = ScrollSettings.load(from: defaults)
+        if scroll != self.scroll {
+            self.scroll = scroll
         }
         let items = Self.loadStatusItems(from: defaults)
         if items != statusItems {

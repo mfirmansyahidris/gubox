@@ -10,6 +10,8 @@ public enum LookoutProcess {
     public static let dashboardID = "io.github.mfirmansyahidris.lookout"
     /// The menu bar helper.
     public static let menuBarID = "io.github.mfirmansyahidris.lookout.bar"
+    /// The scroll direction helper.
+    public static let scrollID = "io.github.mfirmansyahidris.lookout.scroll"
     /// The Homebrew tap that holds every Lookout cask.
     public static let homebrewTap = "mfirmansyahidris/lookout"
 
@@ -74,6 +76,10 @@ public enum LookoutMessage: String, Sendable {
     case startAtLoginChanged
     /// A helper reported its login item status.
     case loginItemChanged
+    /// The dashboard asks a feature's helper to request Accessibility access.
+    case requestAccessibility
+    /// A helper reported a change in its permissions.
+    case permissionChanged
 
     private static let sectionKey = "section"
     private static let targetKey = "target"

@@ -11,7 +11,7 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | -------- | ----------- | -------------------------------------------------------------------- |
 | System   | Available   | Live CPU, memory, network and disk, with hardware info               |
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
-| Scroll   | Planned     | Reverse scrolling for mice while the trackpad keeps natural scrolling |
+| Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for Lookout Scroll only |
 | Disk wear | Planned    | SSD health, per-app disk activity and daily swap writes               |
 | Island   | Planned     | Quick tools that open from the notch                                  |
 
@@ -61,6 +61,18 @@ what hides), show items together or separately, and the space between items.
 
 Clicking any item opens a mini dashboard.
 
+### Scroll
+
+Lookout Scroll gives mice and trackpads each their own direction, Natural or
+Standard, at the same time. Trackpads and the Magic Mouse send continuous scroll
+events and count as trackpads; mouse wheels count as mice. It reads every scroll
+event through an event tap, which needs Accessibility access. macOS grants that to
+Lookout Scroll alone, never to the dashboard or the menu bar. The Scroll page shows
+whether access is granted, asks macOS for it, and opens the right System Settings
+pane. Run it from `/Applications` (`make install`): macOS does not keep the
+permission for apps run from `build/`, and an ad-hoc signed build needs access
+again after every rebuild.
+
 ## Processes
 
 Lookout is not one long-running app. Each feature that has to keep running is its
@@ -70,6 +82,7 @@ own small process, and the dashboard runs only while you use it:
 |---|---|---|---|
 | `Lookout.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
 | `Lookout Menu Bar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
+| `Lookout Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
 
 Opening Lookout starts the helpers of the installed features. Closing the dashboard quits it
 entirely; the menu bar item keeps running. Quit in the menu bar panel quits
@@ -86,6 +99,7 @@ you use. Every feature cask depends on the dashboard cask:
 |---|---|---|
 | `lookout` | `Lookout.app` | Dashboard: Home, System, Settings, and the settings page of each installed feature |
 | `lookout-menubar` | `Lookout Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
+| `lookout-scroll` | `Lookout Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
 
 ```bash
 brew install --cask mfirmansyahidris/lookout/lookout-menubar
@@ -108,7 +122,8 @@ Light and dark appearance are supported, following the system or set in Settings
 ## Build and run
 
 ```bash
-make run      # build a release .app into build/ and open it
+make run      # build the release apps into build/ and open the dashboard
+make install  # build, copy the apps to /Applications and open them there
 make test     # run unit tests
 make build    # debug build only
 ```

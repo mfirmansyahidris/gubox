@@ -13,10 +13,10 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 
     /// Every section listed in the sidebar above Settings, in order.
-    static let features: [AppSection] = [.home, .system, .scroll, .menuBar, .diskUsage, .island]
+    static let features: [AppSection] = [.home, .system, .menuBar, .scroll, .diskUsage, .island]
 
     /// Features shown as tiles on the home page.
-    static let homeFeatures: [AppSection] = [.system, .scroll, .menuBar, .diskUsage, .island]
+    static let homeFeatures: [AppSection] = [.system, .menuBar, .scroll, .diskUsage, .island]
 
     /// Usable on this Mac: part of the dashboard, or its feature app is installed.
     @MainActor
@@ -65,15 +65,16 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var feature: LookoutFeature? {
         switch self {
         case .menuBar: .menuBar
-        case .home, .system, .scroll, .diskUsage, .island, .settings: nil
+        case .scroll: .scroll
+        case .home, .system, .diskUsage, .island, .settings: nil
         }
     }
 
     /// False while a feature is still being built; the sidebar marks it "Soon".
     var isAvailable: Bool {
         switch self {
-        case .home, .system, .menuBar, .settings: true
-        case .scroll, .diskUsage, .island: false
+        case .home, .system, .menuBar, .scroll, .settings: true
+        case .diskUsage, .island: false
         }
     }
 }

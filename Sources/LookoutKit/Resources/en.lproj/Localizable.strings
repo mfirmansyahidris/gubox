@@ -237,3 +237,24 @@
 "menuBar.show" = "Show hidden icons";
 "menuBar.hide" = "Hide icons";
 "menuBar.divider" = "Divider for hidden icons";
+
+/* Scroll */
+"scroll.natural" = "Natural";
+"scroll.standard" = "Standard";
+"scroll.mouse" = "Mouse";
+"scroll.trackpad" = "Trackpad";
+"scroll.noMouse" = "No mouse connected";
+"scroll.trackpad.caption" = "Also the Magic Mouse, which scrolls like a trackpad.";
+"scroll.directions.footer" = "Natural: content follows your fingers, as on an iPhone. Standard: content moves the other way, as with most mouse wheels.";
+"scroll.reverseHorizontal" = "Sideways scrolling too";
+"scroll.reverseHorizontal.caption" = "Reverse left and right along with up and down.";
+"scroll.startAtLogin.caption" = "Scroll directions apply as soon as you log in.";
+"scroll.testArea" = "Try it here";
+"scroll.testLine" = "Line %d";
+"scroll.access.title" = "Accessibility access";
+"scroll.access.needed" = "Lookout Scroll needs Accessibility access to change the scroll direction. Only Lookout Scroll gets it, not the dashboard or the menu bar.";
+"scroll.access.granted" = "Lookout Scroll has Accessibility access.";
+"scroll.access.checking" = "Checking Lookout Scroll's access…";
+"scroll.access.request" = "Request access";
+"scroll.access.openSettings" = "Open System Settings";
+"scroll.access.steps" = "In System Settings → Privacy & Security → Accessibility, switch on Lookout Scroll. This page updates by itself.";

@@ -8,6 +8,8 @@ import Observation
 @Observable
 final class FeatureCatalog {
     private(set) var installed: Set<LookoutFeature> = []
+    /// Accessibility access as each helper last reported it; nil until it reports.
+    private(set) var accessibility: [LookoutFeature: Bool] = [:]
     @ObservationIgnored private(set) var loginItems: [LookoutFeature: LoginItem] = [:]
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var hasChecked = false
@@ -23,6 +25,9 @@ final class FeatureCatalog {
             },
             LookoutMessage.loginItemChanged.observe { [weak self] _ in
                 self?.loginItems.values.forEach { $0.refresh() }
+            },
+            LookoutMessage.permissionChanged.observe { [weak self] _ in
+                self?.readPermissions()
             }
         ]
     }
@@ -41,6 +46,7 @@ final class FeatureCatalog {
     /// Re-reads what is installed. A feature that appeared since the last check (just
     /// installed with Homebrew) has its helper started.
     func refresh() {
+        readPermissions()
         let found = Set(LookoutFeature.allCases.filter(\.isInstalled))
         guard found != installed else { return }
         let added = found.subtracting(installed)
@@ -48,6 +54,30 @@ final class FeatureCatalog {
         // At launch, startHelpers() starts everything instead.
         if hasChecked {
             start(added)
+        }
+    }
+
+    private func readPermissions() {
+        var values: [LookoutFeature: Bool] = [:]
+        for feature in LookoutFeature.allCases {
+            values[feature] = FeaturePermission.isTrusted(feature)
+        }
+        if values != accessibility {
+            accessibility = values
+        }
+    }
+
+    /// Asks a feature's helper to show macOS's Accessibility prompt, starting it first
+    /// if it is not running.
+    func requestAccessibility(for feature: LookoutFeature) {
+        if !LookoutProcess.isRunning(feature.bundleID), let url = feature.appURL {
+            LookoutProcess.launch(url)
+            // The helper checks on launch; ask again once it is up.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                LookoutMessage.requestAccessibility.post(to: feature.bundleID)
+            }
+        } else {
+            LookoutMessage.requestAccessibility.post(to: feature.bundleID)
         }
     }
 

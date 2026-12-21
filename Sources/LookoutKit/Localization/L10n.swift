@@ -33,6 +33,28 @@ public enum L10n {
         public static var checkAgain: String { tr("install.checkAgain") }
     }
 
+    public enum Scroll {
+        public static var natural: String { tr("scroll.natural") }
+        public static var standard: String { tr("scroll.standard") }
+        public static var mouse: String { tr("scroll.mouse") }
+        public static var trackpad: String { tr("scroll.trackpad") }
+        public static var noMouse: String { tr("scroll.noMouse") }
+        public static var trackpadCaption: String { tr("scroll.trackpad.caption") }
+        public static var directionsFooter: String { tr("scroll.directions.footer") }
+        public static var reverseHorizontal: String { tr("scroll.reverseHorizontal") }
+        public static var reverseHorizontalCaption: String { tr("scroll.reverseHorizontal.caption") }
+        public static var startAtLoginCaption: String { tr("scroll.startAtLogin.caption") }
+        public static var testArea: String { tr("scroll.testArea") }
+        public static func testLine(_ number: Int) -> String { tr("scroll.testLine", number) }
+        public static var accessTitle: String { tr("scroll.access.title") }
+        public static var accessNeeded: String { tr("scroll.access.needed") }
+        public static var accessGranted: String { tr("scroll.access.granted") }
+        public static var accessChecking: String { tr("scroll.access.checking") }
+        public static var accessRequest: String { tr("scroll.access.request") }
+        public static var accessOpenSettings: String { tr("scroll.access.openSettings") }
+        public static var accessSteps: String { tr("scroll.access.steps") }
+    }
+
     public enum Home {
         public static var title: String { tr("home.title") }
         public static var features: String { tr("home.features") }
