@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Builds Lookout in release mode and assembles a signed Lookout.app:
+# Builds Lookout in release mode and assembles one signed app per installable part,
+# side by side, plus a zip of each for its Homebrew cask:
 #
-#   Lookout.app                                  dashboard (runs only while open)
-#   └─ Contents/Library/LoginItems/LookoutBar.app menu bar helper (always running)
+#   Lookout.app            dashboard (cask lookout; runs only while open)
+#   Lookout Menu Bar.app   menu bar feature (cask lookout-menubar; always running)
+#
+# Each feature is installed on its own; the dashboard shows only the ones it finds.
 #
 # Usage: Scripts/bundle-app.sh [output-dir]
+#   FEATURES="menubar"  which feature apps to build (default: all)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -37,14 +41,32 @@ make_app() {
         "$ROOT/Support/Info.plist" > "$app/Contents/Info.plist"
 }
 
-APP="$OUT_DIR/Lookout.app"
-rm -rf "$APP"
-make_app "$APP" Lookout "$BUNDLE_ID" Lookout false
-make_app "$APP/Contents/Library/LoginItems/LookoutBar.app" LookoutBar "$BUNDLE_ID.bar" "Lookout Bar" true
+FEATURES="${FEATURES:-menubar}"
+DIST="$OUT_DIR/dist"
+mkdir -p "$OUT_DIR" "$DIST"
 
-# Ad-hoc signatures so macOS runs the bundle locally, innermost first.
-# Use a Developer ID for distribution.
-codesign --force --sign - "$APP/Contents/Library/LoginItems/LookoutBar.app" >/dev/null
-codesign --force --sign - "$APP" >/dev/null
+# bundle <app name> <executable> <bundle id> <true|false: no Dock icon> <cask>
+bundle() {
+    local name="$1" executable="$2" id="$3" ui_element="$4" cask="$5"
+    local app="$OUT_DIR/$name.app"
+    rm -rf "$app"
+    make_app "$app" "$executable" "$id" "$name" "$ui_element"
+    # Ad-hoc signature so macOS runs it locally. Use a Developer ID for distribution.
+    codesign --force --sign - "$app" >/dev/null
+    rm -f "$DIST/$cask-$VERSION.zip"
+    ditto -c -k --keepParent "$app" "$DIST/$cask-$VERSION.zip"
+    echo "Built $app ($cask)"
+}
 
-echo "Built $APP"
+# The old layout kept the menu bar helper inside Lookout.app; remove it if present.
+rm -rf "$OUT_DIR/Lookout.app"
+
+bundle "Lookout" Lookout "$BUNDLE_ID" false lookout
+for feature in $FEATURES; do
+    case "$feature" in
+        menubar) bundle "Lookout Menu Bar" LookoutBar "$BUNDLE_ID.bar" true lookout-menubar ;;
+        *) echo "Unknown feature: $feature" >&2; exit 1 ;;
+    esac
+done
+
+( cd "$DIST" && shasum -a 256 ./*.zip > SHA256SUMS )

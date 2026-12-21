@@ -1,36 +1,33 @@
 import LookoutKit
 import Observation
-import ServiceManagement
 
-/// Starts the menu bar helper at login through `SMAppService`. The helper is
-/// registered from the dashboard, which contains it in `Contents/Library/LoginItems`.
+/// A feature's "start at login" switch, as the dashboard shows it. The feature's own
+/// helper registers itself with macOS (`FeatureLoginItem`); this only asks and listens.
 @MainActor
 @Observable
 final class LoginItem {
+    let feature: LookoutFeature
     private(set) var isEnabled = false
     private(set) var needsApproval = false
 
-    @ObservationIgnored private let service = SMAppService.loginItem(identifier: LookoutProcess.menuBarID)
-
-    init() {
+    init(feature: LookoutFeature) {
+        self.feature = feature
         refresh()
     }
 
     func setEnabled(_ enabled: Bool) {
-        do {
-            if enabled {
-                try service.register()
-            } else {
-                try service.unregister()
-            }
-        } catch {
-            // The status below reflects whatever macOS decided.
+        isEnabled = enabled
+        needsApproval = false
+        FeatureLoginItem.setWanted(enabled, for: feature)
+        // A helper that is not running applies it when it starts.
+        if !LookoutProcess.isRunning(feature.bundleID), let url = feature.appURL {
+            LookoutProcess.launch(url)
         }
-        refresh()
     }
 
     func refresh() {
-        isEnabled = service.status == .enabled || service.status == .requiresApproval
-        needsApproval = service.status == .requiresApproval
+        let status = FeatureLoginItem.status(of: feature)
+        isEnabled = status == .enabled || status == .requiresApproval
+        needsApproval = status == .requiresApproval
     }
 }

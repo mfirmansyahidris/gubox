@@ -12,6 +12,15 @@
 /* Sidebar */
 "sidebar.features" = "Features";
 "sidebar.soon" = "Soon";
+"sidebar.notInstalled" = "Not installed";
+"sidebar.notInstalled.badge" = "Not installed";
+
+/* Install */
+"install.title" = "%@ isn't installed";
+"install.body" = "Each Lookout feature is its own small app. Install this one with Homebrew, then come back here.";
+"install.copy" = "Copy command";
+"install.copied" = "Copied";
+"install.checkAgain" = "Check again";
 
 /* Sections */
 "section.home" = "Home";
@@ -214,7 +223,7 @@
 /* Startup */
 "settings.openAtLogin" = "Start at login";
 "settings.openAtLogin.footer" = "The menu bar items start when you log in, without opening the dashboard.";
-"settings.openAtLogin.approval" = "Allow Lookout in System Settings → General → Login Items.";
+"settings.openAtLogin.approval" = "Allow it in System Settings → General → Login Items.";
 
 /* Menu bar collapse */
 "menuBar.tab.indicators" = "Indicators";

@@ -2,12 +2,14 @@ import AppKit
 import LookoutKit
 
 /// Composition root of the dashboard app. The dashboard runs only while its window is
-/// open; the menu bar item lives in the LookoutBar helper, which this app starts.
+/// open; each installed feature's helper (the menu bar item, for one) runs on its own,
+/// and this app starts the ones that are not running.
 @MainActor
 final class AppEnvironment {
     let settings = AppSettings()
     let monitor = SystemMonitor()
     let navigator = Navigator()
+    let features = FeatureCatalog()
 
     private(set) lazy var dashboard = DashboardWindowController(environment: self)
     private var observers: [NSObjectProtocol] = []
@@ -29,7 +31,7 @@ final class AppEnvironment {
             LookoutMessage.quitAll.observe { _ in NSApp.terminate(nil) }
         ]
 
-        HelperLauncher.startMenuBarHelper()
+        features.startHelpers()
         dashboard.show(section: Self.requestedSection)
     }
 

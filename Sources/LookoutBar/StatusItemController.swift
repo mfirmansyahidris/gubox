@@ -216,9 +216,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             LookoutMessage.showDashboard.post(section: section)
         }
         guard let url = LookoutProcess.dashboardURL else { return }
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.arguments = section.map { ["--section", $0] } ?? []
-        NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+        LookoutProcess.launch(url, arguments: section.map { ["--section", $0] } ?? [], activates: true)
     }
 
     func popoverDidClose(_ notification: Notification) {

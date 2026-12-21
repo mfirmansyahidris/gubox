@@ -4,6 +4,7 @@ import SwiftUI
 /// Main window: sidebar on the left, the selected section on the right.
 struct RootView: View {
     @Environment(Navigator.self) private var navigator
+    @Environment(FeatureCatalog.self) private var catalog
 
     var body: some View {
         @Bindable var navigator = navigator
@@ -18,6 +19,15 @@ struct RootView: View {
 
     @ViewBuilder
     private func detail(for section: AppSection) -> some View {
+        if let feature = section.feature, section.isAvailable, !catalog.isInstalled(feature) {
+            NotInstalledView(section: section, feature: feature)
+        } else {
+            page(for: section)
+        }
+    }
+
+    @ViewBuilder
+    private func page(for section: AppSection) -> some View {
         switch section {
         case .home:
             HomeView { navigator.selection = $0 }

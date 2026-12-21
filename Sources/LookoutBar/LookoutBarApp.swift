@@ -38,8 +38,11 @@ final class BarAppDelegate: NSObject, NSApplicationDelegate {
         statusItem.install()
         collapser.install()
 
+        FeatureLoginItem.apply(for: .menuBar)
+
         observers = [
             LookoutMessage.settingsChanged.observe { [weak self] _ in self?.settings.reload() },
+            LookoutMessage.startAtLoginChanged.observe { _ in FeatureLoginItem.apply(for: .menuBar) },
             LookoutMessage.quitAll.observe { _ in NSApp.terminate(nil) }
         ]
     }

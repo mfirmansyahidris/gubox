@@ -39,6 +39,7 @@ struct OverviewTile: View {
 /// Home page tile that opens a feature.
 struct FeatureTile: View {
     let section: AppSection
+    var isInstalled = true
     let action: () -> Void
 
     var body: some View {
@@ -52,6 +53,8 @@ struct FeatureTile: View {
                         Spacer()
                         if !section.isAvailable {
                             SoonBadge()
+                        } else if !isInstalled {
+                            SoonBadge(text: L10n.Sidebar.notInstalledBadge)
                         }
                     }
                     Text(section.title).font(.headline)

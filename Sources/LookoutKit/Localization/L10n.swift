@@ -16,11 +16,21 @@ public enum L10n {
     public enum Sidebar {
         public static var features: String { tr("sidebar.features") }
         public static var soon: String { tr("sidebar.soon") }
+        public static var notInstalled: String { tr("sidebar.notInstalled") }
+        public static var notInstalledBadge: String { tr("sidebar.notInstalled.badge") }
     }
 
     public enum Common {
         public static var comingSoon: String { tr("common.comingSoon") }
         public static var open: String { tr("common.open") }
+    }
+
+    public enum Install {
+        public static func title(_ feature: String) -> String { tr("install.title", feature) }
+        public static var body: String { tr("install.body") }
+        public static var copy: String { tr("install.copy") }
+        public static var copied: String { tr("install.copied") }
+        public static var checkAgain: String { tr("install.checkAgain") }
     }
 
     public enum Home {

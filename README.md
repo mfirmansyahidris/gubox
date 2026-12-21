@@ -67,20 +67,34 @@ own small process, and the dashboard runs only while you use it:
 | Process | Built with | Runs | Memory |
 |---|---|---|---|
 | `Lookout.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
-| `LookoutBar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
+| `Lookout Menu Bar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
 
-Opening Lookout starts the helpers it needs. Closing the dashboard quits it
+Opening Lookout starts the helpers of the installed features. Closing the dashboard quits it
 entirely; the menu bar item keeps running. Quit in the menu bar panel quits
 everything. Settings are stored in the dashboard's defaults domain, and the
 dashboard tells the helpers when they change (a distributed notification), so the
 menu bar item updates immediately.
 
-Helpers live inside the dashboard bundle:
+## Installing features separately
 
+Each feature is its own app with its own Homebrew cask, so you install only what
+you use. Every feature cask depends on the dashboard cask:
+
+| Cask | App | Contains |
+|---|---|---|
+| `lookout` | `Lookout.app` | Dashboard: Home, System, Settings, and the settings page of each installed feature |
+| `lookout-menubar` | `Lookout Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
+
+```bash
+brew install --cask mfirmansyahidris/lookout/lookout-menubar
 ```
-Lookout.app
-└─ Contents/Library/LoginItems/LookoutBar.app
-```
+
+The dashboard finds installed features by bundle ID (`LookoutFeature`) and lists
+the rest under "Not installed", with the command that installs them. Each feature
+app registers itself to start at login; its switch is at the top of the feature's
+page. Cask templates are in `Packaging/Casks/`; they need a GitHub release with the
+zips from `build/dist/` and the SHA-256 sums from `build/dist/SHA256SUMS`. Without a
+Developer ID signature and notarization, Gatekeeper blocks the apps on first launch.
 
 Light and dark appearance are supported, following the system or set in Settings.
 
@@ -117,13 +131,14 @@ Sources/
     Resources/            <lang>.lproj/Localizable.strings
   LookoutBar/             Menu bar helper: status item and AppKit panel
   Lookout/                Dashboard app (SwiftUI)
-    App/                  Entry point, composition root, dashboard window, helper launcher
+    App/                  Entry point, composition root, dashboard window, installed features
     Navigation/           Sidebar, sections, root split view
-    Features/             One folder per feature (Home, System, Settings, ...)
+    Features/             One folder per page (Home, System, MenuBar, Settings, Installed, ...)
     Components/           Reusable views: MetricCard, RingGauge, Sparkline, BarMeter, CoreGrid
     Core/                 SwiftUI design tokens and layout
 Tests/LookoutCoreTests/   Swift Testing unit tests
-Scripts/bundle-app.sh     Assembles Lookout.app with the helpers inside
+Scripts/bundle-app.sh     Builds one app and one zip per cask into build/
+Packaging/Casks/          Homebrew cask templates
 Support/Info.plist        App bundle Info.plist template
 ```
 
@@ -131,7 +146,10 @@ Support/Info.plist        App bundle Info.plist template
 
 1. Add a case to `AppSection` (title, symbol, availability).
 2. Create `Sources/Lookout/Features/<Name>/` with its view.
-3. Route the case in `RootView.detail(for:)`.
+3. Route the case in `RootView.page(for:)`.
+4. If it keeps running in the background, give it its own executable target and
+   app: add a case to `LookoutFeature` (bundle ID, app name, cask), return it from
+   `AppSection.feature`, add it to `Scripts/bundle-app.sh`, and add a cask.
 
 ## Localization
 

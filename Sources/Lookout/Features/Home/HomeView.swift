@@ -5,6 +5,7 @@ import SwiftUI
 /// Dashboard: a compact live overview plus a tile for every feature.
 struct HomeView: View {
     @Environment(SystemMonitor.self) private var monitor
+    @Environment(FeatureCatalog.self) private var catalog
     let open: (AppSection) -> Void
 
     private let columns = [GridItem(.adaptive(minimum: Layout.tileMinWidth), spacing: Layout.gridSpacing)]
@@ -22,14 +23,20 @@ struct HomeView: View {
                 Text(L10n.Home.features)
                     .font(.title3.weight(.semibold))
                 LazyVGrid(columns: columns, spacing: Layout.gridSpacing) {
-                    ForEach(AppSection.homeFeatures) { section in
-                        FeatureTile(section: section) { open(section) }
+                    // Installed features first, then the rest.
+                    ForEach(homeFeatures) { section in
+                        FeatureTile(section: section, isInstalled: section.isInstalled(in: catalog)) { open(section) }
                     }
                 }
             }
             .padding(Layout.pagePadding)
         }
         .navigationTitle(L10n.Section.home)
+    }
+
+    private var homeFeatures: [AppSection] {
+        let installed = AppSection.homeFeatures.filter { $0.isInstalled(in: catalog) }
+        return installed + AppSection.homeFeatures.filter { !installed.contains($0) }
     }
 
     private var header: some View {

@@ -12,11 +12,18 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
 
     var id: String { rawValue }
 
-    /// Sections listed under "Features" in the sidebar, in order.
+    /// Every section listed in the sidebar above Settings, in order.
     static let features: [AppSection] = [.home, .system, .scroll, .menuBar, .diskUsage, .island]
 
     /// Features shown as tiles on the home page.
     static let homeFeatures: [AppSection] = [.system, .scroll, .menuBar, .diskUsage, .island]
+
+    /// Usable on this Mac: part of the dashboard, or its feature app is installed.
+    @MainActor
+    func isInstalled(in catalog: FeatureCatalog) -> Bool {
+        guard isAvailable else { return false }
+        return feature.map(catalog.isInstalled) ?? true
+    }
 
     var title: String {
         switch self {
@@ -50,6 +57,15 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .diskUsage: "internaldrive"
         case .island: "capsule"
         case .settings: "gearshape"
+        }
+    }
+
+    /// The separately installed app behind this section, if it has one. Sections without
+    /// one (Home, System, Settings) are part of the dashboard itself.
+    var feature: LookoutFeature? {
+        switch self {
+        case .menuBar: .menuBar
+        case .home, .system, .scroll, .diskUsage, .island, .settings: nil
         }
     }
 

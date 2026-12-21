@@ -4,11 +4,11 @@ import SwiftUI
 /// Everything Lookout does in the menu bar, one tab per feature: system indicators,
 /// collapsing other apps' icons, and (later) grouping them.
 struct MenuBarView: View {
-    @State private var loginItem = LoginItem()
+    @Environment(FeatureCatalog.self) private var catalog
 
     var body: some View {
         VStack(spacing: 0) {
-            StartAtLoginRow(loginItem: loginItem, footer: L10n.Settings.openAtLoginFooter)
+            StartAtLoginRow(loginItem: catalog.loginItem(for: .menuBar), footer: L10n.Settings.openAtLoginFooter)
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
             tabs
@@ -31,7 +31,7 @@ struct MenuBarView: View {
     }
 }
 
-/// A feature's own "start at login" switch, shown above its settings. Each helper app
+/// A feature's own "start at login" switch, shown above its settings. Each feature app
 /// starts at login on its own.
 struct StartAtLoginRow: View {
     let loginItem: LoginItem
