@@ -49,7 +49,26 @@ final class FeaturesContent: NSObject, IslandContent {
 
     var firstResponder: NSResponder? { embedded?.firstResponder }
 
-    func willShow() { embedded?.willShow() }
+    /// The feature open when the island last closed, or nil after Back: it opens again
+    /// with the Features tab.
+    private static let lastKey = "island.features.last"
+    /// The features that open again; the others (keep awake, the shelf…) start from the buttons.
+    private static let remembered: Set<IslandTabKind> = [.agenda, .note, .reminders, .timer, .stopwatch, .screenshots]
+    private var lastOpened: IslandTabKind? {
+        get { UserDefaults.standard.string(forKey: Self.lastKey).flatMap(IslandTabKind.init(rawValue:)) }
+        set { UserDefaults.standard.set(newValue?.rawValue, forKey: Self.lastKey) }
+    }
+
+    func willShow() {
+        embedded?.willShow()
+        // After the tab is in place and sized; a feature opened meanwhile (a file dropped
+        // for the shelf) wins.
+        guard openKind == nil, let last = lastOpened, Self.remembered.contains(last) else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.openKind == nil, self.view.window != nil else { return }
+            self.open(last)
+        }
+    }
 
     func didHide() { closePanel(animated: false) }
 
@@ -84,6 +103,7 @@ final class FeaturesContent: NSObject, IslandContent {
     private func openPanel(for button: FeatureButton) {
         let kind = button.kind
         openKind = kind
+        lastOpened = Self.remembered.contains(kind) ? kind : nil
         let grow: @MainActor () -> Void = { [weak self] in
             guard let self, self.openKind == kind else { return }
             self.view.layoutSubtreeIfNeeded()
@@ -184,7 +204,10 @@ final class FeaturesContent: NSObject, IslandContent {
         panel.addSubview(back)
     }
 
-    @objc private func backPressed() { closePanel(animated: true) }
+    @objc private func backPressed() {
+        lastOpened = nil
+        closePanel(animated: true)
+    }
 }
 
 /// A quick action as a tab of its own: its controls, always open.
@@ -219,9 +242,24 @@ final class ActionControls {
     /// Called after an action that is done with the controls (turning on, starting); nil
     /// keeps them showing, with the new state.
     private let onDone: (() -> Void)?
-    private var awakeChoice: Int? = 60
-    /// In seconds.
-    private var timerChoice = 600
+    /// The last time picked, kept across openings and launches: minutes, nil for "until
+    /// turned off".
+    private var awakeChoice: Int? {
+        get {
+            let defaults = UserDefaults.standard
+            guard defaults.object(forKey: Self.awakeKey) != nil else { return 60 }
+            let value = defaults.integer(forKey: Self.awakeKey)
+            return value > 0 ? value : nil
+        }
+        set { UserDefaults.standard.set(newValue ?? 0, forKey: Self.awakeKey) }
+    }
+    /// The last timer length picked, in seconds, kept the same way.
+    private var timerChoice: Int {
+        get { (UserDefaults.standard.object(forKey: Self.timerKey) as? Int) ?? 600 }
+        set { UserDefaults.standard.set(newValue, forKey: Self.timerKey) }
+    }
+    private static let awakeKey = "island.keepAwake.last"
+    private static let timerKey = "island.timer.last"
     private var bigTime: NSTextField?
     /// Redraws the stopwatch's milliseconds while it runs and shows.
     private var fastTimer: Timer?

@@ -71,7 +71,11 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var normalSize = NSSize(width: 760, height: 380)
     /// Room for the island at its largest; the shapes hang from its top centre.
     private var canvas = NSSize(width: 760, height: 380)
-    /// The terminal or Features, whichever the user picked last.
+    /// The tab the user picked last; the island opens on it.
+    private static let lastTabKey = "island.lastTab"
+    /// The tabs the island opens on again; picking another leaves the last of these.
+    private static let rememberedTabs: Set<IslandTabKind> = [.terminal, .snippets, .shelf, .features]
+    /// Before any tab was remembered: the terminal or Features, whichever was picked last.
     private static let homeTabKey = "island.homeTab"
     /// Room around the island so the light along its sides and bottom is not cut off.
     /// Clear room round the island in its window: the light's glow, and the island's
@@ -952,11 +956,13 @@ final class IslandController: NSObject, NSWindowDelegate {
         return made
     }
 
-    /// The tab to open on: one with something new, else the home tab (the terminal
-    /// or Features, whichever was picked last), else the first one.
+    /// The tab to open on: one with something new, else the one picked last, else the
+    /// home tab (the terminal or Features), else the first one.
     private var openingTab: IslandTabKind? {
         let tabs = settings.visibleTabs
         if let pendingTab, tabs.contains(pendingTab) { return pendingTab }
+        let last = UserDefaults.standard.string(forKey: Self.lastTabKey).flatMap(IslandTabKind.init(rawValue:))
+        if let last, tabs.contains(last) { return last }
         let home = UserDefaults.standard.string(forKey: Self.homeTabKey).flatMap(IslandTabKind.init(rawValue:))
         if let home, tabs.contains(home) { return home }
         return tabs.first { $0.isHome } ?? tabs.first
@@ -965,6 +971,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// The user picked a tab: what was new elsewhere counts as seen.
     private func pick(_ kind: IslandTabKind) {
         if kind != pendingTab { pendingTab = nil }
+        if Self.rememberedTabs.contains(kind) { UserDefaults.standard.set(kind.rawValue, forKey: Self.lastTabKey) }
         if kind.isHome { UserDefaults.standard.set(kind.rawValue, forKey: Self.homeTabKey) }
         show(kind)
     }
