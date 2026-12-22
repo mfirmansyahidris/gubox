@@ -267,107 +267,17 @@ private struct IslandContentForm: View {
         @Bindable var settings = settings
         Form {
             Section {
-                TabPlacementPreview(tabs: $settings.island.tabs)
-                    .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-                ForEach(Array(settings.island.tabs.enumerated()), id: \.element.id) { index, tab in
-                    IslandItemRow(
-                        symbol: tab.kind.symbol, title: tab.kind.title,
-                        caption: tab.kind.permission.map { "\(tab.kind.caption) \(L10n.Island.needsPermission($0.title))." } ?? tab.kind.caption,
-                        isVisible: Binding(get: { tab.isVisible }, set: { settings.island.setTab(tab.kind, visible: $0) }),
-                        isFirst: true, isLast: true, move: { _ in }, showsOrder: false
-                    )
-                    .disabled(!tab.isVisible && !settings.island.canShowAnotherTab)
-                }
+                FeaturePlacementEditor(island: $settings.island)
+                    .listRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
             } header: {
-                Text(L10n.Island.tabs)
+                Text(L10n.Island.featuresHeader)
             } footer: {
-                Text(settings.island.visibleTabs.isEmpty ? L10n.Island.noTabs
-                     : "\(L10n.Island.tabsCaption) \(L10n.Island.tabLimit(IslandTab.maxVisible, IslandTab.maxPerSide))")
+                Text(L10n.Island.placementCaption(IslandItem.maxTabs, IslandItem.maxPerSide))
                     .foregroundStyle(.secondary)
             }
-
-            Section {
-                ForEach(Array(settings.island.buttons.enumerated()), id: \.element.id) { index, button in
-                    IslandItemRow(
-                        symbol: button.kind.symbol, title: button.kind.title, caption: button.kind.caption,
-                        isVisible: Binding(get: { button.isVisible }, set: { settings.island.buttons[index].isVisible = $0 }),
-                        isFirst: index == 0, isLast: index == settings.island.buttons.count - 1,
-                        move: { offset in move(&settings.island.buttons, index, by: offset) }
-                    )
-                }
-            } header: {
-                Text(L10n.Island.buttons)
-            } footer: {
-                Text(L10n.Island.buttonsCaption).foregroundStyle(.secondary)
-            }
-
-            Section(L10n.Island.terminal) {
-                SliderRow(
-                    title: L10n.Island.fontSize, value: $settings.island.terminalFontSize,
-                    range: IslandSettings.fontSizeRange, step: 1, text: L10n.Island.points
-                )
-                Picker(selection: $settings.island.terminalScrollback) {
-                    ForEach(IslandSettings.scrollbackChoices, id: \.self) { lines in
-                        Text(lines.formatted()).tag(lines)
-                    }
-                } label: {
-                    Text(L10n.Island.scrollback)
-                    Text(L10n.Island.scrollbackCaption)
-                }
-            }
-            .disabled(!settings.island.visibleTabs.contains(.terminal))
         }
         .formStyle(.grouped)
         .disabled(!settings.island.isEnabled)
-    }
-
-    private func move<Item>(_ items: inout [Item], _ index: Int, by offset: Int) {
-        let target = index + offset
-        guard items.indices.contains(target) else { return }
-        items.swapAt(index, target)
-    }
-}
-
-/// One button or tab: icon, name, what it does, order, and whether it shows.
-private struct IslandItemRow: View {
-    let symbol: String
-    let title: String
-    let caption: String
-    @Binding var isVisible: Bool
-    let isFirst: Bool
-    let isLast: Bool
-    let move: (Int) -> Void
-    /// Order arrows; tabs are ordered in the preview instead.
-    var showsOrder = true
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: symbol)
-                .frame(width: 22)
-                .foregroundStyle(isVisible ? .primary : .tertiary)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                Text(caption)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            if showsOrder {
-            HStack(spacing: 2) {
-                Button(L10n.Island.moveUp, systemImage: "chevron.up") { move(-1) }
-                    .disabled(isFirst)
-                Button(L10n.Island.moveDown, systemImage: "chevron.down") { move(1) }
-                    .disabled(isLast)
-            }
-            .labelStyle(.iconOnly)
-            .buttonStyle(.borderless)
-            }
-            Toggle(title, isOn: $isVisible)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-        }
     }
 }
 
@@ -428,75 +338,509 @@ private struct IslandBehaviorForm: View {
     }
 }
 
-/// The notch with the shown tabs' icons beside the camera, as in the island. Drag an
-/// icon to reorder it or to move it to the other side of the camera.
-private struct TabPlacementPreview: View {
-    @Binding var tabs: [IslandTab]
-    @State private var targeted: IslandSide?
+// MARK: - Feature placement
+
+/// Every feature as an icon: in the island (a tab beside the camera, or a round button
+/// inside Features) it is on; on the shelf below, off. Icons move by dragging, and while
+/// one is dragged the others make room where it would land. Holding it on the Features
+/// icon for a second opens Features to place it among the others. The panel on the right
+/// shows the focused feature's settings.
+private struct FeaturePlacementEditor: View {
+    @Binding var island: IslandSettings
+    @State private var focus: IslandTabKind = .terminal
+    @State private var featuresOpen = false
+    @State private var message = ""
+    /// The feature being dragged, and where it would land.
+    @State private var dragging: IslandTabKind?
+    @State private var hover: Hover?
+    @State private var holding = false
+    @State private var holdTask: Task<Void, Never>?
+    @State private var widths: [IslandPlace: CGFloat] = [:]
+
+    /// Where a dragged feature would land: `index` among the place's other features
+    /// (nil: no gap shown), or refused there.
+    struct Hover: Equatable {
+        var place: IslandPlace
+        var index: Int?
+        var refused = false
+        /// Over the Features icon itself.
+        var onFeatures = false
+    }
+
+    private static let tabSize: CGFloat = 26
+    private static let tabGap: CGFloat = 8
+    private static let zonePadding: CGFloat = 4
+    private static let roundWidth: CGFloat = 64
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
+                islandView
+                tray
+                Text(message.isEmpty ? L10n.Island.placementHint : message)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity)
+            FeatureSettingsPanel(island: $island, kind: focus) { kind, place, target in
+                move(kind, place, target)
+            }
+            .frame(width: 240)
+        }
+        .animation(.easeOut(duration: 0.16), value: hover)
+        .animation(.easeOut(duration: 0.16), value: dragging)
+    }
+
+    private var showsFeatures: Bool { featuresOpen && island.visibleTabs.contains(.features) }
+
+    /// What a place shows: its features, without the dragged one while it is over a place
+    /// that takes it, and with a gap where it would land.
+    private func slots(_ place: IslandPlace) -> [IslandTabKind?] {
+        var kinds: [IslandTabKind?] = island.kinds(in: place)
+        guard let dragging, let hover, !hover.refused else { return kinds }
+        kinds.removeAll { $0 == dragging }
+        if hover.place == place, let index = hover.index {
+            kinds.insert(nil, at: min(index, kinds.count))
+        }
+        return kinds
+    }
+
+    // MARK: The island
+
+    private var islandView: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
                 zone(.left)
-                Spacer(minLength: 16)
                 UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9)
                     .strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .frame(width: 110, height: 26)
+                    .frame(width: 96, height: 26)
                     .frame(maxHeight: .infinity, alignment: .top)
-                Spacer(minLength: 16)
                 zone(.right)
             }
-            .padding(.horizontal, 14)
             .frame(height: 40)
-            .background(UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14).fill(.black))
-            Text(L10n.Island.dragTabsCaption)
+            if showsFeatures { featuresContainer }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, showsFeatures ? 12 : 4)
+        .background(UnevenRoundedRectangle(bottomLeadingRadius: 16, bottomTrailingRadius: 16).fill(.black))
+        .animation(.easeInOut(duration: 0.25), value: showsFeatures)
+    }
+
+    private func zone(_ place: IslandPlace) -> some View {
+        HStack(spacing: Self.tabGap) {
+            if place == .right { Spacer(minLength: 0) }
+            ForEach(slots(place), id: \.self) { kind in
+                if let kind {
+                    if kind == .features { featuresIcon } else { icon(kind, size: Self.tabSize) }
+                } else {
+                    gap(width: Self.tabSize, height: Self.tabSize, round: false)
+                }
+            }
+            if place == .left { Spacer(minLength: 0) }
+        }
+        .padding(.horizontal, Self.zonePadding)
+        .frame(maxWidth: .infinity, minHeight: 32)
+        .background(zoneFill(place, cornerRadius: 7))
+        .background(GeometryReader { proxy in
+            Color.clear.onAppear { widths[place] = proxy.size.width }
+                .onChange(of: proxy.size.width) { _, width in widths[place] = width }
+        })
+        .contentShape(Rectangle())
+        .onDrop(of: [.text], delegate: PlaceDrop(
+            update: { point in tabHover(place, at: point) }, exit: { leave(place) }, perform: { finishDrop() }
+        ))
+    }
+
+    /// The Features icon, with a ring that fills while a dragged feature rests on it.
+    private var featuresIcon: some View {
+        icon(.features, size: Self.tabSize)
+            .overlay {
+                Circle()
+                    .trim(from: 0, to: holding ? 1 : 0)
+                    .stroke(Color.accentColor, lineWidth: 2)
+                    .rotationEffect(.degrees(-90))
+                    .padding(-4)
+                    .animation(holding ? .linear(duration: 1) : .none, value: holding)
+            }
+            .scaleEffect(hover?.onFeatures == true ? 1.15 : 1)
+    }
+
+    private var featuresContainer: some View {
+        let kinds = slots(.features)
+        return VStack(spacing: 6) {
+            Text(L10n.Island.tabFeatures)
+                .font(.caption2)
+                .foregroundStyle(.white.opacity(0.45))
+            HStack(spacing: 0) {
+                if kinds.isEmpty {
+                    Text(L10n.Island.dropHere)
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.4))
+                        .frame(maxWidth: .infinity)
+                }
+                ForEach(kinds, id: \.self) { kind in
+                    Spacer(minLength: 4)
+                    if let kind {
+                        VStack(spacing: 4) {
+                            icon(kind, size: 40, round: true)
+                            Text(kind.title)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .lineLimit(1)
+                        }
+                        .frame(width: Self.roundWidth)
+                    } else {
+                        VStack(spacing: 4) {
+                            gap(width: 40, height: 40, round: true)
+                            Text(" ").font(.system(size: 10))
+                        }
+                        .frame(width: Self.roundWidth)
+                    }
+                }
+                if !kinds.isEmpty { Spacer(minLength: 4) }
+            }
+            .frame(minHeight: 64)
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity)
+        .background(zoneFill(.features, cornerRadius: 10))
+        .background(GeometryReader { proxy in
+            Color.clear.onAppear { widths[.features] = proxy.size.width }
+                .onChange(of: proxy.size.width) { _, width in widths[.features] = width }
+        })
+        .contentShape(Rectangle())
+        .onDrop(of: [.text], delegate: PlaceDrop(
+            update: { point in roundHover(at: point) }, exit: { leave(.features) }, perform: { finishDrop() }
+        ))
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    // MARK: The shelf of features that are off
+
+    private var tray: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.Island.offFeatures)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 38), spacing: 8)], alignment: .leading, spacing: 8) {
+                ForEach(slots(.off), id: \.self) { kind in
+                    if let kind { icon(kind, size: 34, onShelf: true) } else { gap(width: 34, height: 34, round: false) }
+                }
+            }
+            .frame(minHeight: 38, alignment: .topLeading)
         }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(hover?.place == .off ? 1 : 0.5)))
+        .overlay(RoundedRectangle(cornerRadius: 10)
+            .strokeBorder(Color.accentColor.opacity(hover?.place == .off ? 0.8 : 0), lineWidth: 1.5))
+        .contentShape(Rectangle())
+        .onDrop(of: [.text], delegate: PlaceDrop(
+            update: { _ in
+                guard let dragging else { return }
+                setHover(Hover(place: .off, index: island.kinds(in: .off).filter { $0 != dragging }.count))
+            },
+            exit: { leave(.off) }, perform: { finishDrop() }
+        ))
     }
 
-    private func zone(_ side: IslandSide) -> some View {
-        HStack(spacing: 10) {
-            ForEach(tabs.filter { $0.isVisible && $0.side == side }) { tab in
-                Image(systemName: tab.kind.symbol)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.75))
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-                    .help(tab.kind.title)
-                    .draggable(tab.kind.rawValue)
-                    .dropDestination(for: String.self) { items, _ in
-                        move(items.first, before: tab.kind, to: side)
-                    }
+    // MARK: Pieces
+
+    /// Where the dragged feature would land.
+    private func gap(width: CGFloat, height: CGFloat, round: Bool) -> some View {
+        Group {
+            if round {
+                Circle().strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    .background(Circle().fill(Color.accentColor.opacity(0.18)))
+            } else {
+                RoundedRectangle(cornerRadius: 7).strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    .background(RoundedRectangle(cornerRadius: 7).fill(Color.accentColor.opacity(0.18)))
             }
         }
-        .padding(.horizontal, 4)
-        .frame(minWidth: 150, maxHeight: 30, alignment: side == .left ? .leading : .trailing)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(targeted == side ? 0.3 : 0)))
-        .contentShape(Rectangle())
-        .dropDestination(for: String.self) { items, _ in
-            move(items.first, before: nil, to: side)
-        } isTargeted: { inside in
-            targeted = inside ? side : (targeted == side ? nil : targeted)
+        .frame(width: width, height: height)
+        .transition(.scale.combined(with: .opacity))
+    }
+
+    @ViewBuilder private func zoneFill(_ place: IslandPlace, cornerRadius: CGFloat) -> some View {
+        let here = hover?.place == place && hover?.onFeatures == false
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(Color.accentColor.opacity(here && hover?.refused == false ? 0.14 : 0))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius)
+                .strokeBorder(Color.orange, lineWidth: here && hover?.refused == true ? 1.5 : 0))
+    }
+
+    private func icon(_ kind: IslandTabKind, size: CGFloat, round: Bool = false, onShelf: Bool = false) -> some View {
+        let focused = kind == focus
+        let lifted = kind == dragging
+        return Image(systemName: kind.symbol)
+            .font(.system(size: size * (round ? 0.42 : 0.5)))
+            .foregroundStyle(onShelf ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.white.opacity(focused || round ? 0.9 : 0.55)))
+            .frame(width: size, height: size)
+            .background {
+                if round {
+                    Circle().fill(.white.opacity(0.09))
+                } else if onShelf {
+                    RoundedRectangle(cornerRadius: 8).fill(.background)
+                } else {
+                    RoundedRectangle(cornerRadius: 7).fill(.white.opacity(focused ? 0.14 : 0))
+                }
+            }
+            .overlay {
+                if round {
+                    Circle().strokeBorder(Color.accentColor, lineWidth: focused ? 2 : 0)
+                } else if onShelf {
+                    RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: focused ? 2 : 0)
+                }
+            }
+            .opacity(lifted ? 0.3 : 1)
+            .contentShape(Rectangle())
+            .help(kind.title)
+            .onTapGesture {
+                focus = kind
+                message = ""
+                if kind == .features { featuresOpen.toggle() }
+            }
+            .onDrag {
+                startDrag(kind)
+                return NSItemProvider(object: kind.rawValue as NSString)
+            } preview: {
+                Image(systemName: kind.symbol)
+                    .font(.system(size: 16))
+                    .frame(width: 34, height: 34)
+                    .background(RoundedRectangle(cornerRadius: 8).fill(.black))
+                    .foregroundStyle(.white)
+            }
+    }
+
+    // MARK: Dragging
+
+    private func startDrag(_ kind: IslandTabKind) {
+        dragging = kind
+        focus = kind
+        message = ""
+        // macOS says nothing when a drag ends outside every drop area: watch the button.
+        Task { @MainActor in
+            while dragging == kind {
+                try? await Task.sleep(for: .milliseconds(150))
+                if NSEvent.pressedMouseButtons == 0 {
+                    try? await Task.sleep(for: .milliseconds(200))
+                    if dragging == kind { endDrag() }
+                }
+            }
         }
     }
 
-    /// Moves the dragged tab to `side`, before `target` or after that side's last tab.
-    private func move(_ raw: String?, before target: IslandTabKind?, to side: IslandSide) -> Bool {
-        guard let raw, let kind = IslandTabKind(rawValue: raw), kind != target,
-              let from = tabs.firstIndex(where: { $0.kind == kind }) else { return false }
-        // A side holds at most so many icons; a full side takes no icon from the other.
-        if tabs[from].side != side,
-           tabs.filter({ $0.isVisible && $0.side == side }).count >= IslandTab.maxPerSide { return false }
-        var tab = tabs.remove(at: from)
-        tab.side = side
-        if let target, let index = tabs.firstIndex(where: { $0.kind == target }) {
-            tabs.insert(tab, at: index)
-        } else if let last = tabs.lastIndex(where: { $0.side == side && $0.isVisible }) {
-            tabs.insert(tab, at: last + 1)
-        } else {
-            tabs.append(tab)
+    private func endDrag() {
+        dragging = nil
+        hover = nil
+        endHold()
+    }
+
+    private func setHover(_ new: Hover) {
+        guard dragging != nil else { return }
+        if hover != new { hover = new }
+        // A place that takes the icon: the warning from a full one no longer applies.
+        if !new.refused { message = "" }
+    }
+
+    private func leave(_ place: IslandPlace) {
+        if hover?.place == place || (place != .features && hover?.onFeatures == true) {
+            hover = nil
+            endHold()
         }
+    }
+
+    /// The pointer over a side of the camera: over the Features icon, or between icons.
+    private func tabHover(_ place: IslandPlace, at point: CGPoint) {
+        guard let dragging else { return }
+        let others = island.kinds(in: place).filter { $0 != dragging }
+        let step = Self.tabSize + Self.tabGap
+        // Icons are packed against the island's edge: count from that edge.
+        let fromEdge = place == .right ? (widths[place] ?? 0) - Self.zonePadding - point.x : point.x - Self.zonePadding
+        let ordered = place == .right ? Array(others.reversed()) : others
+        let slot = Int(max(0, fromEdge) / step)
+        let within = max(0, fromEdge) - CGFloat(slot) * step
+        if slot < ordered.count, ordered[slot] == .features, dragging != .features, within <= Self.tabSize {
+            setHover(Hover(place: place, index: nil, onFeatures: true))
+            startHold()
+            return
+        }
+        endHold()
+        guard island.canMove(dragging, to: place) else {
+            setHover(Hover(place: place, index: nil, refused: true))
+            message = L10n.Island.tabsFull(IslandItem.maxTabs, IslandItem.maxPerSide)
+            return
+        }
+        // The dragged icon takes the place under the pointer: the icon there, and those
+        // after it, move along to make room.
+        let edgeIndex = min(others.count, slot)
+        setHover(Hover(place: place, index: place == .right ? others.count - edgeIndex : edgeIndex))
+    }
+
+    /// The pointer inside Features: the round buttons share its width evenly.
+    private func roundHover(at point: CGPoint) {
+        guard let dragging else { return }
+        endHold()
+        guard island.canMove(dragging, to: .features) else {
+            setHover(Hover(place: .features, index: nil, refused: true))
+            message = L10n.Island.featuresInFeatures
+            return
+        }
+        let count = island.kinds(in: .features).filter { $0 != dragging }.count
+        let width = max(1, widths[.features] ?? 1)
+        let index = min(count, max(0, Int(point.x / (width / CGFloat(count + 1)))))
+        setHover(Hover(place: .features, index: index))
+    }
+
+    private func startHold() {
+        guard holdTask == nil, !showsFeatures else { return }
+        holding = true
+        holdTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled, holding else { return }
+            holding = false
+            holdTask = nil
+            featuresOpen = true
+            message = L10n.Island.featuresOpened
+        }
+    }
+
+    private func endHold() {
+        holdTask?.cancel()
+        holdTask = nil
+        holding = false
+    }
+
+    private func finishDrop() -> Bool {
+        defer { endDrag() }
+        guard let dragging, let hover, !hover.refused else { return false }
+        if hover.onFeatures {
+            return move(dragging, .features, nil)
+        }
+        let others = island.kinds(in: hover.place).filter { $0 != dragging }
+        let target = hover.index.flatMap { $0 < others.count ? others[$0] : nil }
+        return move(dragging, hover.place, target)
+    }
+
+    @discardableResult
+    private func move(_ kind: IslandTabKind, _ place: IslandPlace, _ target: IslandTabKind?) -> Bool {
+        guard island.canMove(kind, to: place) else {
+            message = place == .features
+                ? (kind == .features ? L10n.Island.featuresInFeatures : L10n.Island.addFeaturesFirst)
+                : L10n.Island.tabsFull(IslandItem.maxTabs, IslandItem.maxPerSide)
+            return false
+        }
+        island.move(kind, to: place, before: target)
+        focus = kind
+        message = place == .off ? L10n.Island.featureOff(kind.title) : L10n.Island.featureOn(kind.title)
         return true
+    }
+}
+
+/// Reports a drag over a place as it moves, so the place can make room.
+private struct PlaceDrop: DropDelegate {
+    let update: (CGPoint) -> Void
+    let exit: () -> Void
+    let perform: () -> Bool
+
+    func dropEntered(info: DropInfo) { update(info.location) }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        update(info.location)
+        return DropProposal(operation: .move)
+    }
+
+    func dropExited(info: DropInfo) { exit() }
+
+    func performDrop(info: DropInfo) -> Bool { perform() }
+}
+
+/// The focused feature: where it is, what it does, and its settings.
+private struct FeatureSettingsPanel: View {
+    @Binding var island: IslandSettings
+    let kind: IslandTabKind
+    let move: (IslandTabKind, IslandPlace, IslandTabKind?) -> Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: kind.symbol).frame(width: 20)
+                Text(kind.title).font(.headline)
+            }
+            Text(status)
+                .font(.caption)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Capsule().fill(island.isActive(kind) ? Color.green.opacity(0.18) : Color.secondary.opacity(0.15)))
+                .foregroundStyle(island.isActive(kind) ? Color.green : Color.secondary)
+            Text(kind.caption)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let permission = kind.permission {
+                Label(L10n.Island.needsPermission(permission.title), systemImage: "lock")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Divider()
+            settings
+            Menu(L10n.Island.moveTo) {
+                ForEach(IslandPlace.allCases, id: \.self) { place in
+                    Button(title(of: place)) { _ = move(kind, place, nil) }
+                        .disabled(island.place(of: kind) == place || !island.canMove(kind, to: place))
+                }
+            }
+            .fixedSize()
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5)))
+    }
+
+    private var status: String {
+        let place = island.place(of: kind)
+        if place == .features, !island.visibleTabs.contains(.features) { return L10n.Island.placeOff }
+        return switch place {
+        case .left: L10n.Island.placeLeft
+        case .right: L10n.Island.placeRight
+        case .features: L10n.Island.placeFeatures
+        case .off: L10n.Island.placeOff
+        }
+    }
+
+    private func title(of place: IslandPlace) -> String {
+        switch place {
+        case .left: L10n.Island.moveLeft
+        case .right: L10n.Island.moveRight
+        case .features: L10n.Island.moveFeatures
+        case .off: L10n.Island.moveOff
+        }
+    }
+
+    @ViewBuilder private var settings: some View {
+        switch kind {
+        case .terminal:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Island.fontSize).font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Slider(value: $island.terminalFontSize, in: IslandSettings.fontSizeRange, step: 1)
+                    Text(L10n.Island.points(island.terminalFontSize)).monospacedDigit().font(.caption)
+                }
+                Picker(L10n.Island.scrollback, selection: $island.terminalScrollback) {
+                    ForEach(IslandSettings.scrollbackChoices, id: \.self) { lines in
+                        Text(lines.formatted()).tag(lines)
+                    }
+                }
+            }
+        case .features:
+            Text(L10n.Island.featuresHolds(island.kinds(in: .features).count))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        default:
+            Text(L10n.Island.noSettings)
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
     }
 }

@@ -1,27 +1,29 @@
 import AppKit
 import LookoutKit
 
-/// The Features tab: round buttons spread evenly across the island. A button with
-/// controls (keep awake, timer, stopwatch) opens them in a circle that grows out of it;
-/// Back shrinks it into the button again.
+/// The Features tab: round buttons spread evenly across the island, one per feature
+/// placed in it. A button opens its feature in a circle that grows out of it: the
+/// controls of a quick action, or a whole tab's view (the note, the shelf…). Back shrinks
+/// it into the button again. The clock opens the Clock app.
 @MainActor
 final class FeaturesContent: NSObject, IslandContent {
     private let grid = FeaturesView()
     var view: NSView { grid }
     private let actions: IslandActions
+    /// A tab's view for a feature that is not a quick action, made and kept by the island.
+    private let contentFor: (IslandTabKind) -> IslandContent
     private var buttons: [FeatureButton] = []
     private let panel = NSView()
     private let panelMask = CAShapeLayer()
-    private var panelStack: NSStackView?
-    private var openKind: IslandButtonKind?
+    private(set) var openKind: IslandTabKind?
     private var openCenter = CGPoint.zero
-    /// Choices in the open panel, kept while it is open.
-    private var awakeChoice: Int? = 60
-    private var timerChoice = 10
-    private var bigTime: NSTextField?
+    private var controls: ActionControls?
+    private var embedded: IslandContent?
 
-    init(actions: IslandActions, kinds: [IslandButtonKind], background: NSColor) {
+    init(actions: IslandActions, kinds: [IslandTabKind], background: NSColor,
+         contentFor: @escaping (IslandTabKind) -> IslandContent) {
         self.actions = actions
+        self.contentFor = contentFor
         super.init()
         buttons = kinds.map { kind in
             let button = FeatureButton(kind: kind)
@@ -40,39 +42,34 @@ final class FeaturesContent: NSObject, IslandContent {
         refresh()
     }
 
+    var firstResponder: NSResponder? { embedded?.firstResponder }
+
+    func willShow() { embedded?.willShow() }
+
     func didHide() { closePanel(animated: false) }
 
     // MARK: Buttons
 
     func refresh() {
         for button in buttons {
-            button.status = status(for: button.kind)
+            button.status = ActionControls.status(for: button.kind, actions: actions)
         }
-        refreshPanel()
-    }
-
-    private func status(for kind: IslandButtonKind) -> String {
-        switch kind {
-        case .keepAwake:
-            guard actions.keepsAwake else { return "" }
-            return actions.keepAwakeUntil.map { formatDuration($0.timeIntervalSinceNow) } ?? L10n.Island.on
-        case .timer:
-            if actions.timerFinishedAt != nil { return "0:00" }
-            return actions.timerIsSet ? formatDuration(actions.timerLeft) : ""
-        case .stopwatch:
-            return actions.stopwatchIsSet ? formatDuration(actions.stopwatchElapsed) : ""
-        case .clock:
-            return ""
-        }
+        controls?.refresh()
     }
 
     private func press(_ button: FeatureButton) {
         if button.kind == .clock {
-            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.clock") {
-                NSWorkspace.shared.open(app)
-            }
+            ActionControls.openClock()
             return
         }
+        openPanel(for: button)
+    }
+
+    /// Opens a feature's panel, as if its button were pressed.
+    func open(_ kind: IslandTabKind) {
+        guard openKind != kind, let button = buttons.first(where: { $0.kind == kind }) else { return }
+        if openKind != nil { closePanel(animated: false) }
+        view.layoutSubtreeIfNeeded()
         openPanel(for: button)
     }
 
@@ -83,7 +80,7 @@ final class FeaturesContent: NSObject, IslandContent {
         openCenter = view.convert(button.circleCenter, from: button)
         panel.frame = view.bounds
         panelMask.frame = panel.bounds
-        buildPanel()
+        buildPanel(button.kind)
         panel.isHidden = false
         animateMask(from: FeatureButton.diameter / 2, to: coveringRadius, completion: nil)
     }
@@ -91,14 +88,18 @@ final class FeaturesContent: NSObject, IslandContent {
     private func closePanel(animated: Bool) {
         guard openKind != nil else { return }
         openKind = nil
-        guard animated else {
-            panel.isHidden = true
-            return
+        embedded?.didHide()
+        let leaving = embedded
+        embedded = nil
+        controls = nil
+        let finish = { [weak self] in
+            guard let self, self.openKind == nil else { return }
+            self.panel.isHidden = true
+            leaving?.view.removeFromSuperview()
         }
-        animateMask(from: coveringRadius, to: FeatureButton.diameter / 2) { [weak self] in
-            guard self?.openKind == nil else { return }
-            self?.panel.isHidden = true
-        }
+        guard animated else { finish(); return }
+        animateMask(from: coveringRadius, to: FeatureButton.diameter / 2) { finish() }
+        view.window?.makeFirstResponder(view.window?.contentView)
     }
 
     private var coveringRadius: CGFloat {
@@ -126,9 +127,8 @@ final class FeaturesContent: NSObject, IslandContent {
         CATransaction.commit()
     }
 
-    private func buildPanel() {
+    private func buildPanel(_ kind: IslandTabKind) {
         panel.subviews.forEach { $0.removeFromSuperview() }
-        bigTime = nil
         let back = NSButton(image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: L10n.Island.back)!,
                             target: self, action: #selector(backPressed))
         back.isBordered = false
@@ -136,34 +136,118 @@ final class FeaturesContent: NSObject, IslandContent {
         back.frame = NSRect(x: 0, y: panel.bounds.height - 26, width: 26, height: 26)
         back.autoresizingMask = [.minYMargin]
         back.toolTip = L10n.Island.back
-        panel.addSubview(back)
 
-        let stack = NSStackView()
-        stack.orientation = .vertical
-        stack.spacing = 14
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        panel.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.centerXAnchor.constraint(equalTo: panel.centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: panel.centerYAnchor)
-        ])
-        panelStack = stack
-        fillPanel()
+        if kind.isAction {
+            let controls = ActionControls(kind: kind, actions: actions) { [weak self] in self?.closePanel(animated: true) }
+            controls.stack.translatesAutoresizingMaskIntoConstraints = false
+            panel.addSubview(controls.stack)
+            NSLayoutConstraint.activate([
+                controls.stack.centerXAnchor.constraint(equalTo: panel.centerXAnchor),
+                controls.stack.centerYAnchor.constraint(equalTo: panel.centerYAnchor)
+            ])
+            self.controls = controls
+        } else {
+            // A whole tab: its view fills the panel beside the Back button.
+            let content = contentFor(kind)
+            content.view.removeFromSuperview()
+            content.view.frame = NSRect(x: 30, y: 0, width: panel.bounds.width - 30, height: panel.bounds.height)
+            content.view.autoresizingMask = [.width, .height]
+            content.view.translatesAutoresizingMaskIntoConstraints = true
+            panel.addSubview(content.view)
+            content.willShow()
+            embedded = content
+            view.window?.makeFirstResponder(content.firstResponder ?? view.window?.contentView)
+        }
+        panel.addSubview(back)
     }
 
-    /// Rebuilds the panel's controls for the current state.
-    private func fillPanel() {
-        guard let stack = panelStack, let kind = openKind else { return }
+    @objc private func backPressed() { closePanel(animated: true) }
+}
+
+/// A quick action as a tab of its own: its controls, always open.
+@MainActor
+final class ActionContent: IslandContent {
+    private let host = NSView()
+    var view: NSView { host }
+    private let controls: ActionControls
+
+    init(kind: IslandTabKind, actions: IslandActions) {
+        controls = ActionControls(kind: kind, actions: actions, onDone: nil)
+        controls.stack.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(controls.stack)
+        NSLayoutConstraint.activate([
+            controls.stack.centerXAnchor.constraint(equalTo: host.centerXAnchor),
+            controls.stack.centerYAnchor.constraint(equalTo: host.centerYAnchor)
+        ])
+    }
+
+    func willShow() { controls.rebuild() }
+
+    func refresh() { controls.refresh() }
+}
+
+/// The controls of a quick action: keep awake's durations, the timer, the stopwatch, or
+/// a way to the Clock app. Plain text choices (the selected one bright) and blue actions.
+@MainActor
+final class ActionControls {
+    let stack = NSStackView()
+    private let kind: IslandTabKind
+    private let actions: IslandActions
+    /// Called after an action that is done with the controls (turning on, starting); nil
+    /// keeps them showing, with the new state.
+    private let onDone: (() -> Void)?
+    private var awakeChoice: Int? = 60
+    private var timerChoice = 10
+    private var bigTime: NSTextField?
+
+    init(kind: IslandTabKind, actions: IslandActions, onDone: (() -> Void)?) {
+        self.kind = kind
+        self.actions = actions
+        self.onDone = onDone
+        stack.orientation = .vertical
+        stack.spacing = 14
+        rebuild()
+    }
+
+    static func openClock() {
+        if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.clock") {
+            NSWorkspace.shared.open(app)
+        }
+    }
+
+    /// The short status under a round button: time left, or nothing.
+    static func status(for kind: IslandTabKind, actions: IslandActions) -> String {
+        switch kind {
+        case .keepAwake:
+            guard actions.keepsAwake else { return "" }
+            return actions.keepAwakeUntil.map { formatDuration($0.timeIntervalSinceNow) } ?? L10n.Island.on
+        case .timer:
+            if actions.timerFinishedAt != nil { return "0:00" }
+            return actions.timerIsSet ? formatDuration(actions.timerLeft) : ""
+        case .stopwatch:
+            return actions.stopwatchIsSet ? formatDuration(actions.stopwatchElapsed) : ""
+        default:
+            return ""
+        }
+    }
+
+    private func done() {
+        if let onDone { onDone() } else { rebuild() }
+    }
+
+    /// Rebuilds the controls for the current state.
+    func rebuild() {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        bigTime = nil
         switch kind {
         case .keepAwake:
             stack.addArrangedSubview(IslandUI.label(L10n.Island.buttonKeepAwake, size: 15, weight: .medium))
             if actions.keepsAwake {
-                bigTime = time(status(for: .keepAwake))
+                bigTime = time(Self.status(for: .keepAwake, actions: actions))
                 stack.addArrangedSubview(bigTime!)
                 stack.addArrangedSubview(action(L10n.Island.turnOff) { [weak self] in
                     self?.actions.stopKeepingAwake()
-                    self?.fillPanel()
+                    self?.rebuild()
                 })
             } else {
                 let choices: [(String, Int?)] = [15, 30, 60, 120].map { (L10n.Island.minutes($0), $0) } + [(L10n.Island.untilOff, nil)]
@@ -173,7 +257,7 @@ final class FeaturesContent: NSObject, IslandContent {
                 stack.addArrangedSubview(action(L10n.Island.turnOn) { [weak self] in
                     guard let self else { return }
                     self.actions.keepAwake(minutes: self.awakeChoice)
-                    self.closePanel(animated: true)
+                    self.done()
                 })
             }
         case .timer:
@@ -182,13 +266,13 @@ final class FeaturesContent: NSObject, IslandContent {
                 stack.addArrangedSubview(bigTime!)
                 var row: [NSView] = []
                 if actions.timerEnd != nil {
-                    row.append(action(L10n.Island.timerPause) { [weak self] in self?.actions.pauseTimer(); self?.fillPanel() })
+                    row.append(action(L10n.Island.timerPause) { [weak self] in self?.actions.pauseTimer(); self?.rebuild() })
                 } else if actions.timerPausedLeft != nil {
-                    row.append(action(L10n.Island.timerResume) { [weak self] in self?.actions.resumeTimer(); self?.fillPanel() })
+                    row.append(action(L10n.Island.timerResume) { [weak self] in self?.actions.resumeTimer(); self?.rebuild() })
                 }
                 row.append(action(L10n.Island.timerCancel, color: IslandUI.secondary) { [weak self] in
                     self?.actions.cancelTimer()
-                    self?.fillPanel()
+                    self?.rebuild()
                 })
                 stack.addArrangedSubview(hstack(row))
             } else {
@@ -203,39 +287,42 @@ final class FeaturesContent: NSObject, IslandContent {
                 stack.addArrangedSubview(action(L10n.Island.start) { [weak self] in
                     guard let self else { return }
                     self.actions.startTimer(minutes: self.timerChoice)
-                    self.closePanel(animated: true)
+                    self.done()
                 })
             }
         case .stopwatch:
             bigTime = time(formatDuration(actions.stopwatchElapsed))
             stack.addArrangedSubview(bigTime!)
             let toggle = actions.stopwatchRuns
-                ? action(L10n.Island.timerPause) { [weak self] in self?.actions.pauseStopwatch(); self?.fillPanel() }
+                ? action(L10n.Island.timerPause) { [weak self] in self?.actions.pauseStopwatch(); self?.rebuild() }
                 : action(actions.stopwatchIsSet ? L10n.Island.timerResume : L10n.Island.start) { [weak self] in
                     self?.actions.startStopwatch()
-                    self?.fillPanel()
+                    self?.rebuild()
                 }
             stack.addArrangedSubview(hstack([toggle, action(L10n.Island.stopwatchReset, color: IslandUI.secondary) { [weak self] in
                 self?.actions.resetStopwatch()
-                self?.fillPanel()
+                self?.rebuild()
             }]))
         case .clock:
+            bigTime = time(Date().formatted(date: .omitted, time: .shortened))
+            stack.addArrangedSubview(bigTime!)
+            stack.addArrangedSubview(action(L10n.Island.openClock) { Self.openClock() })
+        default:
             break
         }
     }
 
-    /// Keeps the big time current while the panel is open.
-    private func refreshPanel() {
-        guard let kind = openKind, let bigTime else { return }
+    /// Keeps the big time current.
+    func refresh() {
+        guard let bigTime else { return }
         switch kind {
-        case .keepAwake where actions.keepsAwake: bigTime.stringValue = status(for: .keepAwake)
+        case .keepAwake where actions.keepsAwake: bigTime.stringValue = Self.status(for: .keepAwake, actions: actions)
         case .timer where actions.timerIsSet: bigTime.stringValue = formatDuration(actions.timerLeft)
         case .stopwatch: bigTime.stringValue = formatDuration(actions.stopwatchElapsed)
+        case .clock: bigTime.stringValue = Date().formatted(date: .omitted, time: .shortened)
         default: break
         }
     }
-
-    @objc private func backPressed() { closePanel(animated: true) }
 
     // MARK: Plain controls
 
@@ -303,7 +390,7 @@ final class FeaturesView: NSView {
 /// A round button with its name under it, and a short status (time left) under that.
 @MainActor
 final class FeatureButton: NSView {
-    let kind: IslandButtonKind
+    let kind: IslandTabKind
     var onPress: ((FeatureButton) -> Void)?
     private let circle = NSView()
     private let statusLabel = IslandUI.label("", size: 11)
@@ -318,7 +405,7 @@ final class FeatureButton: NSView {
     /// The circle's centre in this view's coordinates.
     var circleCenter: CGPoint { CGPoint(x: circle.frame.midX, y: circle.frame.midY) }
 
-    init(kind: IslandButtonKind) {
+    init(kind: IslandTabKind) {
         self.kind = kind
         super.init(frame: NSRect(origin: .zero, size: Self.size))
         toolTip = kind.caption

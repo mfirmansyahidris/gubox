@@ -18,10 +18,8 @@ final class TabIconBand: NSView {
     private static let idle = NSColor(white: 1, alpha: 0.32)
     private static let active = NSColor(white: 1, alpha: 0.78)
 
-    init(frame: NSRect, tabs: [IslandTab]) {
+    init(frame: NSRect, left: [IslandTabKind], right: [IslandTabKind]) {
         super.init(frame: frame)
-        let left = tabs.filter { $0.side == .left }.map(\.kind)
-        let right = tabs.filter { $0.side == .right }.map(\.kind)
         order = left + right
         // The left icons sit packed against the island's left edge, the right icons
         // against its right edge.

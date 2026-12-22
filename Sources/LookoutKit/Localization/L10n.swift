@@ -171,6 +171,29 @@ public enum L10n {
         public static var sideRight: String { tr("island.side.right") }
         public static var side: String { tr("island.side") }
         public static func tabLimit(_ total: Int, _ perSide: Int) -> String { tr("island.tabLimit", total, perSide) }
+        public static var openClock: String { tr("island.openClock") }
+        public static var featuresHeader: String { tr("island.features.header") }
+        public static func placementCaption(_ total: Int, _ perSide: Int) -> String { tr("island.placement.caption", total, perSide) }
+        public static var placementHint: String { tr("island.placement.hint") }
+        public static var featuresOpened: String { tr("island.placement.featuresOpened") }
+        public static var dropHere: String { tr("island.placement.dropHere") }
+        public static var offFeatures: String { tr("island.placement.off") }
+        public static var featuresInFeatures: String { tr("island.placement.featuresInFeatures") }
+        public static var addFeaturesFirst: String { tr("island.placement.addFeaturesFirst") }
+        public static func tabsFull(_ total: Int, _ perSide: Int) -> String { tr("island.placement.tabsFull", total, perSide) }
+        public static func featureOn(_ name: String) -> String { tr("island.placement.on", name) }
+        public static func featureOff(_ name: String) -> String { tr("island.placement.offOne", name) }
+        public static var placeLeft: String { tr("island.place.left") }
+        public static var placeRight: String { tr("island.place.right") }
+        public static var placeFeatures: String { tr("island.place.features") }
+        public static var placeOff: String { tr("island.place.off") }
+        public static var moveTo: String { tr("island.moveTo") }
+        public static var moveLeft: String { tr("island.moveTo.left") }
+        public static var moveRight: String { tr("island.moveTo.right") }
+        public static var moveFeatures: String { tr("island.moveTo.features") }
+        public static var moveOff: String { tr("island.moveTo.off") }
+        public static func featuresHolds(_ count: Int) -> String { tr("island.features.holds", count) }
+        public static var noSettings: String { tr("island.noSettings") }
         public static var dragTabsCaption: String { tr("island.dragTabs.caption") }
         public static var start: String { tr("island.start") }
         public static var turnOn: String { tr("island.turnOn") }

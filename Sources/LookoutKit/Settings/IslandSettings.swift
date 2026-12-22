@@ -145,43 +145,12 @@ public enum IslandSide: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 }
 
-/// A round button of the Features tab: one quick action each.
-public enum IslandButtonKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case keepAwake, timer, stopwatch, clock
-
-    public var id: String { rawValue }
-
-    public var title: String {
-        switch self {
-        case .keepAwake: L10n.Island.buttonKeepAwake
-        case .timer: L10n.Island.buttonTimer
-        case .stopwatch: L10n.Island.buttonStopwatch
-        case .clock: L10n.Island.buttonClock
-        }
-    }
-
-    public var symbol: String {
-        switch self {
-        case .keepAwake: "cup.and.saucer"
-        case .timer: "timer"
-        case .stopwatch: "stopwatch"
-        case .clock: "alarm"
-        }
-    }
-
-    public var caption: String {
-        switch self {
-        case .keepAwake: L10n.Island.buttonKeepAwakeCaption
-        case .timer: L10n.Island.buttonTimerCaption
-        case .stopwatch: L10n.Island.buttonStopwatchCaption
-        case .clock: L10n.Island.buttonClockCaption
-        }
-    }
-}
-
-/// A tab of the island: one full-size view each, below the buttons.
+/// A feature of the island. Each shows as an icon: a tab beside the camera, a round
+/// button inside the Features tab, or switched off.
 public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case terminal, note, shelf, launcher, snippets, features, clipboard, screenshots, agenda, reminders, nowPlaying
+    case terminal, note, shelf, launcher, snippets, features
+    case keepAwake, timer, stopwatch, clock
+    case clipboard, screenshots, agenda, reminders, nowPlaying
 
     public var id: String { rawValue }
 
@@ -198,6 +167,10 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: L10n.Island.tabAgenda
         case .reminders: L10n.Island.tabReminders
         case .nowPlaying: L10n.Island.tabNowPlaying
+        case .keepAwake: L10n.Island.buttonKeepAwake
+        case .timer: L10n.Island.buttonTimer
+        case .stopwatch: L10n.Island.buttonStopwatch
+        case .clock: L10n.Island.buttonClock
         }
     }
 
@@ -214,6 +187,10 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: L10n.Island.tabAgendaCaption
         case .reminders: L10n.Island.tabRemindersCaption
         case .nowPlaying: L10n.Island.tabNowPlayingCaption
+        case .keepAwake: L10n.Island.buttonKeepAwakeCaption
+        case .timer: L10n.Island.buttonTimerCaption
+        case .stopwatch: L10n.Island.buttonStopwatchCaption
+        case .clock: L10n.Island.buttonClockCaption
         }
     }
 
@@ -231,65 +208,72 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: "calendar"
         case .reminders: "checklist"
         case .nowPlaying: "music.note"
+        case .keepAwake: "cup.and.saucer"
+        case .timer: "timer"
+        case .stopwatch: "stopwatch"
+        case .clock: "alarm"
         }
     }
 
-    /// What macOS asks before the tab can show anything, if anything.
+    /// What macOS asks before the feature can show anything, if anything.
     public var permission: IslandPermission? {
         switch self {
         case .screenshots: .desktopFolder
         case .agenda: .calendar
         case .reminders: .reminders
         case .nowPlaying: .automation
-        case .terminal, .features, .shelf, .note, .clipboard, .launcher, .snippets: nil
+        default: nil
         }
     }
+
+    /// A quick action with a few controls (or, for the clock, a link to the Clock app).
+    public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock].contains(self) }
 
     /// A tab the island opens on when nothing new happened elsewhere: the terminal or the
     /// launcher, whichever was picked last.
     public var isHome: Bool { self == .terminal || self == .launcher }
 }
 
-public struct IslandTab: Equatable, Identifiable, Codable, Sendable {
-    public var kind: IslandTabKind
-    public var side: IslandSide
-    public var isVisible: Bool
+/// Where a feature is: a tab on either side of the camera, inside the Features tab, or off.
+public enum IslandPlace: String, CaseIterable, Codable, Sendable {
+    case left, right, features, off
 
-    public var id: IslandTabKind { kind }
-
-    public init(kind: IslandTabKind, side: IslandSide, isVisible: Bool = true) {
-        self.kind = kind
-        self.side = side
-        self.isVisible = isVisible
-    }
-
-    /// Work tabs on the left of the camera, the rest on the right. Tabs that need a
-    /// permission, and clipboard history (macOS Tahoe has its own), start switched off.
-    /// At most this many tabs show at once, and at most `maxPerSide` on one side of the
-    /// camera, so the icons fit beside it even in the narrowest window.
-    public static let maxVisible = 6
-    public static let maxPerSide = 4
-
-    public static let defaults: [IslandTab] = IslandTabKind.allCases.map { kind in
-        let left: Set<IslandTabKind> = [.terminal, .note, .shelf]
-        return IslandTab(kind: kind, side: left.contains(kind) ? .left : .right,
-                         isVisible: kind.permission == nil && kind != .clipboard)
+    public var side: IslandSide? {
+        switch self {
+        case .left: .left
+        case .right: .right
+        case .features, .off: nil
+        }
     }
 }
 
-public struct IslandButton: Equatable, Identifiable, Codable, Sendable {
-    public var kind: IslandButtonKind
-    public var isVisible: Bool
+public struct IslandItem: Equatable, Identifiable, Codable, Sendable {
+    public var kind: IslandTabKind
+    public var place: IslandPlace
 
-    public var id: IslandButtonKind { kind }
+    public var id: IslandTabKind { kind }
 
-    public init(kind: IslandButtonKind, isVisible: Bool = true) {
+    public init(kind: IslandTabKind, place: IslandPlace) {
         self.kind = kind
-        self.isVisible = isVisible
+        self.place = place
     }
 
-    public static let defaults: [IslandButton] = IslandButtonKind.allCases.map { kind in
-        IslandButton(kind: kind, isVisible: kind != .clock)
+    /// At most this many tabs (the Features tab included), and at most `maxPerSide` on
+    /// one side of the camera, so the icons fit beside it even in the narrowest window.
+    public static let maxTabs = 6
+    public static let maxPerSide = 4
+
+    /// Work tabs on the left, the launcher, snippets and Features on the right, the quick
+    /// actions inside Features. The rest start off: those that need a permission, the
+    /// clock, and clipboard history (macOS Tahoe has its own).
+    public static let defaults: [IslandItem] = IslandTabKind.allCases.map { kind in
+        let place: IslandPlace = switch kind {
+        case .terminal, .note, .shelf: .left
+        case .launcher, .snippets, .features: .right
+        case .keepAwake, .timer, .stopwatch: .features
+        default: .off
+        }
+        return IslandItem(kind: kind, place: place)
     }
 }
 
@@ -360,8 +344,8 @@ public struct IslandSettings: Equatable, Sendable {
     public var hotkeyEnabled = true
 
     // Content.
-    public var buttons: [IslandButton] = IslandButton.defaults
-    public var tabs: [IslandTab] = IslandTab.defaults
+    /// Every feature and where it is, in order within each place.
+    public var items: [IslandItem] = IslandItem.defaults
     public var terminalFontSize: Double = 12
     public var terminalScrollback: Int = 5000
 
@@ -400,6 +384,7 @@ public struct IslandSettings: Equatable, Sendable {
         static let hoverDelay = "settings.island.hoverDelay"
         static let closeOnFocusLoss = "settings.island.closeOnFocusLoss"
         static let hotkey = "settings.island.hotkey"
+        static let items = "settings.island.items.v4"
         static let buttons = "settings.island.buttons"
         // v3: icons beside the camera again, with a Features tab.
         static let tabs = "settings.island.tabs.v3"
@@ -447,15 +432,13 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = double(Keys.hoverDelay) { settings.hoverDelay = value.clamped(to: hoverDelayRange) }
         if let value = bool(Keys.closeOnFocusLoss) { settings.closeOnFocusLoss = value }
         if let value = bool(Keys.hotkey) { settings.hotkeyEnabled = value }
-        if let data = defaults.data(forKey: Keys.buttons),
-           let buttons = try? JSONDecoder().decode([IslandButton].self, from: data) {
-            settings.buttons = Self.complete(buttons, defaults: IslandButton.defaults)
+        if let data = defaults.data(forKey: Keys.items),
+           let items = try? JSONDecoder().decode([IslandItem].self, from: data) {
+            settings.items = Self.complete(items, defaults: IslandItem.defaults)
+        } else if let items = Self.legacyItems(defaults) {
+            settings.items = items
         }
-        if let data = defaults.data(forKey: Keys.tabs),
-           let tabs = try? JSONDecoder().decode([IslandTab].self, from: data) {
-            settings.tabs = Self.complete(tabs, defaults: IslandTab.defaults)
-            settings.limitTabs()
-        }
+        settings.limitItems()
         if let value = double(Keys.fontSize) { settings.terminalFontSize = value.clamped(to: fontSizeRange) }
         if let value = defaults.object(forKey: Keys.scrollback) as? Int, value > 0 {
             settings.terminalScrollback = value
@@ -488,56 +471,106 @@ public struct IslandSettings: Equatable, Sendable {
         defaults.set(hoverDelay, forKey: Keys.hoverDelay)
         defaults.set(closeOnFocusLoss, forKey: Keys.closeOnFocusLoss)
         defaults.set(hotkeyEnabled, forKey: Keys.hotkey)
-        if let data = try? JSONEncoder().encode(buttons) {
-            defaults.set(data, forKey: Keys.buttons)
-        }
-        if let data = try? JSONEncoder().encode(tabs) {
-            defaults.set(data, forKey: Keys.tabs)
+        if let data = try? JSONEncoder().encode(items) {
+            defaults.set(data, forKey: Keys.items)
         }
         defaults.set(terminalFontSize, forKey: Keys.fontSize)
         defaults.set(terminalScrollback, forKey: Keys.scrollback)
     }
 
-    /// Whether one more tab can be switched on: under the limit, with room on its side or
-    /// on the other one.
-    public var canShowAnotherTab: Bool {
-        let shown = tabs.filter(\.isVisible)
-        return shown.count < IslandTab.maxVisible
+    /// The features in `place`, in order.
+    public func kinds(in place: IslandPlace) -> [IslandTabKind] {
+        items.filter { $0.place == place }.map(\.kind)
     }
 
-    /// Switches a tab on or off. On goes to its own side when that side has room, the
-    /// other side when it does not, and does nothing over the limit.
-    public mutating func setTab(_ kind: IslandTabKind, visible: Bool) {
-        guard let index = tabs.firstIndex(where: { $0.kind == kind }) else { return }
-        guard visible else { tabs[index].isVisible = false; return }
-        guard !tabs[index].isVisible, canShowAnotherTab else { return }
-        let side = tabs[index].side
-        if tabs.filter({ $0.isVisible && $0.side == side }).count >= IslandTab.maxPerSide {
-            tabs[index].side = side == .left ? .right : .left
+    public func place(of kind: IslandTabKind) -> IslandPlace {
+        items.first { $0.kind == kind }?.place ?? .off
+    }
+
+    /// The tabs beside the camera in icon order: the left side, then the right.
+    public var visibleTabs: [IslandTabKind] { kinds(in: .left) + kinds(in: .right) }
+
+    /// What the Features tab holds, when it is in the island.
+    public var featureKinds: [IslandTabKind] {
+        visibleTabs.contains(.features) ? kinds(in: .features) : []
+    }
+
+    /// Whether the feature can be used: a tab, or inside a Features tab that is shown.
+    public func isActive(_ kind: IslandTabKind) -> Bool {
+        visibleTabs.contains(kind) || featureKinds.contains(kind)
+    }
+
+    /// Whether `kind` can go to `place`: Features holds everything but itself, and only
+    /// while it is in the island; a side takes it while the tab limits allow.
+    public func canMove(_ kind: IslandTabKind, to place: IslandPlace) -> Bool {
+        let from = self.place(of: kind)
+        switch place {
+        case .off:
+            return true
+        case .features:
+            return kind != .features && visibleTabs.contains(.features)
+        case .left, .right:
+            if from == place { return true }
+            if kinds(in: place).count >= IslandItem.maxPerSide { return false }
+            return from.side != nil || visibleTabs.count < IslandItem.maxTabs
         }
-        tabs[index].isVisible = true
     }
 
-    /// Keeps the shown tabs within the limits, switching off the last ones over them.
-    mutating func limitTabs() {
+    /// Moves `kind` to `place`, before `target` or after the last feature there. Does
+    /// nothing when it cannot go there. Taking Features out of the island switches off
+    /// what it holds.
+    public mutating func move(_ kind: IslandTabKind, to place: IslandPlace, before target: IslandTabKind? = nil) {
+        guard canMove(kind, to: place), kind != target,
+              let from = items.firstIndex(where: { $0.kind == kind }) else { return }
+        var item = items.remove(at: from)
+        item.place = place
+        if let target, let index = items.firstIndex(where: { $0.kind == target && $0.place == place }) {
+            items.insert(item, at: index)
+        } else if let last = items.lastIndex(where: { $0.place == place }) {
+            items.insert(item, at: last + 1)
+        } else {
+            items.append(item)
+        }
+        if kind == .features, place.side == nil {
+            for index in items.indices where items[index].place == .features { items[index].place = .off }
+        }
+    }
+
+    /// Keeps the features within the rules, switching off the last ones over a limit.
+    mutating func limitItems() {
         var total = 0
         var perSide: [IslandSide: Int] = [:]
-        for index in tabs.indices where tabs[index].isVisible {
-            let side = tabs[index].side
-            if total < IslandTab.maxVisible, perSide[side, default: 0] < IslandTab.maxPerSide {
+        for index in items.indices {
+            if items[index].kind == .features, items[index].place == .features { items[index].place = .off }
+            guard let side = items[index].place.side else { continue }
+            if total < IslandItem.maxTabs, perSide[side, default: 0] < IslandItem.maxPerSide {
                 total += 1
                 perSide[side, default: 0] += 1
             } else {
-                tabs[index].isVisible = false
+                items[index].place = .off
             }
         }
     }
 
-    /// The tabs that show, in order.
-    public var visibleTabs: [IslandTabKind] { tabs.filter(\.isVisible).map(\.kind) }
-
-    /// The buttons that show, in order.
-    public var visibleButtons: [IslandButtonKind] { buttons.filter(\.isVisible).map(\.kind) }
+    /// The places from before features became one list: the tabs (shown or not, on
+    /// which side) and the round buttons of the Features tab.
+    private static func legacyItems(_ defaults: UserDefaults) -> [IslandItem]? {
+        struct Tab: Decodable { var kind: String; var side: String; var isVisible: Bool }
+        struct Button: Decodable { var kind: String; var isVisible: Bool }
+        let tabs = defaults.data(forKey: Keys.tabs).flatMap { try? JSONDecoder().decode([Tab].self, from: $0) }
+        let buttons = defaults.data(forKey: Keys.buttons).flatMap { try? JSONDecoder().decode([Button].self, from: $0) }
+        guard tabs != nil || buttons != nil else { return nil }
+        var items: [IslandItem] = []
+        for tab in tabs ?? [] {
+            guard let kind = IslandTabKind(rawValue: tab.kind) else { continue }
+            items.append(IslandItem(kind: kind, place: tab.isVisible ? (tab.side == "left" ? .left : .right) : .off))
+        }
+        for button in buttons ?? [] {
+            guard let kind = IslandTabKind(rawValue: button.kind) else { continue }
+            items.append(IslandItem(kind: kind, place: button.isVisible ? .features : .off))
+        }
+        return complete(items, defaults: IslandItem.defaults)
+    }
 
     /// Keeps the saved order, drops duplicates, and appends kinds added in a later version.
     static func complete<Item: Identifiable>(_ items: [Item], defaults: [Item]) -> [Item] {

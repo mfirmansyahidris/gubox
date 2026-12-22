@@ -17,32 +17,64 @@ struct IslandSettingsTests {
         #expect(settings.notchWidth == nil)
         #expect(settings.openAnimation == .grow)
         #expect(settings.lightStyle == .split)
-        #expect(settings.tabs.map(\.kind) == IslandTabKind.allCases)
+        #expect(settings.items.map(\.kind) == IslandTabKind.allCases)
         #expect(settings.trigger == .click)
         #expect(settings.isEnabled)
         // Clipboard and the tabs that need a permission start off.
         #expect(settings.visibleTabs == [.terminal, .note, .shelf, .launcher, .snippets, .features])
-        #expect(settings.tabs.filter { $0.side == .left }.map(\.kind) == [.terminal, .note, .shelf])
-        #expect(settings.visibleButtons == [.keepAwake, .timer, .stopwatch])
+        #expect(settings.kinds(in: .left) == [.terminal, .note, .shelf])
+        #expect(settings.featureKinds == [.keepAwake, .timer, .stopwatch])
     }
 
     @Test func tabsStayWithinTheLimit() {
         var settings = IslandSettings()
-        for kind in IslandTabKind.allCases { settings.setTab(kind, visible: true) }
-        #expect(settings.visibleTabs.count == IslandTab.maxVisible)
-        for side in IslandSide.allCases {
-            #expect(settings.tabs.filter { $0.isVisible && $0.side == side }.count <= IslandTab.maxPerSide)
+        for kind in IslandTabKind.allCases { settings.move(kind, to: .right) }
+        #expect(settings.kinds(in: .right).count == IslandItem.maxPerSide)
+        for kind in IslandTabKind.allCases { settings.move(kind, to: .left) }
+        #expect(settings.visibleTabs.count == IslandItem.maxTabs)
+        #expect(settings.kinds(in: .left).count <= IslandItem.maxPerSide)
+        // Full: another tab is refused, but Features still takes it.
+        let off = settings.kinds(in: .off).first { $0 != .features }!
+        #expect(!settings.canMove(off, to: .left))
+        if settings.visibleTabs.contains(.features) {
+            #expect(settings.canMove(off, to: .features))
         }
-        #expect(!settings.canShowAnotherTab)
 
-        // Too many saved (an older version): the last ones over the limit go off.
+        // Too many saved: the last ones over the limit go off.
         let defaults = freshDefaults()
         var saved = IslandSettings()
-        for index in saved.tabs.indices { saved.tabs[index].isVisible = true }
+        for index in saved.items.indices { saved.items[index].place = .left }
         saved.save(to: defaults)
         let loaded = IslandSettings.load(from: defaults)
-        #expect(loaded.visibleTabs.count == IslandTab.maxVisible)
-        #expect(loaded.visibleTabs.prefix(3) == [.terminal, .note, .shelf])
+        #expect(loaded.visibleTabs == [.terminal, .note, .shelf, .launcher])
+    }
+
+    @Test func featuresHoldsAnyFeatureButItself() {
+        var settings = IslandSettings()
+        settings.move(.note, to: .features, before: .timer)
+        #expect(settings.featureKinds == [.keepAwake, .note, .timer, .stopwatch])
+        #expect(!settings.visibleTabs.contains(.note))
+        #expect(settings.isActive(.note))
+        #expect(!settings.canMove(.features, to: .features))
+        // Features out of the island: what it held goes off.
+        settings.move(.features, to: .off)
+        #expect(settings.kinds(in: .features).isEmpty)
+        #expect(!settings.isActive(.timer))
+        #expect(!settings.canMove(.timer, to: .features))
+    }
+
+    @Test func oldTabsAndButtonsCarryOver() throws {
+        let defaults = freshDefaults()
+        let tabs = #"[{"kind":"note","side":"right","isVisible":true},{"kind":"terminal","side":"left","isVisible":false},{"kind":"features","side":"left","isVisible":true}]"#
+        let buttons = #"[{"kind":"clock","isVisible":true},{"kind":"timer","isVisible":false}]"#
+        defaults.set(Data(tabs.utf8), forKey: "settings.island.tabs.v3")
+        defaults.set(Data(buttons.utf8), forKey: "settings.island.buttons")
+        let settings = IslandSettings.load(from: defaults)
+        #expect(settings.kinds(in: .right).first == .note)
+        #expect(settings.place(of: .terminal) == .off)
+        #expect(settings.place(of: .features) == .left)
+        #expect(settings.featureKinds.first == .clock)
+        #expect(settings.place(of: .timer) == .off)
     }
 
     @Test func savesAndLoadsEverything() {
@@ -63,11 +95,10 @@ struct IslandSettingsTests {
         settings.hoverDelay = 0.4
         settings.closeOnFocusLoss = false
         settings.hotkeyEnabled = false
-        settings.tabs.swapAt(0, 1)
-        settings.tabs[2].isVisible = false
-        settings.buttons[3].isVisible = true
-        settings.buttons.swapAt(0, 2)
-        settings.tabs[1].side = .right
+        settings.move(.note, to: .left, before: .terminal)
+        settings.move(.shelf, to: .off)
+        settings.move(.clock, to: .features, before: .keepAwake)
+        settings.move(.terminal, to: .right)
         settings.terminalFontSize = 14
         settings.terminalScrollback = 10000
         settings.save(to: defaults)
@@ -84,12 +115,12 @@ struct IslandSettingsTests {
         #expect(settings.bottomRadius == 0)
     }
 
-    @Test func savedTabsGainKindsAddedLater() {
-        let saved = [IslandTab(kind: .note, side: .right, isVisible: false), IslandTab(kind: .note, side: .left)]
-        let tabs = IslandSettings.complete(saved, defaults: IslandTab.defaults)
-        #expect(tabs.first == IslandTab(kind: .note, side: .right, isVisible: false))
-        #expect(tabs.count == IslandTabKind.allCases.count)
-        #expect(Set(tabs.map(\.kind)) == Set(IslandTabKind.allCases))
+    @Test func savedItemsGainKindsAddedLater() {
+        let saved = [IslandItem(kind: .note, place: .off), IslandItem(kind: .note, place: .left)]
+        let items = IslandSettings.complete(saved, defaults: IslandItem.defaults)
+        #expect(items.first == IslandItem(kind: .note, place: .off))
+        #expect(items.count == IslandTabKind.allCases.count)
+        #expect(Set(items.map(\.kind)) == Set(IslandTabKind.allCases))
     }
 
     @Test func hexColorRoundTrip() {

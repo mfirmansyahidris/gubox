@@ -71,7 +71,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     func start() {
         actions.onChange = { [weak self] in self?.actionsChanged() }
-        actions.onTimerFinished = { [weak self] in self?.noteActivity(in: .features) }
+        actions.onTimerFinished = { [weak self] in self?.noteActivity(in: .timer) }
         installHitWindow()
         updateHotKey()
         updateClipboard()
@@ -136,12 +136,13 @@ final class IslandController: NSObject, NSWindowDelegate {
         updateHotKey()
         updateClipboard()
         (contents[.terminal] as? TerminalContent)?.apply(settings)
-        if settings.buttons != old.buttons || settings.color != old.color {
+        if settings.items != old.items || settings.color != old.color {
+            contents[.features]?.didHide()
             contents[.features]?.view.removeFromSuperview()
             contents[.features] = nil
         }
-        // A tab switched off lets go of what it holds.
-        for kind in contents.keys where !settings.visibleTabs.contains(kind) {
+        // A feature switched off lets go of what it holds.
+        for kind in contents.keys where !settings.isActive(kind) {
             contents[kind]?.didHide()
             (contents[kind] as? TerminalContent)?.stop()
             contents[kind]?.view.removeFromSuperview()
@@ -175,7 +176,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     /// Clipboard history watches the clipboard only while its tab is on.
     private func updateClipboard() {
-        if settings.isEnabled, settings.visibleTabs.contains(.clipboard) {
+        if settings.isEnabled, settings.isActive(.clipboard) {
             clipboard.start()
         } else {
             clipboard.stop()
@@ -187,7 +188,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         view?.delay = settings.hoverDelay
         view?.opensOnHover = settings.trigger == .hover
         view?.hints = settings.trigger == .click && settings.hoverHint && settings.lightEnabled
-        view?.acceptsFiles = settings.visibleTabs.contains(.shelf)
+        view?.acceptsFiles = settings.isActive(.shelf)
     }
 
     // MARK: Geometry, in the island's own coordinates (origin bottom left)
@@ -681,7 +682,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     private let bottomPadding: CGFloat = 14
 
     private func makePanel(on screen: NSScreen) -> IslandPanel {
-        let tabs = settings.tabs.filter(\.isVisible)
+        let tabs = settings.visibleTabs
         // The window as set, kept on the screen and wider than the notch with its icons.
         let width = min(max(settings.windowWidth, notch.width + 160), screen.frame.width - 2 * margin - 8)
         let content = min(settings.windowHeight, screen.frame.height * 0.8)
@@ -722,7 +723,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         self.body = body
 
         let band = TabIconBand(frame: NSRect(x: 0, y: islandSize.height - notch.height, width: islandSize.width, height: notch.height),
-                               tabs: tabs)
+                               left: settings.kinds(in: .left), right: settings.kinds(in: .right))
         band.onSelect = { [weak self] in self?.pick($0) }
         body.addSubview(band)
         self.band = band
@@ -762,7 +763,11 @@ final class IslandController: NSObject, NSWindowDelegate {
             terminal.onExit = { [weak self] in self?.close() }
             made = terminal
         case .features:
-            made = FeaturesContent(actions: actions, kinds: settings.visibleButtons, background: settings.color.nsColor)
+            made = FeaturesContent(actions: actions, kinds: settings.featureKinds, background: settings.color.nsColor) {
+                [weak self] kind in self?.content(for: kind) ?? NoteContent()
+            }
+        case .keepAwake, .timer, .stopwatch, .clock:
+            made = ActionContent(kind: kind, actions: actions)
         case .shelf:
             let shelf = ShelfContent()
             shelf.onAdd = { [weak self] in self?.noteActivity(in: .shelf) }
@@ -803,9 +808,15 @@ final class IslandController: NSObject, NSWindowDelegate {
         show(kind)
     }
 
-    /// Something new in a tab, such as a dropped file or a timer that ran out.
-    private func noteActivity(in kind: IslandTabKind) {
-        guard settings.visibleTabs.contains(kind) else { return }
+    /// The tab that holds a feature: its own, or Features when it sits inside.
+    private func holder(of kind: IslandTabKind) -> IslandTabKind? {
+        if settings.visibleTabs.contains(kind) { return kind }
+        return settings.featureKinds.contains(kind) ? .features : nil
+    }
+
+    /// Something new in a feature, such as a dropped file or a timer that ran out.
+    private func noteActivity(in feature: IslandTabKind) {
+        guard let kind = holder(of: feature) else { return }
         // Already looking at it: nothing to point at.
         if isOpen, selectedTab == kind { pendingTab = kind; return }
         pendingTab = kind
@@ -829,12 +840,13 @@ final class IslandController: NSObject, NSWindowDelegate {
         panel?.makeFirstResponder(content.firstResponder ?? panel?.contentView)
     }
 
-    /// Files dragged onto the notch: open on the shelf.
+    /// Files dragged onto the notch: open on the shelf, in its tab or inside Features.
     private func openShelf() {
-        guard settings.visibleTabs.contains(.shelf) else { return }
-        pendingTab = .shelf
+        guard let tab = holder(of: .shelf) else { return }
+        pendingTab = tab
         if !isOpen { open() }
-        if selectedTab != .shelf { show(.shelf) }
+        if selectedTab != tab { show(tab) }
+        if tab == .features { (contents[.features] as? FeaturesContent)?.open(.shelf) }
     }
 
     /// ⌘1 to ⌘9 pick a tab, in the order of the icons, while the island is open.
@@ -917,6 +929,9 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func actionsChanged() {
         (contents[.features] as? FeaturesContent)?.refresh()
+        for kind in [IslandTabKind.keepAwake, .timer, .stopwatch, .clock] {
+            (contents[kind] as? ActionContent)?.refresh()
+        }
         // The pill came or went: the closed shape, and the area that takes the pointer, change.
         let showsLive = actions.live != nil
         if showsLive != showedLive {
