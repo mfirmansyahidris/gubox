@@ -21,9 +21,9 @@ struct IslandSettingsTests {
         #expect(settings.trigger == .click)
         #expect(settings.isEnabled)
         // Clipboard and the tabs that need a permission start off.
-        #expect(settings.visibleTabs == [.terminal, .shelf, .note, .launcher, .snippets])
+        #expect(settings.visibleTabs == [.terminal, .note, .shelf, .launcher, .snippets, .features])
+        #expect(settings.tabs.filter { $0.side == .left }.map(\.kind) == [.terminal, .note, .shelf])
         #expect(settings.visibleButtons == [.keepAwake, .timer, .stopwatch])
-        #expect(settings.openingTab == nil)
     }
 
     @Test func savesAndLoadsEverything() {
@@ -48,7 +48,7 @@ struct IslandSettingsTests {
         settings.tabs[2].isVisible = false
         settings.buttons[3].isVisible = true
         settings.buttons.swapAt(0, 2)
-        settings.openingTab = .note
+        settings.tabs[1].side = .right
         settings.terminalFontSize = 14
         settings.terminalScrollback = 10000
         settings.save(to: defaults)
@@ -66,9 +66,9 @@ struct IslandSettingsTests {
     }
 
     @Test func savedTabsGainKindsAddedLater() {
-        let saved = [IslandTab(kind: .note, isVisible: false), IslandTab(kind: .note)]
+        let saved = [IslandTab(kind: .note, side: .right, isVisible: false), IslandTab(kind: .note, side: .left)]
         let tabs = IslandSettings.complete(saved, defaults: IslandTab.defaults)
-        #expect(tabs.first == IslandTab(kind: .note, isVisible: false))
+        #expect(tabs.first == IslandTab(kind: .note, side: .right, isVisible: false))
         #expect(tabs.count == IslandTabKind.allCases.count)
         #expect(Set(tabs.map(\.kind)) == Set(IslandTabKind.allCases))
     }

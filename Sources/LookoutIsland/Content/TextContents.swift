@@ -10,6 +10,8 @@ final class NoteContent: NSObject, IslandContent, NSTextViewDelegate {
     private let textView: NSTextView
     private let placeholder = IslandUI.label(L10n.Island.notePlaceholder, size: 13, color: IslandUI.secondary)
     private var pendingSave: DispatchWorkItem?
+    /// The note changed.
+    var onEdit: (() -> Void)?
 
     override init() {
         let scroll = NSTextView.scrollableTextView()
@@ -39,6 +41,7 @@ final class NoteContent: NSObject, IslandContent, NSTextViewDelegate {
 
     func textDidChange(_ notification: Notification) {
         placeholder.isHidden = !textView.string.isEmpty
+        onEdit?()
         pendingSave?.cancel()
         let text = textView.string
         let work = DispatchWorkItem { IslandStore.saveText(text, as: "note.txt") }
@@ -205,6 +208,8 @@ final class SnippetsContent: NSObject, IslandContent {
     private let list = TextList()
     private let empty = IslandUI.placeholder(symbol: "text.quote", text: L10n.Island.snippetsEmpty)
     private var snippets: [String] = IslandStore.load("snippets.json", as: [String].self) ?? []
+    /// A snippet was saved.
+    var onAdd: (() -> Void)?
 
     override init() {
         super.init()
@@ -220,6 +225,7 @@ final class SnippetsContent: NSObject, IslandContent {
               !snippets.contains(text) else { return }
         snippets.insert(text, at: 0)
         reload()
+        onAdd?()
     }
 
     private func reload() {

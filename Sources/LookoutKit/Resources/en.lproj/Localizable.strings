@@ -294,7 +294,7 @@
 "island.light.custom" = "Custom";
 "island.light.width" = "Thickness";
 "island.tabs" = "Tabs";
-"island.tabs.caption" = "Each tab fills the island below the buttons. Drag files onto the notch to open the shelf.";
+"island.tabs.caption" = "Icons beside the camera; each tab fills the island below the notch. The island opens on the terminal or the launcher, whichever you picked last, unless something new happened in another tab: a file dropped on the notch, a note, a snippet or a timer that ran out. ⌘1 to ⌘9 switch tabs.";
 "island.tab.terminal" = "Terminal";
 "island.tab.shelf" = "File shelf";
 "island.tab.clipboard" = "Clipboard history";
@@ -326,8 +326,8 @@
 "island.permission.reminders" = "Reminders";
 "island.permission.automation" = "control of Music and Spotify";
 "island.permission.desktop" = "the screenshots folder";
-"island.buttons" = "Buttons";
-"island.buttons.caption" = "Round buttons along the top of the island.";
+"island.buttons" = "Features";
+"island.buttons.caption" = "Round buttons in the Features tab.";
 "island.button.keepAwake" = "Keep awake";
 "island.button.timer" = "Timer";
 "island.button.stopwatch" = "Stopwatch";
@@ -353,8 +353,6 @@
 "island.tab.reminders.caption" = "Reminders that are not done yet.";
 "island.tab.nowPlaying.caption" = "What Music or Spotify is playing, with controls.";
 "island.needsPermission" = "Asks for access to %@";
-"island.openingTab" = "Opens on";
-"island.openingTab.last" = "The tab used last";
 "island.noTabs" = "With no tabs, the island shows only its buttons.";
 "island.shelf.empty" = "Drop files here to keep them for a moment. Drag them out to move or copy them.";
 "island.clear" = "Clear";
@@ -386,3 +384,13 @@
 "island.next" = "Next";
 "island.playPause" = "Play or pause";
 "island.custom" = "Other…";
+"island.tab.features" = "Features";
+"island.tab.features.caption" = "Keep awake, timer, stopwatch and Clock as round buttons.";
+"island.side.left" = "Left";
+"island.side.right" = "Right";
+"island.side" = "Side of the camera";
+"island.start" = "Start";
+"island.turnOn" = "Turn on";
+"island.turnOff" = "Turn off";
+"island.untilOff" = "Until off";
+"island.back" = "Back";

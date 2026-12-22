@@ -263,15 +263,9 @@ private struct IslandContentForm: View {
                         caption: tab.kind.permission.map { "\(tab.kind.caption) \(L10n.Island.needsPermission($0.title))." } ?? tab.kind.caption,
                         isVisible: Binding(get: { tab.isVisible }, set: { settings.island.tabs[index].isVisible = $0 }),
                         isFirst: index == 0, isLast: index == settings.island.tabs.count - 1,
-                        move: { offset in move(&settings.island.tabs, index, by: offset) }
+                        move: { offset in move(&settings.island.tabs, index, by: offset) },
+                        side: Binding(get: { tab.side }, set: { settings.island.tabs[index].side = $0 })
                     )
-                }
-                Picker(L10n.Island.openingTab, selection: $settings.island.openingTab) {
-                    Text(L10n.Island.openingLast).tag(IslandTabKind?.none)
-                    Divider()
-                    ForEach(settings.island.visibleTabs) { kind in
-                        Text(kind.title).tag(IslandTabKind?.some(kind))
-                    }
                 }
             } header: {
                 Text(L10n.Island.tabs)
@@ -316,6 +310,8 @@ private struct IslandItemRow: View {
     let isFirst: Bool
     let isLast: Bool
     let move: (Int) -> Void
+    /// Tabs only: which side of the camera the icon sits on.
+    var side: Binding<IslandSide>?
 
     var body: some View {
         HStack(spacing: 10) {
@@ -330,6 +326,15 @@ private struct IslandItemRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
+            if let side {
+                Picker(L10n.Island.side, selection: side) {
+                    ForEach(IslandSide.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .controlSize(.small)
+            }
             HStack(spacing: 2) {
                 Button(L10n.Island.moveUp, systemImage: "chevron.up") { move(-1) }
                     .disabled(isFirst)

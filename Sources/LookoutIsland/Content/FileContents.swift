@@ -44,6 +44,8 @@ final class ShelfContent: NSObject, IslandContent {
     private let grid = TileGrid()
     private let empty = IslandUI.placeholder(symbol: "tray.and.arrow.down", text: L10n.Island.shelfEmpty)
     private var urls: [URL] = (IslandStore.load("shelf.json", as: [String].self) ?? []).map(URL.init(fileURLWithPath:))
+    /// New files arrived.
+    var onAdd: (() -> Void)?
 
     override init() {
         super.init()
@@ -60,8 +62,10 @@ final class ShelfContent: NSObject, IslandContent {
     }
 
     func add(_ new: [URL]) {
-        for url in new where !urls.contains(url) { urls.append(url) }
+        let fresh = new.filter { !urls.contains($0) }
+        urls += fresh
         reload()
+        if !fresh.isEmpty { onAdd?() }
     }
 
     private func remove(_ url: URL) {

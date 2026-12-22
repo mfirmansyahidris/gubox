@@ -145,11 +145,19 @@ public enum L10n {
         public static var tabAgendaCaption: String { tr("island.tab.agenda.caption") }
         public static var tabRemindersCaption: String { tr("island.tab.reminders.caption") }
         public static var tabNowPlayingCaption: String { tr("island.tab.nowPlaying.caption") }
-        public static var openingTab: String { tr("island.openingTab") }
-        public static var openingLast: String { tr("island.openingTab.last") }
         public static var noTabs: String { tr("island.noTabs") }
         public static var shelfEmpty: String { tr("island.shelf.empty") }
         public static var clear: String { tr("island.clear") }
+        public static var tabFeatures: String { tr("island.tab.features") }
+        public static var tabFeaturesCaption: String { tr("island.tab.features.caption") }
+        public static var sideLeft: String { tr("island.side.left") }
+        public static var sideRight: String { tr("island.side.right") }
+        public static var side: String { tr("island.side") }
+        public static var start: String { tr("island.start") }
+        public static var turnOn: String { tr("island.turnOn") }
+        public static var turnOff: String { tr("island.turnOff") }
+        public static var untilOff: String { tr("island.untilOff") }
+        public static var back: String { tr("island.back") }
         public static var showInFinder: String { tr("island.showInFinder") }
         public static var previous: String { tr("island.previous") }
         public static var next: String { tr("island.next") }

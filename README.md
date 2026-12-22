@@ -13,7 +13,7 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for Lookout Scroll only |
 | Disk wear | Planned    | SSD health, per-app disk activity and daily swap writes               |
-| Island   | Available   | Quick tools that grow out of the notch: keep awake, timer, stopwatch, and tabs for a terminal, file shelf, note, launcher, snippets and more |
+| Island   | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, launcher, snippets and Features (keep awake, timer, stopwatch) |
 
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
@@ -80,16 +80,23 @@ setting, when the pointer rests on it) and with ⌃`, and closes when you click
 elsewhere. With the click trigger, the edge of the notch lights while the pointer is
 on it, and only then does the notch take clicks; otherwise clicks reach the menu bar.
 
-Inside, round buttons run along the top and tabs fill the rest:
+Tabs show as icons beside the camera, packed against the island's left and right
+edges; the chosen tab fills the island below the notch, and ⌘1 to ⌘9 switch tabs.
+The terminal tab is the terminal alone.
 
-- **Buttons**: keep awake (15 min to indefinitely), a timer and a stopwatch, and a
-  button that opens Clock. A running timer or stopwatch shows beside the notch while
-  the island is closed. Clock's own alarms and timers can't be read by other apps.
 - **Tabs**: terminal (your login shell, kept running while closed; [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), MIT),
-  file shelf (drop files on the notch), quick note, launcher and snippets are on by
-  default. Clipboard history is off by default, as are the tabs that need a
+  quick note, file shelf (drop files on the notch), launcher, snippets and Features
+  are on by default. Clipboard history is off by default, as are the tabs that need a
   permission, which they ask for only when you press their button: Today (Calendar),
   Reminders, Now playing (control of Music or Spotify) and Screenshots.
+- **Features**: round buttons spread across the island: keep awake (15 min to
+  indefinitely), a timer, a stopwatch, and a button that opens Clock. A button's
+  controls open in a circle that grows out of it. A running timer or stopwatch shows
+  beside the notch while the island is closed. Clock's own alarms and timers can't be
+  read by other apps.
+- **Which tab opens**: the one where something new happened (a file dropped on the
+  notch, a note, a snippet, a timer that ran out) until you pick another; otherwise
+  the terminal or the launcher, whichever you picked last.
 
 The Island page has three tabs:
 
@@ -98,8 +105,8 @@ The Island page has three tabs:
   from the notch, slide down, or fade; closing plays it in reverse), and the light
   along the edge (spread from the camera, run around the notch, bottom edge or
   shimmer; white, rainbow or a colour of your own; thickness).
-- **Content**: which buttons and tabs show and in what order, the tab it opens on
-  (the last used, or a fixed one), and the terminal's font size and scrollback.
+- **Content**: which Features buttons and tabs show, their order, the side of the
+  camera for each tab icon, and the terminal's font size and scrollback.
 - **Behaviour**: start at login, the island on or off (off: the notch does nothing),
   the trigger, the light hint and its delay, closing when focus moves, and ⌃`.
 

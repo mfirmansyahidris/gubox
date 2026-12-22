@@ -23,14 +23,17 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var light: IslandLight?
     /// Everything under the notch; it fades in once the shape has landed.
     private var body: NSView?
-    private var tabBar: IslandTabBar?
+    private var band: TabIconBand?
     private var contentHost: NSView?
-    private var roundButtons: [RoundButton] = []
     private var pill: LivePill?
     /// Each tab's view, made the first time it shows. Survives rebuilding the panel, so a
     /// settings change keeps the shell session, the note and the shelf.
     private var contents: [IslandTabKind: IslandContent] = [:]
     private var selectedTab: IslandTabKind?
+    /// Something new happened in this tab since the user last left it: the island opens
+    /// on it, until the user picks another tab.
+    private var pendingTab: IslandTabKind?
+    private var keyMonitor: Any?
     private let actions = IslandActions()
     private let clipboard = ClipboardWatcher()
     private var hinting = false
@@ -49,7 +52,8 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var islandSize = NSSize(width: 760, height: 380)
     private static let width: CGFloat = 760
     private static let contentHeight: CGFloat = 270
-    private static let lastTabKey = "island.lastTab"
+    /// The terminal or the launcher, whichever the user picked last.
+    private static let homeTabKey = "island.homeTab"
     /// Room around the island so the light along its sides and bottom is not cut off.
     private let margin: CGFloat = 16
 
@@ -60,6 +64,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     func start() {
         actions.onChange = { [weak self] in self?.actionsChanged() }
+        actions.onTimerFinished = { [weak self] in self?.noteActivity(in: .features) }
         installHitWindow()
         updateHotKey()
         updateClipboard()
@@ -84,6 +89,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         updateHotKey()
         updateClipboard()
         (contents[.terminal] as? TerminalContent)?.apply(settings)
+        if settings.buttons != old.buttons || settings.color != old.color {
+            contents[.features]?.view.removeFromSuperview()
+            contents[.features] = nil
+        }
         // A tab switched off lets go of what it holds.
         for kind in contents.keys where !settings.visibleTabs.contains(kind) {
             contents[kind]?.didHide()
@@ -230,7 +239,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         hinting = false
         hintEnding = false
         pill?.orderOut(nil)
-        if let selectedTab { show(selectedTab) }
+        if let kind = openingTab { show(kind) }
+        startKeyMonitor()
 
         switch animation {
         case .grow:
@@ -316,6 +326,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         light?.hide()
         panel?.orderOut(nil)
         if let selectedTab { contents[selectedTab]?.didHide() }
+        stopKeyMonitor()
         updatePill()
         if needsRebuild {
             needsRebuild = false
@@ -440,26 +451,20 @@ final class IslandController: NSObject, NSWindowDelegate {
         shape = nil
         light = nil
         body = nil
-        tabBar = nil
+        band = nil
         contentHost = nil
-        roundButtons = []
         pill?.orderOut(nil)
         pill = nil
         updatePill()
     }
 
-    // Rows from the top: the notch, the buttons, the tabs, the tab's content.
+    // From the top: the notch with the tab icons beside the camera, then the tab.
     private let gap: CGFloat = 8
     private let bottomPadding: CGFloat = 14
 
     private func makePanel(on screen: NSScreen) -> IslandPanel {
-        let buttons = settings.visibleButtons
-        let tabs = settings.visibleTabs
-        var height = notch.height + gap
-        if !buttons.isEmpty { height += RoundButton.height + gap }
-        if tabs.count > 1 { height += IslandTabBar.height + gap }
-        height += tabs.isEmpty ? (buttons.isEmpty ? 40 : 0) : Self.contentHeight
-        height += bottomPadding - (tabs.isEmpty ? gap : 0)
+        let tabs = settings.tabs.filter(\.isVisible)
+        let height = notch.height + gap + (tabs.isEmpty ? 24 : Self.contentHeight) + bottomPadding
         islandSize = NSSize(width: Self.width, height: height)
 
         let windowSize = NSSize(width: islandSize.width + 2 * margin, height: islandSize.height + margin)
@@ -490,55 +495,29 @@ final class IslandController: NSObject, NSWindowDelegate {
         island.layer?.mask = shape
         self.shape = shape
 
-        let body = NSView(frame: NSRect(x: 0, y: 0, width: islandSize.width, height: islandSize.height - notch.height))
+        // Everything inside fades in once the shape has landed.
+        let body = NSView(frame: NSRect(origin: .zero, size: islandSize))
         island.addSubview(body)
         self.body = body
-        var top = body.bounds.height - gap
 
-        if !buttons.isEmpty {
-            let row = NSStackView()
-            row.orientation = .horizontal
-            row.spacing = 10
-            roundButtons = buttons.map { kind in
-                let button = RoundButton(kind: kind)
-                button.onPress = { [weak self] in self?.actions.press($0.kind, from: $0) }
-                row.addArrangedSubview(button)
-                return button
-            }
-            let width = row.fittingSize.width
-            row.frame = NSRect(x: (islandSize.width - width) / 2, y: top - RoundButton.height, width: width, height: RoundButton.height)
-            body.addSubview(row)
-            top -= RoundButton.height + gap
-            actionsChanged()
-        }
+        let band = TabIconBand(frame: NSRect(x: 0, y: islandSize.height - notch.height, width: islandSize.width, height: notch.height),
+                               tabs: tabs)
+        band.onSelect = { [weak self] in self?.pick($0) }
+        body.addSubview(band)
+        self.band = band
 
-        if tabs.count > 1 {
-            let bar = IslandTabBar(tabs: tabs)
-            bar.translatesAutoresizingMaskIntoConstraints = true
-            bar.frame = NSRect(x: 14, y: top - IslandTabBar.height, width: islandSize.width - 28, height: IslandTabBar.height)
-            bar.onSelect = { [weak self] in self?.show($0) }
-            body.addSubview(bar)
-            tabBar = bar
-            top -= IslandTabBar.height + gap
-        }
-
-        if !tabs.isEmpty {
-            let host = NSView(frame: NSRect(x: 16, y: bottomPadding, width: islandSize.width - 32, height: top - bottomPadding))
+        if tabs.isEmpty {
+            selectedTab = nil
+            let note = IslandUI.label(L10n.Island.noTabs, size: 12, color: IslandUI.secondary)
+            note.translatesAutoresizingMaskIntoConstraints = true
+            note.alignment = .center
+            note.frame = NSRect(x: 0, y: bottomPadding, width: islandSize.width, height: 20)
+            body.addSubview(note)
+        } else {
+            let host = NSView(frame: NSRect(x: 16, y: bottomPadding, width: islandSize.width - 32,
+                                            height: islandSize.height - notch.height - gap - bottomPadding))
             body.addSubview(host)
             contentHost = host
-            let last = UserDefaults.standard.string(forKey: Self.lastTabKey).flatMap(IslandTabKind.init(rawValue:))
-            let wanted = settings.openingTab ?? last
-            selectedTab = wanted.flatMap { tabs.contains($0) ? $0 : nil } ?? tabs.first
-            tabBar?.select(selectedTab!)
-        } else {
-            selectedTab = nil
-            if buttons.isEmpty {
-                let note = IslandUI.label(L10n.Island.noTabs, size: 12, color: IslandUI.secondary)
-                note.translatesAutoresizingMaskIntoConstraints = true
-                note.alignment = .center
-                note.frame = NSRect(x: 0, y: bottomPadding, width: islandSize.width, height: 20)
-                body.addSubview(note)
-            }
         }
         root.addSubview(island)
 
@@ -561,11 +540,22 @@ final class IslandController: NSObject, NSWindowDelegate {
             let terminal = TerminalContent(settings: settings)
             terminal.onExit = { [weak self] in self?.close() }
             made = terminal
-        case .shelf: made = ShelfContent()
-        case .note: made = NoteContent()
+        case .features:
+            made = FeaturesContent(actions: actions, kinds: settings.visibleButtons, background: settings.color.nsColor)
+        case .shelf:
+            let shelf = ShelfContent()
+            shelf.onAdd = { [weak self] in self?.noteActivity(in: .shelf) }
+            made = shelf
+        case .note:
+            let note = NoteContent()
+            note.onEdit = { [weak self] in self?.noteActivity(in: .note) }
+            made = note
         case .clipboard: made = ClipboardContent(watcher: clipboard)
         case .launcher: made = LauncherContent()
-        case .snippets: made = SnippetsContent()
+        case .snippets:
+            let snippets = SnippetsContent()
+            snippets.onAdd = { [weak self] in self?.noteActivity(in: .snippets) }
+            made = snippets
         case .screenshots: made = ScreenshotsContent()
         case .agenda: made = AgendaContent()
         case .reminders: made = RemindersContent()
@@ -573,6 +563,32 @@ final class IslandController: NSObject, NSWindowDelegate {
         }
         contents[kind] = made
         return made
+    }
+
+    /// The tab to open on: one with something new, else the home tab (the terminal or
+    /// the launcher, whichever was picked last), else the first one.
+    private var openingTab: IslandTabKind? {
+        let tabs = settings.visibleTabs
+        if let pendingTab, tabs.contains(pendingTab) { return pendingTab }
+        let home = UserDefaults.standard.string(forKey: Self.homeTabKey).flatMap(IslandTabKind.init(rawValue:))
+        if let home, tabs.contains(home) { return home }
+        return tabs.first { $0.isHome } ?? tabs.first
+    }
+
+    /// The user picked a tab: what was new elsewhere counts as seen.
+    private func pick(_ kind: IslandTabKind) {
+        if kind != pendingTab { pendingTab = nil }
+        if kind.isHome { UserDefaults.standard.set(kind.rawValue, forKey: Self.homeTabKey) }
+        show(kind)
+    }
+
+    /// Something new in a tab, such as a dropped file or a timer that ran out.
+    private func noteActivity(in kind: IslandTabKind) {
+        guard settings.visibleTabs.contains(kind) else { return }
+        // Already looking at it: nothing to point at.
+        if isOpen, selectedTab == kind { pendingTab = kind; return }
+        pendingTab = kind
+        band?.mark(kind)
     }
 
     /// Puts a tab's view in the island and gives it the keyboard.
@@ -587,16 +603,35 @@ final class IslandController: NSObject, NSWindowDelegate {
         contentHost.addSubview(content.view)
         content.willShow()
         selectedTab = kind
-        tabBar?.select(kind)
-        UserDefaults.standard.set(kind.rawValue, forKey: Self.lastTabKey)
+        band?.select(kind)
+        band?.mark(pendingTab == kind ? nil : pendingTab)
         panel?.makeFirstResponder(content.firstResponder ?? panel?.contentView)
     }
 
     /// Files dragged onto the notch: open on the shelf.
     private func openShelf() {
         guard settings.visibleTabs.contains(.shelf) else { return }
+        pendingTab = .shelf
         if !isOpen { open() }
         if selectedTab != .shelf { show(.shelf) }
+    }
+
+    /// ⌘1 to ⌘9 pick a tab, in the order of the icons, while the island is open.
+    private func startKeyMonitor() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                  let digit = event.charactersIgnoringModifiers.flatMap(Int.init), (1...9).contains(digit) else { return event }
+            let order = self.band?.order ?? []
+            guard digit <= order.count else { return event }
+            self.pick(order[digit - 1])
+            return nil
+        }
+    }
+
+    private func stopKeyMonitor() {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
     }
 
     // MARK: Hint and live pill
@@ -645,10 +680,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     }
 
     private func actionsChanged() {
-        for button in roundButtons {
-            let caption = actions.caption(for: button.kind)
-            button.update(caption: caption.text, isActive: caption.isActive)
-        }
+        (contents[.features] as? FeaturesContent)?.refresh()
         updatePill()
     }
 

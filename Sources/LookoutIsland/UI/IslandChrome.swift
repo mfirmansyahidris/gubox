@@ -1,120 +1,77 @@
 import AppKit
 import LookoutKit
 
-/// One round button of the row at the top of the island, with a caption under it
-/// ("On", "4:59", …).
+/// The tabs as icons beside the camera, in the notch's row: the left tabs to the left
+/// of the camera, the right tabs to the right. The selected one is highlighted; a tab
+/// with something new carries a small dot.
 @MainActor
-final class RoundButton: NSView {
-    let kind: IslandButtonKind
-    var onPress: ((RoundButton) -> Void)?
-    private let circle = NSView()
-    private let icon: NSImageView
-    private let caption: NSTextField
-    static let diameter: CGFloat = 34
-    static let height: CGFloat = 52
-
-    init(kind: IslandButtonKind) {
-        self.kind = kind
-        icon = IslandUI.symbol(kind.symbol, size: 14)
-        caption = IslandUI.label(kind.title, size: 10, color: IslandUI.secondary)
-        caption.alignment = .center
-        super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
-        toolTip = kind.title
-        circle.wantsLayer = true
-        circle.layer?.cornerRadius = Self.diameter / 2
-        circle.layer?.backgroundColor = IslandUI.tile.cgColor
-        circle.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(circle)
-        circle.addSubview(icon)
-        addSubview(caption)
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 64),
-            heightAnchor.constraint(equalToConstant: Self.height),
-            circle.topAnchor.constraint(equalTo: topAnchor),
-            circle.centerXAnchor.constraint(equalTo: centerXAnchor),
-            circle.widthAnchor.constraint(equalToConstant: Self.diameter),
-            circle.heightAnchor.constraint(equalToConstant: Self.diameter),
-            icon.centerXAnchor.constraint(equalTo: circle.centerXAnchor),
-            icon.centerYAnchor.constraint(equalTo: circle.centerYAnchor),
-            caption.topAnchor.constraint(equalTo: circle.bottomAnchor, constant: 4),
-            caption.leadingAnchor.constraint(equalTo: leadingAnchor),
-            caption.trailingAnchor.constraint(equalTo: trailingAnchor)
-        ])
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    func update(caption text: String, isActive: Bool) {
-        caption.stringValue = text
-        caption.textColor = isActive ? IslandUI.primary : IslandUI.secondary
-        circle.layer?.backgroundColor = (isActive ? IslandUI.accent : IslandUI.tile).cgColor
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        circle.layer?.opacity = 0.7
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        circle.layer?.opacity = 1
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress?(self) }
-    }
-
-    /// Where a menu for this button opens: under the circle.
-    var menuPoint: NSPoint { NSPoint(x: bounds.midX - 20, y: bounds.minY - 4) }
-    override var isFlipped: Bool { true }
-}
-
-/// The row of tabs under the buttons: symbol and name, the selected one highlighted.
-@MainActor
-final class IslandTabBar: NSView {
+final class TabIconBand: NSView {
     var onSelect: ((IslandTabKind) -> Void)?
-    private var items: [IslandTabKind: NSButton] = [:]
-    private let stack = NSStackView()
-    static let height: CGFloat = 26
+    private var icons: [IslandTabKind: NSButton] = [:]
+    private var dots: [IslandTabKind: NSView] = [:]
+    /// Left to right, for ⌘1 to ⌘9.
+    private(set) var order: [IslandTabKind] = []
+    private static let size: CGFloat = 24
+    /// Room kept clear at the island's edges, clear of the rounded corners.
+    private static let edge: CGFloat = 18
+    private static let gap: CGFloat = 10
+    private static let idle = NSColor(white: 1, alpha: 0.32)
+    private static let active = NSColor(white: 1, alpha: 0.78)
 
-    init(tabs: [IslandTabKind]) {
-        super.init(frame: .zero)
-        translatesAutoresizingMaskIntoConstraints = false
-        stack.orientation = .horizontal
-        stack.spacing = 4
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
-        NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: Self.height),
-            stack.centerXAnchor.constraint(equalTo: centerXAnchor),
-            stack.centerYAnchor.constraint(equalTo: centerYAnchor),
-            stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor)
-        ])
-        for kind in tabs {
-            let button = NSButton(title: " " + kind.title, image: NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil)!,
-                                  target: self, action: #selector(pick(_:)))
-            button.imagePosition = .imageLeading
-            button.isBordered = false
-            button.font = .systemFont(ofSize: 11.5, weight: .medium)
-            button.wantsLayer = true
-            button.layer?.cornerRadius = 7
-            button.identifier = NSUserInterfaceItemIdentifier(kind.rawValue)
-            button.translatesAutoresizingMaskIntoConstraints = false
-            button.heightAnchor.constraint(equalToConstant: Self.height).isActive = true
-            button.widthAnchor.constraint(greaterThanOrEqualToConstant: button.intrinsicContentSize.width + 18).isActive = true
-            stack.addArrangedSubview(button)
-            items[kind] = button
+    init(frame: NSRect, tabs: [IslandTab]) {
+        super.init(frame: frame)
+        let left = tabs.filter { $0.side == .left }.map(\.kind)
+        let right = tabs.filter { $0.side == .right }.map(\.kind)
+        order = left + right
+        // The left icons sit packed against the island's left edge, the right icons
+        // against its right edge.
+        for (index, kind) in left.enumerated() {
+            add(kind, x: Self.edge + CGFloat(index) * (Self.size + Self.gap))
+        }
+        for (index, kind) in right.reversed().enumerated() {
+            add(kind, x: frame.width - Self.edge - Self.size - CGFloat(index) * (Self.size + Self.gap))
         }
     }
 
     required init?(coder: NSCoder) { nil }
+
+    private func add(_ kind: IslandTabKind, x: CGFloat) {
+        let size = Self.size
+        let button = NSButton(frame: NSRect(x: x, y: (bounds.height - size) / 2, width: size, height: size))
+        button.image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: kind.title)?
+            .withSymbolConfiguration(.init(pointSize: 12, weight: .regular))
+        button.isBordered = false
+        button.imagePosition = .imageOnly
+        button.wantsLayer = true
+        button.layer?.cornerRadius = 6
+        button.toolTip = kind.title
+        button.target = self
+        button.action = #selector(pick(_:))
+        button.identifier = NSUserInterfaceItemIdentifier(kind.rawValue)
+        button.contentTintColor = Self.idle
+        addSubview(button)
+        icons[kind] = button
+
+        let dot = NSView(frame: NSRect(x: button.frame.maxX - 6, y: button.frame.maxY - 7, width: 5, height: 5))
+        dot.wantsLayer = true
+        dot.layer?.cornerRadius = 2.5
+        dot.layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.8).cgColor
+        dot.isHidden = true
+        addSubview(dot)
+        dots[kind] = dot
+    }
 
     func select(_ kind: IslandTabKind) {
-        for (tab, button) in items {
+        for (tab, button) in icons {
             let selected = tab == kind
-            button.contentTintColor = selected ? IslandUI.primary : IslandUI.secondary
-            button.attributedTitle = NSAttributedString(string: " " + tab.title, attributes: [
-                .foregroundColor: selected ? IslandUI.primary : IslandUI.secondary,
-                .font: NSFont.systemFont(ofSize: 11.5, weight: .medium)
-            ])
-            button.layer?.backgroundColor = selected ? IslandUI.tileHover.cgColor : NSColor.clear.cgColor
+            button.contentTintColor = selected ? Self.active : Self.idle
+            button.layer?.backgroundColor = selected ? NSColor(white: 1, alpha: 0.08).cgColor : nil
         }
+    }
+
+    /// Puts the dot on `kind` only; nil clears it.
+    func mark(_ kind: IslandTabKind?) {
+        for (tab, dot) in dots { dot.isHidden = tab != kind }
     }
 
     @objc private func pick(_ sender: NSButton) {

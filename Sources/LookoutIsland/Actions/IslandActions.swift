@@ -8,6 +8,8 @@ import LookoutKit
 final class IslandActions {
     /// Something changed that the buttons or the live pill show.
     var onChange: (() -> Void)?
+    /// The timer ran out.
+    var onTimerFinished: (() -> Void)?
 
     // MARK: Keep awake
 
@@ -139,6 +141,7 @@ final class IslandActions {
             timerEnd = nil
             timerFinishedAt = Date()
             NSSound(named: "Glass")?.play()
+            onTimerFinished?()
         }
         if let finished = timerFinishedAt, -finished.timeIntervalSinceNow > 8 {
             timerFinishedAt = nil
@@ -147,23 +150,7 @@ final class IslandActions {
         onChange?()
     }
 
-    // MARK: What the buttons and the pill show
-
-    func caption(for kind: IslandButtonKind) -> (text: String, isActive: Bool) {
-        switch kind {
-        case .keepAwake:
-            guard keepsAwake else { return (kind.title, false) }
-            if let until = keepAwakeUntil { return (formatDuration(until.timeIntervalSinceNow), true) }
-            return (L10n.Island.on, true)
-        case .timer:
-            if timerFinishedAt != nil { return ("0:00", true) }
-            return timerIsSet ? (formatDuration(timerLeft), timerEnd != nil) : (kind.title, false)
-        case .stopwatch:
-            return stopwatchIsSet ? (formatDuration(stopwatchElapsed), stopwatchRuns) : (kind.title, false)
-        case .clock:
-            return (kind.title, false)
-        }
-    }
+    // MARK: What the pill shows
 
     /// What shows beside the notch while the island is closed: the timer first.
     var live: (symbol: String, text: String, alert: Bool)? {
@@ -171,52 +158,5 @@ final class IslandActions {
         if timerIsSet { return ("timer", formatDuration(timerLeft), false) }
         if stopwatchIsSet { return ("stopwatch", formatDuration(stopwatchElapsed), false) }
         return nil
-    }
-
-    // MARK: Menus for the buttons
-
-    func press(_ kind: IslandButtonKind, from button: RoundButton) {
-        switch kind {
-        case .clock:
-            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.clock") {
-                NSWorkspace.shared.open(app)
-            }
-        case .keepAwake:
-            let menu = NSMenu()
-            if keepsAwake { menu.addItem(ClosureMenuItem(L10n.Island.off) { [weak self] in self?.stopKeepingAwake() }) }
-            for minutes in [15, 30, 60, 120] {
-                menu.addItem(ClosureMenuItem(L10n.Island.minutes(minutes)) { [weak self] in self?.keepAwake(minutes: minutes) })
-            }
-            menu.addItem(ClosureMenuItem(L10n.Island.on) { [weak self] in self?.keepAwake(minutes: nil) })
-            menu.popUp(positioning: nil, at: button.menuPoint, in: button)
-        case .timer:
-            let menu = NSMenu()
-            if timerEnd != nil {
-                menu.addItem(ClosureMenuItem(L10n.Island.timerPause) { [weak self] in self?.pauseTimer() })
-            } else if timerPausedLeft != nil {
-                menu.addItem(ClosureMenuItem(L10n.Island.timerResume) { [weak self] in self?.resumeTimer() })
-            }
-            if timerIsSet || timerFinishedAt != nil {
-                menu.addItem(ClosureMenuItem(L10n.Island.timerCancel) { [weak self] in self?.cancelTimer() })
-                menu.addItem(.separator())
-            }
-            for minutes in [1, 5, 10, 15, 25, 30, 45, 60] {
-                menu.addItem(ClosureMenuItem(L10n.Island.minutes(minutes)) { [weak self] in self?.startTimer(minutes: minutes) })
-            }
-            menu.popUp(positioning: nil, at: button.menuPoint, in: button)
-        case .stopwatch:
-            if !stopwatchIsSet {
-                startStopwatch()
-                return
-            }
-            let menu = NSMenu()
-            if stopwatchRuns {
-                menu.addItem(ClosureMenuItem(L10n.Island.timerPause) { [weak self] in self?.pauseStopwatch() })
-            } else {
-                menu.addItem(ClosureMenuItem(L10n.Island.timerResume) { [weak self] in self?.startStopwatch() })
-            }
-            menu.addItem(ClosureMenuItem(L10n.Island.stopwatchReset) { [weak self] in self?.resetStopwatch() })
-            menu.popUp(positioning: nil, at: button.menuPoint, in: button)
-        }
     }
 }

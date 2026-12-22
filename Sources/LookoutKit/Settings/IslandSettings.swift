@@ -91,7 +91,21 @@ public enum IslandPermission: String, Sendable {
     }
 }
 
-/// A round button in the row at the top of the island: one quick action each.
+/// Which side of the camera a tab's icon sits on.
+public enum IslandSide: String, CaseIterable, Identifiable, Codable, Sendable {
+    case left, right
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .left: L10n.Island.sideLeft
+        case .right: L10n.Island.sideRight
+        }
+    }
+}
+
+/// A round button of the Features tab: one quick action each.
 public enum IslandButtonKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case keepAwake, timer, stopwatch, clock
 
@@ -127,13 +141,14 @@ public enum IslandButtonKind: String, CaseIterable, Identifiable, Codable, Senda
 
 /// A tab of the island: one full-size view each, below the buttons.
 public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case terminal, shelf, note, clipboard, launcher, snippets, screenshots, agenda, reminders, nowPlaying
+    case terminal, note, shelf, launcher, snippets, features, clipboard, screenshots, agenda, reminders, nowPlaying
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .terminal: L10n.Island.tabTerminal
+        case .features: L10n.Island.tabFeatures
         case .shelf: L10n.Island.tabShelf
         case .note: L10n.Island.tabNote
         case .clipboard: L10n.Island.tabClipboard
@@ -149,6 +164,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
     public var caption: String {
         switch self {
         case .terminal: L10n.Island.tabTerminalCaption
+        case .features: L10n.Island.tabFeaturesCaption
         case .shelf: L10n.Island.tabShelfCaption
         case .note: L10n.Island.tabNoteCaption
         case .clipboard: L10n.Island.tabClipboardCaption
@@ -165,6 +181,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
     public var symbol: String {
         switch self {
         case .terminal: "terminal"
+        case .features: "circle.grid.2x2"
         case .shelf: "tray.and.arrow.down"
         case .note: "note.text"
         case .clipboard: "doc.on.clipboard"
@@ -184,26 +201,34 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: .calendar
         case .reminders: .reminders
         case .nowPlaying: .automation
-        case .terminal, .shelf, .note, .clipboard, .launcher, .snippets: nil
+        case .terminal, .features, .shelf, .note, .clipboard, .launcher, .snippets: nil
         }
     }
+
+    /// A tab the island opens on when nothing new happened elsewhere: the terminal or the
+    /// launcher, whichever was picked last.
+    public var isHome: Bool { self == .terminal || self == .launcher }
 }
 
 public struct IslandTab: Equatable, Identifiable, Codable, Sendable {
     public var kind: IslandTabKind
+    public var side: IslandSide
     public var isVisible: Bool
 
     public var id: IslandTabKind { kind }
 
-    public init(kind: IslandTabKind, isVisible: Bool = true) {
+    public init(kind: IslandTabKind, side: IslandSide, isVisible: Bool = true) {
         self.kind = kind
+        self.side = side
         self.isVisible = isVisible
     }
 
-    /// Tabs that need a permission, and clipboard history (macOS Tahoe has its own),
-    /// start switched off.
+    /// Work tabs on the left of the camera, the rest on the right. Tabs that need a
+    /// permission, and clipboard history (macOS Tahoe has its own), start switched off.
     public static let defaults: [IslandTab] = IslandTabKind.allCases.map { kind in
-        IslandTab(kind: kind, isVisible: kind.permission == nil && kind != .clipboard)
+        let left: Set<IslandTabKind> = [.terminal, .note, .shelf]
+        return IslandTab(kind: kind, side: left.contains(kind) ? .left : .right,
+                         isVisible: kind.permission == nil && kind != .clipboard)
     }
 }
 
@@ -284,8 +309,6 @@ public struct IslandSettings: Equatable, Sendable {
     // Content.
     public var buttons: [IslandButton] = IslandButton.defaults
     public var tabs: [IslandTab] = IslandTab.defaults
-    /// The tab the island opens on; nil: the one used last.
-    public var openingTab: IslandTabKind?
     public var terminalFontSize: Double = 12
     public var terminalScrollback: Int = 5000
 
@@ -317,9 +340,8 @@ public struct IslandSettings: Equatable, Sendable {
         static let closeOnFocusLoss = "settings.island.closeOnFocusLoss"
         static let hotkey = "settings.island.hotkey"
         static let buttons = "settings.island.buttons"
-        // v2: tabs no longer have a side; the first version's list is ignored.
-        static let tabs = "settings.island.tabs.v2"
-        static let openingTab = "settings.island.openingTab"
+        // v3: icons beside the camera again, with a Features tab.
+        static let tabs = "settings.island.tabs.v3"
         static let fontSize = "settings.island.terminal.fontSize"
         static let scrollback = "settings.island.terminal.scrollback"
     }
@@ -363,7 +385,6 @@ public struct IslandSettings: Equatable, Sendable {
            let tabs = try? JSONDecoder().decode([IslandTab].self, from: data) {
             settings.tabs = Self.complete(tabs, defaults: IslandTab.defaults)
         }
-        settings.openingTab = defaults.string(forKey: Keys.openingTab).flatMap(IslandTabKind.init(rawValue:))
         if let value = double(Keys.fontSize) { settings.terminalFontSize = value.clamped(to: fontSizeRange) }
         if let value = defaults.object(forKey: Keys.scrollback) as? Int, value > 0 {
             settings.terminalScrollback = value
@@ -396,11 +417,6 @@ public struct IslandSettings: Equatable, Sendable {
         }
         if let data = try? JSONEncoder().encode(tabs) {
             defaults.set(data, forKey: Keys.tabs)
-        }
-        if let openingTab {
-            defaults.set(openingTab.rawValue, forKey: Keys.openingTab)
-        } else {
-            defaults.removeObject(forKey: Keys.openingTab)
         }
         defaults.set(terminalFontSize, forKey: Keys.fontSize)
         defaults.set(terminalScrollback, forKey: Keys.scrollback)
