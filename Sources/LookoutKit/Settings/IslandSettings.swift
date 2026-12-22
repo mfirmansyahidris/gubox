@@ -20,6 +20,46 @@ public enum IslandAnimation: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Which screen the island shows on.
+public enum IslandScreen: String, CaseIterable, Identifiable, Sendable {
+    /// The screen with a notch (the built-in display), or the main screen without one.
+    case notched
+    /// The screen the pointer is on, so the island follows where you work.
+    case cursor
+    /// The primary display, the one with the menu bar in Displays settings.
+    case main
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .notched: L10n.Island.screenNotched
+        case .cursor: L10n.Island.screenCursor
+        case .main: L10n.Island.screenMain
+        }
+    }
+}
+
+/// What stands in for the notch on a screen without one.
+public enum IslandNoNotch: String, CaseIterable, Identifiable, Sendable {
+    /// An unseen area in the middle of the menu bar, with a thin mark.
+    case mark
+    /// The same area, unmarked.
+    case hidden
+    /// No area: the menu bar is left alone and the hotkey opens the island.
+    case hotkeyOnly
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .mark: L10n.Island.noNotchMark
+        case .hidden: L10n.Island.noNotchHidden
+        case .hotkeyOnly: L10n.Island.noNotchHotkey
+        }
+    }
+}
+
 /// The light along the island's edge while it opens and closes.
 public enum IslandLightStyle: String, CaseIterable, Identifiable, Sendable {
     /// Two lights start below the camera and spread to each side.
@@ -285,9 +325,15 @@ public struct IslandSettings: Equatable, Sendable {
     public var notchHeight: Double?
     public var bottomRadius: Double = 10
     public var color: HexColor = .black
+    /// The open island's width, and the height of its window below the tab icons.
+    public var windowWidth: Double = 760
+    public var windowHeight: Double = 270
 
     // Animation and light.
     public var openAnimation: IslandAnimation = .grow
+    /// How long opening, closing and the light take, against the default: 0.5 twice as
+    /// fast, 2 twice as slow.
+    public var animationPace: Double = 1
     public var lightEnabled = true
     public var lightStyle: IslandLightStyle = .split
     public var lightColor: IslandLightColor = .white
@@ -298,6 +344,8 @@ public struct IslandSettings: Equatable, Sendable {
     /// Off: the notch does nothing at all; nothing opens the island.
     public var isEnabled = true
     public var trigger: IslandTrigger = .click
+    public var screen: IslandScreen = .notched
+    public var noNotch: IslandNoNotch = .mark
     /// With the click trigger, a short light along the notch when the pointer rests on it.
     public var hoverHint = true
     /// Seconds the pointer rests on the notch before the island opens (or the hint shows).
@@ -316,6 +364,9 @@ public struct IslandSettings: Equatable, Sendable {
 
     public static let widthRange: ClosedRange<Double> = 120...400
     public static let heightRange: ClosedRange<Double> = 24...60
+    public static let windowWidthRange: ClosedRange<Double> = 520...1200
+    public static let windowHeightRange: ClosedRange<Double> = 160...600
+    public static let animationPaceRange: ClosedRange<Double> = 0.5...2
     public static let radiusRange: ClosedRange<Double> = 0...24
     public static let lightWidthRange: ClosedRange<Double> = 0.5...3
     public static let hoverDelayRange: ClosedRange<Double> = 0...1
@@ -327,7 +378,10 @@ public struct IslandSettings: Equatable, Sendable {
         static let height = "settings.island.notchHeight"
         static let radius = "settings.island.bottomRadius"
         static let color = "settings.island.color"
+        static let windowWidth = "settings.island.window.width"
+        static let windowHeight = "settings.island.window.height"
         static let animation = "settings.island.animation"
+        static let animationPace = "settings.island.animation.pace"
         static let lightEnabled = "settings.island.light.enabled"
         static let lightStyle = "settings.island.light.style"
         static let lightColor = "settings.island.light.color"
@@ -335,6 +389,8 @@ public struct IslandSettings: Equatable, Sendable {
         static let lightWidth = "settings.island.light.width"
         static let enabled = "settings.island.enabled"
         static let trigger = "settings.island.trigger"
+        static let screen = "settings.island.screen"
+        static let noNotch = "settings.island.noNotch"
         static let hoverHint = "settings.island.hoverHint"
         static let hoverDelay = "settings.island.hoverDelay"
         static let closeOnFocusLoss = "settings.island.closeOnFocusLoss"
@@ -355,9 +411,12 @@ public struct IslandSettings: Equatable, Sendable {
         settings.notchHeight = double(Keys.height).map { $0.clamped(to: heightRange) }
         if let value = double(Keys.radius) { settings.bottomRadius = value.clamped(to: radiusRange) }
         if let value = defaults.string(forKey: Keys.color).flatMap(HexColor.init(hex:)) { settings.color = value }
+        if let value = double(Keys.windowWidth) { settings.windowWidth = value.clamped(to: windowWidthRange) }
+        if let value = double(Keys.windowHeight) { settings.windowHeight = value.clamped(to: windowHeightRange) }
         if let value = defaults.string(forKey: Keys.animation).flatMap(IslandAnimation.init(rawValue:)) {
             settings.openAnimation = value
         }
+        if let value = double(Keys.animationPace) { settings.animationPace = value.clamped(to: animationPaceRange) }
         if let value = bool(Keys.lightEnabled) { settings.lightEnabled = value }
         if let value = defaults.string(forKey: Keys.lightStyle).flatMap(IslandLightStyle.init(rawValue:)) {
             settings.lightStyle = value
@@ -372,6 +431,12 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = bool(Keys.enabled) { settings.isEnabled = value }
         if let value = defaults.string(forKey: Keys.trigger).flatMap(IslandTrigger.init(rawValue:)) {
             settings.trigger = value
+        }
+        if let value = defaults.string(forKey: Keys.screen).flatMap(IslandScreen.init(rawValue:)) {
+            settings.screen = value
+        }
+        if let value = defaults.string(forKey: Keys.noNotch).flatMap(IslandNoNotch.init(rawValue:)) {
+            settings.noNotch = value
         }
         if let value = bool(Keys.hoverHint) { settings.hoverHint = value }
         if let value = double(Keys.hoverDelay) { settings.hoverDelay = value.clamped(to: hoverDelayRange) }
@@ -400,7 +465,10 @@ public struct IslandSettings: Equatable, Sendable {
         set(notchHeight, Keys.height)
         defaults.set(bottomRadius, forKey: Keys.radius)
         defaults.set(color.hex, forKey: Keys.color)
+        defaults.set(windowWidth, forKey: Keys.windowWidth)
+        defaults.set(windowHeight, forKey: Keys.windowHeight)
         defaults.set(openAnimation.rawValue, forKey: Keys.animation)
+        defaults.set(animationPace, forKey: Keys.animationPace)
         defaults.set(lightEnabled, forKey: Keys.lightEnabled)
         defaults.set(lightStyle.rawValue, forKey: Keys.lightStyle)
         defaults.set(lightColor.rawValue, forKey: Keys.lightColor)
@@ -408,6 +476,8 @@ public struct IslandSettings: Equatable, Sendable {
         defaults.set(lightWidth, forKey: Keys.lightWidth)
         defaults.set(isEnabled, forKey: Keys.enabled)
         defaults.set(trigger.rawValue, forKey: Keys.trigger)
+        defaults.set(screen.rawValue, forKey: Keys.screen)
+        defaults.set(noNotch.rawValue, forKey: Keys.noNotch)
         defaults.set(hoverHint, forKey: Keys.hoverHint)
         defaults.set(hoverDelay, forKey: Keys.hoverDelay)
         defaults.set(closeOnFocusLoss, forKey: Keys.closeOnFocusLoss)

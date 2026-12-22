@@ -99,6 +99,13 @@ public enum L10n {
         public static var moveDown: String { tr("island.moveDown") }
         public static var terminal: String { tr("island.terminal") }
         public static var fontSize: String { tr("island.terminal.fontSize") }
+        public static var window: String { tr("island.window") }
+        public static var animationPace: String { tr("island.animation.pace") }
+        public static func pace(_ value: Double) -> String { tr("island.animation.paceValue", value) }
+        public static var windowWidth: String { tr("island.window.width") }
+        public static var windowHeight: String { tr("island.window.height") }
+        public static var windowCaption: String { tr("island.window.caption") }
+        public static var resetSize: String { tr("island.window.reset") }
         public static var scrollback: String { tr("island.terminal.scrollback") }
         public static var scrollbackCaption: String { tr("island.terminal.scrollback.caption") }
         public static var opening: String { tr("island.opening") }
@@ -111,6 +118,16 @@ public enum L10n {
         public static var triggerClick: String { tr("island.trigger.click") }
         public static var triggerHover: String { tr("island.trigger.hover") }
         public static var trigger: String { tr("island.trigger") }
+        public static var screen: String { tr("island.screen") }
+        public static var screenShowOn: String { tr("island.screen.showOn") }
+        public static var screenNotched: String { tr("island.screen.notched") }
+        public static var screenCursor: String { tr("island.screen.cursor") }
+        public static var screenMain: String { tr("island.screen.main") }
+        public static var screenCaption: String { tr("island.screen.caption") }
+        public static var noNotchSetting: String { tr("island.noNotch.setting") }
+        public static var noNotchMark: String { tr("island.noNotch.mark") }
+        public static var noNotchHidden: String { tr("island.noNotch.hidden") }
+        public static var noNotchHotkey: String { tr("island.noNotch.hotkey") }
         public static var enabled: String { tr("island.enabled") }
         public static var enabledCaption: String { tr("island.enabled.caption") }
         public static var hoverHint: String { tr("island.hoverHint") }
@@ -153,6 +170,7 @@ public enum L10n {
         public static var sideLeft: String { tr("island.side.left") }
         public static var sideRight: String { tr("island.side.right") }
         public static var side: String { tr("island.side") }
+        public static var dragTabsCaption: String { tr("island.dragTabs.caption") }
         public static var start: String { tr("island.start") }
         public static var turnOn: String { tr("island.turnOn") }
         public static var turnOff: String { tr("island.turnOff") }

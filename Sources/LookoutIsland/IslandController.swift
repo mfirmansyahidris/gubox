@@ -16,8 +16,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         }
     }
 
-    private var hitWindow: NSPanel?
-    private var hoverView: NotchHoverView?
+    /// The transparent windows over the notch (or the menu bar's middle), one per screen
+    /// the island can open on, by display.
+    private var hits: [CGDirectDisplayID: (window: NSPanel, view: NotchHoverView)] = [:]
+    /// The screen the island last opened on, while it is one it can use.
+    private var activeScreenID: CGDirectDisplayID?
     private var panel: IslandPanel?
     private var shape: CAShapeLayer?
     private var light: IslandLight?
@@ -37,6 +40,12 @@ final class IslandController: NSObject, NSWindowDelegate {
     private let actions = IslandActions()
     private let clipboard = ClipboardWatcher()
     private var hinting = false
+    /// Opening and not yet landed, for the hover trigger's "left too soon".
+    private var isOpening = false
+    private var leftWhileOpening = false
+    private var openingID = 0
+    /// Whether the closed shape includes the live pill, as last laid out.
+    private var showedLive = false
     private var hintEnding = false
     /// Whether the current notch window takes clicks.
     private var hitTakesClicks = false
@@ -50,8 +59,6 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var notch = NSRect.zero
 
     private var islandSize = NSSize(width: 760, height: 380)
-    private static let width: CGFloat = 760
-    private static let contentHeight: CGFloat = 270
     /// The terminal or the launcher, whichever the user picked last.
     private static let homeTabKey = "island.homeTab"
     /// Room around the island so the light along its sides and bottom is not cut off.
@@ -80,12 +87,52 @@ final class IslandController: NSObject, NSWindowDelegate {
         isOpen ? close() : open()
     }
 
+    // MARK: Screens
+
+    /// The screens the island can open on.
+    private var targetScreens: [NSScreen] {
+        switch settings.screen {
+        case .notched: [NotchGeometry.screen].compactMap { $0 }
+        case .main: [NSScreen.screens.first].compactMap { $0 }
+        case .cursor: NSScreen.screens
+        }
+    }
+
+    /// The screen the island uses now: the one it last opened on, else one with a notch.
+    private var activeScreen: NSScreen? {
+        let screens = targetScreens
+        if let activeScreenID, let screen = screens.first(where: { $0.displayID == activeScreenID }) {
+            return screen
+        }
+        return screens.first { NotchGeometry.detectedSize(on: $0) != nil } ?? screens.first
+    }
+
+    /// With the island following the pointer: moves it to the pointer's screen before it
+    /// shows. A hint still going out on the old screen is put out at once.
+    private func followPointer() {
+        guard settings.screen == .cursor, !isOpen else { return }
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }),
+              screen.displayID != activeScreen?.displayID else { return }
+        if hinting {
+            hinting = false
+            hintEnding = false
+            light?.hide()
+            panel?.orderOut(nil)
+        }
+        activeScreenID = screen.displayID
+        pill?.orderOut(nil)
+        pill = nil
+        discardPanel()
+        installHitWindow()
+    }
+
     // MARK: Settings
 
     private func settingsChanged(from old: IslandSettings) {
         if !settings.isEnabled, isOpen { close() }
         installHitWindow()
-        configure(hoverView)
+        hits.values.forEach { configure($0.view) }
         updateHotKey()
         updateClipboard()
         (contents[.terminal] as? TerminalContent)?.apply(settings)
@@ -110,7 +157,12 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func screenChanged() {
         installHitWindow()
-        if !isOpen { discardPanel() }
+        if !isOpen {
+            pill?.orderOut(nil)
+            pill = nil
+            discardPanel()
+            updatePill()
+        }
     }
 
     private func updateHotKey() {
@@ -140,9 +192,18 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     // MARK: Geometry, in the island's own coordinates (origin bottom left)
 
+    /// The island's closed shape on screen: the notch, widened by the live pill's wings
+    /// while a timer or stopwatch shows beside it. The light and the opening start from
+    /// it, and the pointer and clicks are taken over all of it.
+    private var closedRect: NSRect {
+        guard settings.isEnabled, actions.live != nil else { return notch }
+        return notch.insetBy(dx: -LivePill.wing, dy: 0)
+    }
+
     private var notchShape: NSRect {
-        NSRect(x: (islandSize.width - notch.width) / 2, y: islandSize.height - notch.height,
-               width: notch.width, height: notch.height)
+        let closed = closedRect
+        return NSRect(x: (islandSize.width - closed.width) / 2, y: islandSize.height - closed.height,
+                      width: closed.width, height: closed.height)
     }
 
     /// The notch widened to the island's width, still one notch high.
@@ -179,13 +240,14 @@ final class IslandController: NSObject, NSWindowDelegate {
         if spring {
             let springAnimation = CASpringAnimation(keyPath: "path")
             springAnimation.mass = 1
-            springAnimation.stiffness = 260
-            springAnimation.damping = 22
+            // Slower or faster by the pace, with the same bounce.
+            springAnimation.stiffness = 260 / (pace * pace)
+            springAnimation.damping = 22 / pace
             springAnimation.duration = springAnimation.settlingDuration
             animation = springAnimation
         } else {
             animation = CABasicAnimation(keyPath: "path")
-            animation.duration = duration
+            animation.duration = duration * pace
             animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
         }
         var targets: [(CAShapeLayer, CGPath)] = [(shape, path(rect, radius: radius))]
@@ -204,6 +266,9 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private var animation: IslandAnimation { reduceMotion ? .fade : settings.openAnimation }
 
+    /// The animation duration setting: every duration below is multiplied by it.
+    private var pace: Double { settings.animationPace }
+
     /// Shows the light's intro on `rect`, or goes straight on when the light is off.
     /// `skip`: the light is already on (the hint), so it only takes the new shape.
     private func lightIntro(on rect: NSRect, radius: CGFloat, reverse: Bool = false, skip: Bool = false,
@@ -218,10 +283,22 @@ final class IslandController: NSObject, NSWindowDelegate {
         light.intro(on: rect, radius: radius, reverse: reverse, completion: next)
     }
 
+    /// The light runs down the island's sides to the bottom centre (or back up with
+    /// `reverse`), then fades; nothing when the light is off.
+    private func lightSweep(on rect: NSRect, reverse: Bool = false, duration: CFTimeInterval, fadesAfter: Bool = true) {
+        guard settings.lightEnabled, !reduceMotion, let light else { return }
+        light.sweep(on: rect, reverse: reverse, duration: duration) { [weak self] in
+            guard let self, fadesAfter, self.isOpen != reverse else { return }
+            self.after(0.08) { self.light?.fade(to: 0, duration: 0.35) }
+        }
+    }
+
     // MARK: Open and close
 
     func open() {
-        guard !isOpen, let screen = NotchGeometry.screen else { return }
+        guard !isOpen else { return }
+        followPointer()
+        guard let screen = activeScreen else { return }
         isOpen = true
         let panel = self.panel ?? makePanel(on: screen)
         self.panel = panel
@@ -233,14 +310,32 @@ final class IslandController: NSObject, NSWindowDelegate {
         // instead of starting the light's intro again.
         let litByHint = hinting
         if !litByHint { light?.hide() }
+        // The colour shows once the light has run round the notch (grow), or at once.
+        let lightFirst = animation == .grow && settings.lightEnabled && !reduceMotion
+        if litByHint {
+            fadeShape(to: 1, duration: 0.15)
+        } else {
+            fadeShape(to: lightFirst ? 0 : 1, duration: 0)
+        }
         panel.orderFrontRegardless()
         panel.makeKey()
         NSApp.activate()
         hinting = false
         hintEnding = false
         pill?.orderOut(nil)
+        refreshMarks()
         if let kind = openingTab { show(kind) }
         startKeyMonitor()
+        openingID += 1
+        isOpening = true
+        leftWhileOpening = false
+        let id = openingID
+        let landing: TimeInterval = switch animation {
+        case .grow: (litByHint ? 0 : 0.35) + 0.16 + 0.4
+        case .slide: 0.4
+        case .fade: 0.25
+        }
+        after(landing) { [weak self] in self?.openingSettled(id) }
 
         switch animation {
         case .grow:
@@ -250,33 +345,31 @@ final class IslandController: NSObject, NSWindowDelegate {
             lightIntro(on: notchShape, radius: notchRadius, skip: litByHint) { [weak self] in
                 guard let self, self.isOpen else { return }
                 self.light?.lightWholeEdge()
+                if lightFirst, !litByHint { self.fadeShape(to: 1, duration: 0.2) }
                 self.morph(to: self.wideShape, radius: self.notchRadius, duration: 0.16, spring: false) {
                     guard self.isOpen else { return }
+                    // As it drops, the light runs down both sides to the bottom centre.
                     self.morph(to: self.fullShape, radius: self.openRadius, duration: 0, spring: true)
+                    self.lightSweep(on: self.fullShape, duration: 0.5)
                     self.after(0.18) { self.setContent(alpha: 1, duration: 0.15) }
-                    self.after(0.45) { self.light?.fade(to: 0, duration: 0.4) }
                 }
             }
         case .slide:
             shape?.path = path(fullShape, radius: openRadius)
             light?.place(fullShape, radius: openRadius)
             animateTransform(from: slidUp, to: CATransform3DIdentity, duration: 0, spring: true)
-            lightIntro(on: fullShape, radius: openRadius, skip: litByHint) { [weak self] in
-                self?.after(0.15) { self?.light?.fade(to: 0, duration: 0.4) }
-            }
+            lightSweep(on: fullShape, duration: 0.5)
             after(0.2) { self.setContent(alpha: 1, duration: 0.15) }
         case .fade:
             shape?.path = path(fullShape, radius: openRadius)
             light?.place(fullShape, radius: openRadius)
             panel.alphaValue = 0
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.2; panel.animator().alphaValue = 1 }
+            NSAnimationContext.runAnimationGroup { $0.duration = 0.2 * self.pace; panel.animator().alphaValue = 1 }
             if !reduceMotion {
                 animateTransform(from: shrunk, to: CATransform3DIdentity, duration: 0, spring: true)
             }
             setContent(alpha: 1, duration: 0.2)
-            lightIntro(on: fullShape, radius: openRadius, skip: litByHint) { [weak self] in
-                self?.after(0.1) { self?.light?.fade(to: 0, duration: 0.4) }
-            }
+            lightSweep(on: fullShape, duration: 0.45)
         }
     }
 
@@ -285,26 +378,54 @@ final class IslandController: NSObject, NSWindowDelegate {
     func close(restoreFocus: Bool = true) {
         guard isOpen else { return }
         isOpen = false
+        // Closed before it landed: the shape and the light go back from where they are.
+        let wasOpening = isOpening
+        isOpening = false
+        leftWhileOpening = false
         if restoreFocus, let previousApp, previousApp != NSRunningApplication.current {
             previousApp.activate()
         }
-        let showsLight = settings.lightEnabled && !reduceMotion
-        light?.place(fullShape, radius: openRadius)
-        if showsLight { light?.fade(to: 1, duration: 0.15) }
+        if !wasOpening { light?.place(fullShape, radius: openRadius) }
         setContent(alpha: 0, duration: 0.1)
 
-        switch animation {
-        case .grow:
-            morph(to: wideShape, radius: notchRadius, duration: 0.22, spring: false) { [weak self] in
+        if wasOpening, animation == .grow {
+            // Left before it landed: straight back to the notch from where it is, without
+            // widening first; then the colour fades and the light goes back in.
+            light?.lightWholeEdge()
+            morph(to: notchShape, radius: notchRadius, duration: 0.18, spring: false) { [weak self] in
                 guard let self, !self.isOpen else { return }
-                self.morph(to: self.notchShape, radius: self.notchRadius, duration: 0.16, spring: false) {
+                let lightLast = self.settings.lightEnabled && !self.reduceMotion
+                self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.15 : 0) {
                     guard !self.isOpen else { return }
                     self.lightIntro(on: self.notchShape, radius: self.notchRadius, reverse: true) {
                         self.finishClosing()
                     }
                 }
             }
+            return
+        }
+
+        switch animation {
+        case .grow:
+            // The light runs back up from the bottom centre as the island rises.
+            lightSweep(on: fullShape, reverse: true, duration: 0.22)
+            morph(to: wideShape, radius: notchRadius, duration: 0.22, spring: false) { [weak self] in
+                guard let self, !self.isOpen else { return }
+                if self.settings.lightEnabled, !self.reduceMotion { self.light?.lightWholeEdge() }
+                self.morph(to: self.notchShape, radius: self.notchRadius, duration: 0.16, spring: false) {
+                    guard !self.isOpen else { return }
+                    // The colour fades first, then the light goes back in round the notch.
+                    let lightLast = self.settings.lightEnabled && !self.reduceMotion
+                    self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.18 : 0) {
+                        guard !self.isOpen else { return }
+                        self.lightIntro(on: self.notchShape, radius: self.notchRadius, reverse: true) {
+                            self.finishClosing()
+                        }
+                    }
+                }
+            }
         case .slide:
+            lightSweep(on: fullShape, reverse: true, duration: 0.3)
             after(0.1) {
                 guard !self.isOpen else { return }
                 self.animateTransform(from: CATransform3DIdentity, to: self.slidUp, duration: 0.25, spring: false) {
@@ -312,10 +433,11 @@ final class IslandController: NSObject, NSWindowDelegate {
                 }
             }
         case .fade:
+            lightSweep(on: fullShape, reverse: true, duration: 0.2)
             if !reduceMotion {
                 animateTransform(from: CATransform3DIdentity, to: shrunk, duration: 0.2, spring: false)
             }
-            NSAnimationContext.runAnimationGroup({ $0.duration = 0.2; panel?.animator().alphaValue = 0 }) {
+            NSAnimationContext.runAnimationGroup({ $0.duration = 0.2 * self.pace; panel?.animator().alphaValue = 0 }) {
                 MainActor.assumeIsolated { self.finishClosing() }
             }
         }
@@ -325,9 +447,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         guard !isOpen else { return }
         light?.hide()
         panel?.orderOut(nil)
+        fadeShape(to: 1, duration: 0)
         if let selectedTab { contents[selectedTab]?.didHide() }
         stopKeyMonitor()
         updatePill()
+        refreshMarks()
         if needsRebuild {
             needsRebuild = false
             discardPanel()
@@ -358,13 +482,13 @@ final class IslandController: NSObject, NSWindowDelegate {
         let animation: CABasicAnimation
         if spring {
             let springAnimation = CASpringAnimation(keyPath: "sublayerTransform")
-            springAnimation.stiffness = 260
-            springAnimation.damping = 24
+            springAnimation.stiffness = 260 / (pace * pace)
+            springAnimation.damping = 24 / pace
             springAnimation.duration = springAnimation.settlingDuration
             animation = springAnimation
         } else {
             animation = CABasicAnimation(keyPath: "sublayerTransform")
-            animation.duration = duration
+            animation.duration = duration * pace
             animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 1, 1)
         }
         animation.fromValue = NSValue(caTransform3D: from)
@@ -374,48 +498,83 @@ final class IslandController: NSObject, NSWindowDelegate {
         CATransaction.commit()
     }
 
+    /// Fades the island's shape (its colour) to `opacity`; at once when `duration` is 0.
+    private func fadeShape(to opacity: Float, duration: CFTimeInterval,
+                           completion: (@MainActor () -> Void)? = nil) {
+        guard let shape else { completion?(); return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion?() } }
+        if duration > 0 {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = shape.presentation()?.opacity ?? shape.opacity
+            fade.toValue = opacity
+            fade.duration = duration * pace
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            shape.add(fade, forKey: "fade")
+        } else {
+            shape.removeAnimation(forKey: "fade")
+        }
+        shape.opacity = opacity
+        CATransaction.commit()
+    }
+
     private func setContent(alpha: CGFloat, duration: TimeInterval) {
         guard duration > 0 else {
             body?.alphaValue = alpha
             return
         }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = duration
+            context.duration = duration * pace
             body?.animator().alphaValue = alpha
         }
     }
 
     private func after(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds * pace) {
             MainActor.assumeIsolated { work() }
         }
     }
 
     // MARK: Windows
 
-    /// A transparent window over the notch: opens the island on hover, toggles it on click.
-    /// It sits above the island, so clicking the notch also closes it.
+    /// Transparent windows over the notch: they open the island on hover and toggle it
+    /// on click. They sit above the island, so clicking the notch also closes it. One per
+    /// screen the island can open on; on a screen without a notch it stands in the middle
+    /// of the menu bar, unless that is left to the hotkey alone.
     private func installHitWindow() {
-        guard settings.isEnabled, let screen = NotchGeometry.screen else {
+        guard settings.isEnabled else {
             // Switched off: the notch does nothing at all.
-            hitWindow?.orderOut(nil)
-            hitWindow = nil
-            hoverView = nil
+            removeHitWindows()
             return
         }
-        notch = NotchGeometry.frame(for: settings, on: screen)
-        // Taking clicks can't be undone on a window, so a change of trigger replaces it.
-        if let hitWindow, hitTakesClicks != takesClicks {
-            hitWindow.orderOut(nil)
-            self.hitWindow = nil
-            hoverView = nil
+        // Taking clicks can't be undone on a window, so a change of trigger replaces them.
+        if hitTakesClicks != takesClicks { removeHitWindows() }
+        hitTakesClicks = takesClicks
+        if let screen = activeScreen { notch = NotchGeometry.frame(for: settings, on: screen) }
+
+        let screens = targetScreens.filter {
+            NotchGeometry.detectedSize(on: $0) != nil || settings.noNotch != .hotkeyOnly
         }
-        if let hitWindow {
-            hitWindow.setFrame(notch, display: true)
-            hoverView?.frame = NSRect(origin: .zero, size: notch.size)
-            return
+        let ids = Set(screens.map(\.displayID))
+        for (id, hit) in hits where !ids.contains(id) {
+            hit.window.orderOut(nil)
+            hits[id] = nil
         }
-        let hit = NSPanel(contentRect: notch, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        for screen in screens {
+            let rect = closedRect(on: screen)
+            if let hit = hits[screen.displayID] {
+                hit.window.setFrame(rect, display: true)
+                hit.view.frame = NSRect(origin: .zero, size: rect.size)
+            } else {
+                hits[screen.displayID] = makeHitWindow(rect)
+            }
+        }
+        refreshMarks()
+    }
+
+    private func makeHitWindow(_ rect: NSRect) -> (window: NSPanel, view: NotchHoverView) {
+        let hit = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hit.level = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 1)
         hit.backgroundColor = .clear
         hit.isOpaque = false
@@ -424,12 +583,12 @@ final class IslandController: NSObject, NSWindowDelegate {
         // tracking still works). Only the click trigger needs the clicks; otherwise they
         // keep reaching the menu bar and nothing changes focus.
         if takesClicks { hit.ignoresMouseEvents = false }
-        hitTakesClicks = takesClicks
-        let view = NotchHoverView(frame: NSRect(origin: .zero, size: notch.size))
+        let view = NotchHoverView(frame: NSRect(origin: .zero, size: rect.size))
         configure(view)
         view.onHover = { [weak self] in self?.open() }
         view.onHint = { [weak self] in self?.showHint() }
         view.onHintEnd = { [weak self] in self?.endHint() }
+        view.onLeave = { [weak self] in self?.pointerLeftWhileOpening() }
         view.onFileDrag = { [weak self] in self?.openShelf() }
         view.onFileDrop = { [weak self] urls in
             self?.openShelf()
@@ -439,8 +598,67 @@ final class IslandController: NSObject, NSWindowDelegate {
         view.action = #selector(toggle)
         hit.contentView = view
         hit.orderFrontRegardless()
-        hitWindow = hit
-        hoverView = view
+        return (hit, view)
+    }
+
+    private func removeHitWindows() {
+        hits.values.forEach { $0.window.orderOut(nil) }
+        hits = [:]
+    }
+
+    /// The closed island's area on `screen`: its notch, with the live pill's wings on the
+    /// screen that shows the pill.
+    private func closedRect(on screen: NSScreen) -> NSRect {
+        screen.displayID == activeScreen?.displayID ? closedRect : NotchGeometry.frame(for: settings, on: screen)
+    }
+
+    /// The thin mark on screens without a notch, hidden while the island shows there.
+    private func refreshMarks() {
+        let active = activeScreen?.displayID
+        for (id, hit) in hits {
+            let screen = NSScreen.screens.first { $0.displayID == id }
+            let noNotch = screen.map { NotchGeometry.detectedSize(on: $0) == nil } ?? false
+            let covered = id == active && (isOpen || hinting || pill?.isVisible == true)
+            hit.view.showsMark = settings.noNotch == .mark && noNotch && !covered
+        }
+    }
+
+    /// The island on screen, open.
+    private var islandScreenRect: NSRect? {
+        panel.map { NSRect(origin: NSPoint(x: $0.frame.minX + margin, y: $0.frame.minY + margin), size: islandSize) }
+    }
+
+    /// The island's shape as it is on screen right now, mid-animation included.
+    private var currentShapeScreenRect: NSRect? {
+        guard let panel, let shape, let box = (shape.presentation()?.path ?? shape.path)?.boundingBox else { return nil }
+        return box.offsetBy(dx: panel.frame.minX + margin, dy: panel.frame.minY + margin)
+    }
+
+    /// Opened by resting the pointer and still growing: the pointer left the notch. Unless
+    /// it went into the part of the island already shown, the island closes at once,
+    /// going back from where it is. Inside it, the island stays, and closes after all if
+    /// the pointer is gone when it lands.
+    private func pointerLeftWhileOpening() {
+        guard settings.trigger == .hover, isOpen, isOpening else { return }
+        let mouse = NSEvent.mouseLocation
+        // Going down into the island already shown keeps it; anywhere else (along the
+        // menu bar, off the side) closes it.
+        if let shown = currentShapeScreenRect, NSMouseInRect(mouse, shown, false), mouse.y < notch.minY {
+            leftWhileOpening = true
+        } else {
+            close()
+        }
+    }
+
+    /// The opening has landed: if the pointer left on the way and is not over the
+    /// island now, it closes.
+    private func openingSettled(_ id: Int) {
+        guard id == openingID, isOpen else { return }
+        isOpening = false
+        guard leftWhileOpening else { return }
+        leftWhileOpening = false
+        let mouse = NSEvent.mouseLocation
+        if let island = islandScreenRect, !NSMouseInRect(mouse, island, false) { close() }
     }
 
     private func discardPanel() {
@@ -464,8 +682,11 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func makePanel(on screen: NSScreen) -> IslandPanel {
         let tabs = settings.tabs.filter(\.isVisible)
-        let height = notch.height + gap + (tabs.isEmpty ? 24 : Self.contentHeight) + bottomPadding
-        islandSize = NSSize(width: Self.width, height: height)
+        // The window as set, kept on the screen and wider than the notch with its icons.
+        let width = min(max(settings.windowWidth, notch.width + 160), screen.frame.width - 2 * margin - 8)
+        let content = min(settings.windowHeight, screen.frame.height * 0.8)
+        let height = notch.height + gap + (tabs.isEmpty ? 24 : content) + bottomPadding
+        islandSize = NSSize(width: width, height: height)
 
         let windowSize = NSSize(width: islandSize.width + 2 * margin, height: islandSize.height + margin)
         let origin = NSPoint(x: screen.frame.midX - windowSize.width / 2, y: screen.frame.maxY - windowSize.height)
@@ -639,7 +860,9 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// With the click trigger: the light runs along the notch and stays lit while the
     /// pointer is on it; nothing opens.
     private func showHint() {
-        guard !isOpen, !reduceMotion, let screen = NotchGeometry.screen else { return }
+        guard !isOpen, !reduceMotion else { return }
+        followPointer()
+        guard let screen = activeScreen else { return }
         if hinting {
             // Back on the notch while the light was going out: light it again.
             guard hintEnding else { return }
@@ -651,12 +874,18 @@ final class IslandController: NSObject, NSWindowDelegate {
         self.panel = panel
         hinting = true
         hintEnding = false
+        refreshMarks()
         shape?.path = path(notchShape, radius: notchRadius)
+        // Clear at first: the light runs round the notch, then the colour fades in.
+        fadeShape(to: 0, duration: 0)
         setContent(alpha: 0, duration: 0)
         panel.contentView?.layer?.sublayerTransform = CATransform3DIdentity
         panel.alphaValue = 1
         light?.hide()
         panel.orderFrontRegardless()
+        // The live pill stays above the hint's black shape, so its time keeps showing;
+        // the light runs just outside it.
+        if pill?.isVisible == true { pill?.orderFrontRegardless() }
         light?.intro(on: notchShape, radius: notchRadius) { [weak self] in self?.holdHint() }
     }
 
@@ -664,36 +893,51 @@ final class IslandController: NSObject, NSWindowDelegate {
     private func holdHint() {
         guard hinting, !hintEnding, !isOpen else { return }
         light?.lightWholeEdge()
+        fadeShape(to: 1, duration: 0.25)
     }
 
     /// The pointer left the notch: the light goes out the way it came.
     private func endHint() {
         guard hinting, !hintEnding, !isOpen else { return }
         hintEnding = true
-        light?.intro(on: notchShape, radius: notchRadius, reverse: true) { [weak self] in
+        // The colour fades out first, then the light goes back in.
+        fadeShape(to: 0, duration: 0.2) { [weak self] in
             guard let self, self.hinting, self.hintEnding, !self.isOpen else { return }
-            self.hinting = false
-            self.hintEnding = false
-            self.light?.hide()
-            self.panel?.orderOut(nil)
+            self.light?.intro(on: self.notchShape, radius: self.notchRadius, reverse: true) { [weak self] in
+                guard let self, self.hinting, self.hintEnding, !self.isOpen else { return }
+                self.hinting = false
+                self.hintEnding = false
+                self.light?.hide()
+                self.panel?.orderOut(nil)
+                self.fadeShape(to: 1, duration: 0)
+                self.refreshMarks()
+            }
         }
     }
 
     private func actionsChanged() {
         (contents[.features] as? FeaturesContent)?.refresh()
+        // The pill came or went: the closed shape, and the area that takes the pointer, change.
+        let showsLive = actions.live != nil
+        if showsLive != showedLive {
+            showedLive = showsLive
+            installHitWindow()
+        }
         updatePill()
     }
 
     /// The timer or stopwatch beside the notch while the island is closed.
     private func updatePill() {
-        guard settings.isEnabled, !isOpen, let live = actions.live, let screen = NotchGeometry.screen else {
+        guard settings.isEnabled, !isOpen, let live = actions.live, let screen = activeScreen else {
             pill?.orderOut(nil)
+            refreshMarks()
             return
         }
         let pill = self.pill ?? LivePill(notch: notch, screen: screen, color: settings.color.nsColor, radius: notchRadius)
         pill.onClick = { [weak self] in self?.open() }
         self.pill = pill
         pill.show(symbol: live.symbol, text: live.text, alert: live.alert)
+        refreshMarks()
     }
 
     // MARK: NSWindowDelegate
@@ -719,11 +963,17 @@ final class NotchHoverView: NSButton {
     var onHint: (() -> Void)?
     /// The pointer left the notch after a hint.
     var onHintEnd: (() -> Void)?
+    /// The pointer left the notch with the hover trigger.
+    var onLeave: (() -> Void)?
     var onFileDrag: (() -> Void)?
     var onFileDrop: (([URL]) -> Void)?
     var delay: TimeInterval = 0.15
     var opensOnHover = false
     var hints = true
+    /// A thin bar in the middle of the menu bar, where a screen has no notch.
+    var showsMark = false {
+        didSet { if showsMark != oldValue { needsDisplay = true } }
+    }
     var acceptsFiles = true {
         didSet { registerForDraggedTypes(acceptsFiles ? [.fileURL] : []) }
     }
@@ -737,6 +987,15 @@ final class NotchHoverView: NSButton {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard showsMark else { return }
+        let width = min(64, bounds.width * 0.35)
+        let bar = NSRect(x: bounds.midX - width / 2, y: bounds.maxY - 7, width: width, height: 4)
+        NSColor.secondaryLabelColor.withAlphaComponent(0.45).setFill()
+        NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -770,6 +1029,7 @@ final class NotchHoverView: NSButton {
         pending?.cancel()
         pending = nil
         if hints, !opensOnHover { onHintEnd?() }
+        if opensOnHover { onLeave?() }
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -793,7 +1053,7 @@ final class LivePill: NSPanel {
     var onClick: (() -> Void)?
     private let icon = NSImageView()
     private let text = NSTextField(labelWithString: "")
-    private static let wing: CGFloat = 74
+    static let wing: CGFloat = 74
 
     init(notch: NSRect, screen: NSScreen, color: NSColor, radius: CGFloat) {
         let frame = NSRect(x: notch.minX - Self.wing, y: notch.minY, width: notch.width + 2 * Self.wing, height: notch.height)
@@ -848,3 +1108,10 @@ private final class PillView: NSView {
     override func mouseUp(with event: NSEvent) { onClick?() }
 }
 
+
+extension NSScreen {
+    /// The display's id, which stays the same while it is connected.
+    var displayID: CGDirectDisplayID {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+    }
+}

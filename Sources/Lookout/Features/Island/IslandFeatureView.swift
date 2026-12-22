@@ -140,9 +140,34 @@ private struct IslandAppearanceForm: View {
             }
 
             Section {
+                SliderRow(
+                    title: L10n.Island.windowWidth, value: $settings.island.windowWidth,
+                    range: IslandSettings.windowWidthRange, step: 10, text: L10n.Island.points
+                )
+                SliderRow(
+                    title: L10n.Island.windowHeight, value: $settings.island.windowHeight,
+                    range: IslandSettings.windowHeightRange, step: 10, text: L10n.Island.points
+                )
+                Button(L10n.Island.resetSize) {
+                    settings.island.windowWidth = IslandSettings().windowWidth
+                    settings.island.windowHeight = IslandSettings().windowHeight
+                }
+                .disabled(settings.island.windowWidth == IslandSettings().windowWidth
+                          && settings.island.windowHeight == IslandSettings().windowHeight)
+            } header: {
+                Text(L10n.Island.window)
+            } footer: {
+                Text(L10n.Island.windowCaption).foregroundStyle(.secondary)
+            }
+
+            Section {
                 Picker(L10n.Island.animationStyle, selection: $settings.island.openAnimation) {
                     ForEach(IslandAnimation.allCases) { Text($0.title).tag($0) }
                 }
+                SliderRow(
+                    title: L10n.Island.animationPace, value: $settings.island.animationPace,
+                    range: IslandSettings.animationPaceRange, step: 0.25, text: L10n.Island.pace
+                )
             } header: {
                 Text(L10n.Island.animation)
             } footer: {
@@ -242,6 +267,24 @@ private struct IslandContentForm: View {
         @Bindable var settings = settings
         Form {
             Section {
+                TabPlacementPreview(tabs: $settings.island.tabs)
+                    .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+                ForEach(Array(settings.island.tabs.enumerated()), id: \.element.id) { index, tab in
+                    IslandItemRow(
+                        symbol: tab.kind.symbol, title: tab.kind.title,
+                        caption: tab.kind.permission.map { "\(tab.kind.caption) \(L10n.Island.needsPermission($0.title))." } ?? tab.kind.caption,
+                        isVisible: Binding(get: { tab.isVisible }, set: { settings.island.tabs[index].isVisible = $0 }),
+                        isFirst: true, isLast: true, move: { _ in }, showsOrder: false
+                    )
+                }
+            } header: {
+                Text(L10n.Island.tabs)
+            } footer: {
+                Text(settings.island.visibleTabs.isEmpty ? L10n.Island.noTabs : L10n.Island.tabsCaption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
                 ForEach(Array(settings.island.buttons.enumerated()), id: \.element.id) { index, button in
                     IslandItemRow(
                         symbol: button.kind.symbol, title: button.kind.title, caption: button.kind.caption,
@@ -254,24 +297,6 @@ private struct IslandContentForm: View {
                 Text(L10n.Island.buttons)
             } footer: {
                 Text(L10n.Island.buttonsCaption).foregroundStyle(.secondary)
-            }
-
-            Section {
-                ForEach(Array(settings.island.tabs.enumerated()), id: \.element.id) { index, tab in
-                    IslandItemRow(
-                        symbol: tab.kind.symbol, title: tab.kind.title,
-                        caption: tab.kind.permission.map { "\(tab.kind.caption) \(L10n.Island.needsPermission($0.title))." } ?? tab.kind.caption,
-                        isVisible: Binding(get: { tab.isVisible }, set: { settings.island.tabs[index].isVisible = $0 }),
-                        isFirst: index == 0, isLast: index == settings.island.tabs.count - 1,
-                        move: { offset in move(&settings.island.tabs, index, by: offset) },
-                        side: Binding(get: { tab.side }, set: { settings.island.tabs[index].side = $0 })
-                    )
-                }
-            } header: {
-                Text(L10n.Island.tabs)
-            } footer: {
-                Text(settings.island.visibleTabs.isEmpty ? L10n.Island.noTabs : L10n.Island.tabsCaption)
-                    .foregroundStyle(.secondary)
             }
 
             Section(L10n.Island.terminal) {
@@ -310,8 +335,8 @@ private struct IslandItemRow: View {
     let isFirst: Bool
     let isLast: Bool
     let move: (Int) -> Void
-    /// Tabs only: which side of the camera the icon sits on.
-    var side: Binding<IslandSide>?
+    /// Order arrows; tabs are ordered in the preview instead.
+    var showsOrder = true
 
     var body: some View {
         HStack(spacing: 10) {
@@ -326,15 +351,7 @@ private struct IslandItemRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
-            if let side {
-                Picker(L10n.Island.side, selection: side) {
-                    ForEach(IslandSide.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .controlSize(.small)
-            }
+            if showsOrder {
             HStack(spacing: 2) {
                 Button(L10n.Island.moveUp, systemImage: "chevron.up") { move(-1) }
                     .disabled(isFirst)
@@ -343,6 +360,7 @@ private struct IslandItemRow: View {
             }
             .labelStyle(.iconOnly)
             .buttonStyle(.borderless)
+            }
             Toggle(title, isOn: $isVisible)
                 .labelsHidden()
                 .toggleStyle(.switch)
@@ -369,6 +387,19 @@ private struct IslandBehaviorForm: View {
                     Text(L10n.Island.enabledCaption)
                 }
             }
+            Section {
+                Picker(L10n.Island.screenShowOn, selection: $settings.island.screen) {
+                    ForEach(IslandScreen.allCases) { Text($0.title).tag($0) }
+                }
+                Picker(L10n.Island.noNotchSetting, selection: $settings.island.noNotch) {
+                    ForEach(IslandNoNotch.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            } header: {
+                Text(L10n.Island.screen)
+            } footer: {
+                Text(L10n.Island.screenCaption).foregroundStyle(.secondary)
+            }
             Section(L10n.Island.opening) {
                 Picker(L10n.Island.trigger, selection: $settings.island.trigger) {
                     ForEach(IslandTrigger.allCases) { Text($0.title).tag($0) }
@@ -392,5 +423,75 @@ private struct IslandBehaviorForm: View {
             .disabled(!settings.island.isEnabled)
         }
         .formStyle(.grouped)
+    }
+}
+
+/// The notch with the shown tabs' icons beside the camera, as in the island. Drag an
+/// icon to reorder it or to move it to the other side of the camera.
+private struct TabPlacementPreview: View {
+    @Binding var tabs: [IslandTab]
+    @State private var targeted: IslandSide?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 0) {
+                zone(.left)
+                Spacer(minLength: 16)
+                UnevenRoundedRectangle(bottomLeadingRadius: 9, bottomTrailingRadius: 9)
+                    .strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .frame(width: 110, height: 26)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                Spacer(minLength: 16)
+                zone(.right)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 40)
+            .background(UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14).fill(.black))
+            Text(L10n.Island.dragTabsCaption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func zone(_ side: IslandSide) -> some View {
+        HStack(spacing: 10) {
+            ForEach(tabs.filter { $0.isVisible && $0.side == side }) { tab in
+                Image(systemName: tab.kind.symbol)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+                    .help(tab.kind.title)
+                    .draggable(tab.kind.rawValue)
+                    .dropDestination(for: String.self) { items, _ in
+                        move(items.first, before: tab.kind, to: side)
+                    }
+            }
+        }
+        .padding(.horizontal, 4)
+        .frame(minWidth: 150, maxHeight: 30, alignment: side == .left ? .leading : .trailing)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor.opacity(targeted == side ? 0.3 : 0)))
+        .contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, _ in
+            move(items.first, before: nil, to: side)
+        } isTargeted: { inside in
+            targeted = inside ? side : (targeted == side ? nil : targeted)
+        }
+    }
+
+    /// Moves the dragged tab to `side`, before `target` or after that side's last tab.
+    private func move(_ raw: String?, before target: IslandTabKind?, to side: IslandSide) -> Bool {
+        guard let raw, let kind = IslandTabKind(rawValue: raw), kind != target,
+              let from = tabs.firstIndex(where: { $0.kind == kind }) else { return false }
+        var tab = tabs.remove(at: from)
+        tab.side = side
+        if let target, let index = tabs.firstIndex(where: { $0.kind == target }) {
+            tabs.insert(tab, at: index)
+        } else if let last = tabs.lastIndex(where: { $0.side == side && $0.isVisible }) {
+            tabs.insert(tab, at: last + 1)
+        } else {
+            tabs.append(tab)
+        }
+        return true
     }
 }

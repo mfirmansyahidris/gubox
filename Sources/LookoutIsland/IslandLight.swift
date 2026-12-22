@@ -12,12 +12,27 @@ final class IslandLight {
     let layer = CAGradientLayer()
     private let mask = CALayer()
     private let style: IslandLightStyle
-    /// Each line and how it follows the island's shape.
-    private var lines: [(layer: CAShapeLayer, path: (NSRect, CGFloat) -> CGPath)] = []
+    /// Every duration is multiplied by this (the animation duration setting).
+    private let pace: Double
+    /// One line of the light and how it follows the island's shape.
+    private struct Line {
+        let layer: CAShapeLayer
+        let path: (NSRect, CGFloat) -> CGPath
+        /// Shimmer's bright glint, which slides over its dim edge.
+        let isGlint: Bool
+    }
+    private var lines: [Line] = []
+
+    /// Room around the island inside the layer, so the lines just outside its edge (and
+    /// their glow) are drawn: a layer draws nothing beyond its bounds.
+    private static let pad: CGFloat = 6
+    /// Shimmer's dim edge, against the full light.
+    private static let dimEdge: Float = 0.3
 
     init(settings: IslandSettings, frame: NSRect) {
         style = settings.lightStyle
-        layer.frame = frame
+        pace = settings.animationPace
+        layer.frame = frame.insetBy(dx: -Self.pad, dy: -Self.pad)
         layer.opacity = 0
         layer.startPoint = CGPoint(x: 0, y: 0.5)
         layer.endPoint = CGPoint(x: 1, y: 0.5)
@@ -25,25 +40,31 @@ final class IslandLight {
         mask.frame = layer.bounds
         layer.mask = mask
 
-        let builders: [(NSRect, CGFloat) -> CGPath] = switch style {
-        case .split: [{ Self.half($0, $1, side: -1) }, { Self.half($0, $1, side: 1) }]
-        case .orbit, .shimmer: [{ Self.outline($0, $1) }]
-        case .bottom: [{ Self.bottom($0, $1) }]
+        let halves: [(NSRect, CGFloat) -> CGPath] = [{ Self.half($0, $1, side: -1) }, { Self.half($0, $1, side: 1) }]
+        let builders: [(path: (NSRect, CGFloat) -> CGPath, isGlint: Bool)] = switch style {
+        case .split, .orbit: halves.map { ($0, false) }
+        case .shimmer: halves.map { ($0, false) } + halves.map { ($0, true) }
+        case .bottom: [({ Self.bottom($0, $1) }, false)]
         }
         let alpha: CGFloat = settings.lightColor == .white ? 0.6 : 0.9
-        for build in builders {
+        for (raw, isGlint) in builders {
+            // Paths are worked out in the island's coordinates, then moved into the layer's.
+            let build: (NSRect, CGFloat) -> CGPath = { rect, radius in
+                var shift = CGAffineTransform(translationX: Self.pad, y: Self.pad)
+                return raw(rect, radius).copy(using: &shift) ?? raw(rect, radius)
+            }
             let line = CAShapeLayer()
             line.frame = mask.bounds
             line.fillColor = nil
-            line.strokeColor = NSColor.white.withAlphaComponent(alpha).cgColor
-            line.lineWidth = settings.lightWidth
-            line.lineCap = .butt
+            line.strokeColor = NSColor.white.withAlphaComponent(isGlint ? 1 : alpha).cgColor
+            line.lineWidth = settings.lightWidth * (isGlint ? 1.6 : 1)
+            line.lineCap = isGlint ? .round : .butt
             line.shadowColor = NSColor.white.cgColor
-            line.shadowOpacity = 0.35
-            line.shadowRadius = 1.5
+            line.shadowOpacity = isGlint ? 0.9 : 0.35
+            line.shadowRadius = isGlint ? 3 : 1.5
             line.shadowOffset = .zero
             mask.addSublayer(line)
-            lines.append((line, build))
+            lines.append(Line(layer: line, path: build, isGlint: isGlint))
         }
     }
 
@@ -71,17 +92,20 @@ final class IslandLight {
 
     /// Puts the lines on `rect` at once, without the intro.
     func place(_ rect: NSRect, radius: CGFloat) {
-        for (line, path) in paths(for: rect, radius: radius) {
-            line.removeAllAnimations()
-            line.path = path
-            line.strokeStart = 0
-            line.strokeEnd = 1
-            line.lineDashPattern = nil
+        for line in lines {
+            line.layer.removeAllAnimations()
+            line.layer.path = line.path(rect, radius)
+            line.layer.strokeStart = 0
+            line.layer.strokeEnd = 1
+            line.layer.lineDashPattern = nil
+            line.layer.opacity = 1
         }
     }
 
-    /// The first moment of opening: the light appears on `rect` (the notch, or the whole
-    /// island for animations that do not grow). `reverse` plays it backwards, for closing.
+    /// The light on the notch (or on the hint). `reverse` plays it backwards, for closing.
+    /// - split, bottom: it grows from below the camera out to both sides and up.
+    /// - orbit: a dash on each side runs up from below the camera and rests at the top.
+    /// - shimmer: the glint slides down once to the bottom centre over a dim edge.
     func intro(on rect: NSRect, radius: CGFloat, reverse: Bool = false, completion: @escaping @MainActor () -> Void) {
         place(rect, radius: radius)
         layer.removeAnimation(forKey: "fade")
@@ -89,40 +113,117 @@ final class IslandLight {
         let duration: CFTimeInterval = 0.35
         CATransaction.begin()
         CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion() } }
-        for (line, _) in lines {
+        for line in lines {
+            let layer = line.layer
             switch style {
             case .split:
-                animate(line, "strokeEnd", from: reverse ? 1 : 0, to: reverse ? 0 : 1, duration: duration)
+                // Each half runs from the top down to the bottom centre: moving its start
+                // back from the end spreads the light out from below the camera.
+                animate(layer, "strokeStart", from: reverse ? 0 : 1, to: reverse ? 1 : 0, duration: duration)
             case .bottom:
-                animate(line, "strokeStart", from: reverse ? 0 : 0.5, to: reverse ? 0.5 : 0, duration: duration)
-                animate(line, "strokeEnd", from: reverse ? 1 : 0.5, to: reverse ? 0.5 : 1, duration: duration)
+                animate(layer, "strokeStart", from: reverse ? 0 : 0.5, to: reverse ? 0.5 : 0, duration: duration)
+                animate(layer, "strokeEnd", from: reverse ? 1 : 0.5, to: reverse ? 0.5 : 1, duration: duration)
             case .orbit:
-                // A short dash runs once along the outline, then the whole edge lights.
-                let length = Self.length(rect)
-                line.lineDashPattern = [NSNumber(value: Double(length * 0.3)), NSNumber(value: Double(length * 2))]
-                animate(line, "lineDashPhase", from: reverse ? 0 : length * 1.3, to: reverse ? length * 1.3 : 0, duration: duration)
+                let (length, dash) = dash(on: rect)
+                layer.lineDashPattern = [NSNumber(value: Double(dash)), NSNumber(value: Double(length * 2))]
+                animate(layer, "lineDashPhase", from: reverse ? 0 : dash - length, to: reverse ? dash - length : 0,
+                        duration: duration)
             case .shimmer:
-                startShimmer(line, length: Self.length(rect))
+                if line.isGlint {
+                    let (length, dash) = dash(on: rect)
+                    layer.lineDashPattern = [NSNumber(value: Double(dash)), NSNumber(value: Double(length * 2))]
+                    animate(layer, "lineDashPhase", from: reverse ? dash - length : dash,
+                            to: reverse ? dash : dash - length, duration: duration * 1.2)
+                } else {
+                    animate(layer, "opacity", from: reverse ? CGFloat(Self.dimEdge) : 0,
+                            to: reverse ? 0 : CGFloat(Self.dimEdge), duration: duration)
+                }
             }
         }
         CATransaction.commit()
     }
 
-    /// After the intro, the edge is lit along its whole length while the island moves.
-    func lightWholeEdge() {
-        guard style != .shimmer else { return }
-        for (line, _) in lines {
-            line.lineDashPattern = nil
-            line.strokeStart = 0
-            line.strokeEnd = 1
+    /// The light on the open island: down the left and right edges, along the bottom,
+    /// stopping at the bottom centre. Run it while the shape moves to `rect` (the paths
+    /// animate with the shape). `reverse` runs it back up, for closing.
+    /// - split: both sides fill in from the top to the bottom centre.
+    /// - orbit: a dash on each side runs down and meets the other at the bottom centre.
+    /// - shimmer: the edge lights dimly and a bright glint slides down to the bottom centre.
+    /// - bottom: the bottom edge draws in from both corners to the centre.
+    func sweep(on rect: NSRect, reverse: Bool = false, duration: CFTimeInterval,
+               completion: (@MainActor () -> Void)? = nil) {
+        layer.removeAnimation(forKey: "fade")
+        layer.opacity = 1
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion?() } }
+        for line in lines {
+            let layer = line.layer
+            layer.removeAllAnimations()
+            layer.strokeStart = 0
+            layer.strokeEnd = 1
+            switch style {
+            case .split:
+                layer.lineDashPattern = nil
+                animate(layer, "strokeEnd", from: reverse ? 1 : 0, to: reverse ? 0 : 1, duration: duration)
+            case .orbit:
+                // The dash enters at the top and ends exactly at the bottom centre.
+                let (length, dash) = dash(on: rect)
+                layer.lineDashPattern = [NSNumber(value: Double(dash)), NSNumber(value: Double(length * 2))]
+                animate(layer, "lineDashPhase", from: reverse ? dash - length : dash,
+                        to: reverse ? dash : dash - length, duration: duration)
+            case .shimmer:
+                if line.isGlint {
+                    let (length, dash) = dash(on: rect)
+                    layer.lineDashPattern = [NSNumber(value: Double(dash)), NSNumber(value: Double(length * 2))]
+                    animate(layer, "lineDashPhase", from: reverse ? dash - length : dash,
+                            to: reverse ? dash : dash - length, duration: duration * 1.2)
+                } else {
+                    layer.lineDashPattern = nil
+                    animate(layer, "opacity", from: reverse ? CGFloat(Self.dimEdge) : 0,
+                            to: reverse ? 0 : CGFloat(Self.dimEdge), duration: duration * 0.4)
+                }
+            case .bottom:
+                layer.lineDashPattern = nil
+                animate(layer, "strokeStart", from: reverse ? 0.5 : 0, to: reverse ? 0 : 0.5, duration: duration)
+                animate(layer, "strokeEnd", from: reverse ? 0.5 : 1, to: reverse ? 1 : 0.5, duration: duration)
+            }
         }
+        CATransaction.commit()
+    }
+
+    /// The light held still: the hint while the pointer stays, or the moment between the
+    /// notch and the island. Nothing keeps running. Split and bottom light the whole
+    /// edge, shimmer its dim edge alone, and orbit's dashes stay where they are.
+    func lightWholeEdge() {
+        for line in lines {
+            let layer = line.layer
+            if style == .orbit {
+                if let phase = layer.presentation()?.lineDashPhase { layer.lineDashPhase = phase }
+                layer.removeAllAnimations()
+                continue
+            }
+            layer.removeAllAnimations()
+            layer.lineDashPattern = nil
+            layer.strokeStart = 0
+            layer.strokeEnd = 1
+            if style == .shimmer {
+                layer.opacity = line.isGlint ? 0 : Self.dimEdge
+            }
+        }
+    }
+
+    /// Orbit's and shimmer's dash on a half of `rect`: the half's length, a little long,
+    /// and the dash's.
+    private func dash(on rect: NSRect) -> (length: CGFloat, dash: CGFloat) {
+        let length = rect.height + rect.width / 2
+        return (length, min(length * (style == .orbit ? 0.35 : 0.14), style == .orbit ? 400 : 90))
     }
 
     func fade(to opacity: Float, duration: CFTimeInterval) {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
         fade.toValue = opacity
-        fade.duration = duration
+        fade.duration = duration * pace
         layer.opacity = opacity
         layer.add(fade, forKey: "fade")
     }
@@ -130,58 +231,37 @@ final class IslandLight {
     func hide() {
         layer.removeAllAnimations()
         layer.opacity = 0
-        lines.forEach { $0.layer.removeAllAnimations() }
+        for line in lines {
+            line.layer.removeAllAnimations()
+            line.layer.lineDashPattern = nil
+        }
     }
 
     private func animate(_ line: CAShapeLayer, _ keyPath: String, from: CGFloat, to: CGFloat, duration: CFTimeInterval) {
         let animation = CABasicAnimation(keyPath: keyPath)
         animation.fromValue = from
         animation.toValue = to
-        animation.duration = duration
+        animation.duration = duration * pace
         animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         line.setValue(to, forKeyPath: keyPath)
         line.add(animation, forKey: keyPath)
-    }
-
-    private func startShimmer(_ line: CAShapeLayer, length: CGFloat) {
-        let full = max(length, 600)
-        line.lineDashPattern = [NSNumber(value: Double(full * 0.25)), NSNumber(value: Double(full * 0.75))]
-        let run = CABasicAnimation(keyPath: "lineDashPhase")
-        run.fromValue = full
-        run.toValue = 0
-        run.duration = 1.1
-        run.repeatCount = .infinity
-        line.add(run, forKey: "shimmer")
     }
 
     // MARK: Paths
 
     private static let outset: CGFloat = 1
 
-    /// The island's edge from the top left, down, along the bottom and up to the top right.
-    static func outline(_ island: NSRect, _ radius: CGFloat) -> CGPath {
-        let rect = island.insetBy(dx: -outset, dy: -outset)
-        let r = cornerRadius(rect, radius)
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
-        path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.minX + r, y: rect.minY), radius: r)
-        path.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
-        path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY + r), radius: r)
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
-        return path
-    }
-
-    /// One side's half: from the bottom centre out to the side and up. `side` -1 left, 1 right.
+    /// One side's half: from the top of the side down, round the corner and along the
+    /// bottom to the bottom centre. `side` -1 left, 1 right.
     static func half(_ island: NSRect, _ radius: CGFloat, side: CGFloat) -> CGPath {
         let rect = island.insetBy(dx: -outset, dy: -outset)
         let r = cornerRadius(rect, radius)
         let edge = side < 0 ? rect.minX : rect.maxX
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
-        path.addLine(to: CGPoint(x: edge - side * r, y: rect.minY))
-        path.addArc(tangent1End: CGPoint(x: edge, y: rect.minY), tangent2End: CGPoint(x: edge, y: rect.minY + r), radius: r)
-        path.addLine(to: CGPoint(x: edge, y: rect.maxY))
+        path.move(to: CGPoint(x: edge, y: rect.maxY))
+        path.addLine(to: CGPoint(x: edge, y: rect.minY + r))
+        path.addArc(tangent1End: CGPoint(x: edge, y: rect.minY), tangent2End: CGPoint(x: edge - side * r, y: rect.minY), radius: r)
+        path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
         return path
     }
 
@@ -197,9 +277,5 @@ final class IslandLight {
 
     private static func cornerRadius(_ rect: NSRect, _ radius: CGFloat) -> CGFloat {
         min(radius + outset, rect.height / 2, rect.width / 2)
-    }
-
-    private static func length(_ rect: NSRect) -> CGFloat {
-        2 * rect.height + rect.width + 8
     }
 }
