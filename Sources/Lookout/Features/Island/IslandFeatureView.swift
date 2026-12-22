@@ -370,7 +370,10 @@ private struct FeaturePlacementEditor: View {
     private static let tabSize: CGFloat = 26
     private static let tabGap: CGFloat = 8
     private static let zonePadding: CGFloat = 4
-    private static let roundWidth: CGFloat = 64
+    private static let roundSize: CGFloat = 34
+    private static let roundCell: CGFloat = 50
+    private static let roundRowGap: CGFloat = 8
+    private static let roundInset: CGFloat = 8
 
     var body: some View {
         HStack(alignment: .top, spacing: 16) {
@@ -466,53 +469,53 @@ private struct FeaturePlacementEditor: View {
             .scaleEffect(hover?.onFeatures == true ? 1.15 : 1)
     }
 
+    /// Features as the island shows it: round buttons in rows of the set number of columns.
     private var featuresContainer: some View {
         let kinds = slots(.features)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: max(1, island.featuresColumns))
         return VStack(spacing: 6) {
             Text(L10n.Island.tabFeatures)
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.45))
-            HStack(spacing: 0) {
+            Group {
                 if kinds.isEmpty {
                     Text(L10n.Island.dropHere)
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.4))
-                        .frame(maxWidth: .infinity)
-                }
-                ForEach(kinds, id: \.self) { kind in
-                    Spacer(minLength: 4)
-                    if let kind {
-                        VStack(spacing: 4) {
-                            icon(kind, size: 40, round: true)
-                            Text(kind.title)
-                                .font(.system(size: 10))
-                                .foregroundStyle(.white.opacity(0.7))
-                                .lineLimit(1)
+                        .frame(maxWidth: .infinity, minHeight: Self.roundCell)
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: Self.roundRowGap) {
+                        ForEach(kinds, id: \.self) { kind in
+                            VStack(spacing: 3) {
+                                if let kind {
+                                    icon(kind, size: Self.roundSize, round: true)
+                                    Text(kind.title)
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(.white.opacity(0.7))
+                                        .lineLimit(1)
+                                } else {
+                                    gap(width: Self.roundSize, height: Self.roundSize, round: true)
+                                    Text(" ").font(.system(size: 9))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: Self.roundCell, alignment: .top)
                         }
-                        .frame(width: Self.roundWidth)
-                    } else {
-                        VStack(spacing: 4) {
-                            gap(width: 40, height: 40, round: true)
-                            Text(" ").font(.system(size: 10))
-                        }
-                        .frame(width: Self.roundWidth)
                     }
                 }
-                if !kinds.isEmpty { Spacer(minLength: 4) }
             }
-            .frame(minHeight: 64)
+            .padding(.horizontal, Self.roundInset)
+            .background(GeometryReader { proxy in
+                Color.clear.onAppear { widths[.features] = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, width in widths[.features] = width }
+            })
+            .contentShape(Rectangle())
+            .onDrop(of: [.text], delegate: PlaceDrop(
+                update: { point in roundHover(at: point) }, exit: { leave(.features) }, perform: { finishDrop() }
+            ))
         }
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(zoneFill(.features, cornerRadius: 10))
-        .background(GeometryReader { proxy in
-            Color.clear.onAppear { widths[.features] = proxy.size.width }
-                .onChange(of: proxy.size.width) { _, width in widths[.features] = width }
-        })
-        .contentShape(Rectangle())
-        .onDrop(of: [.text], delegate: PlaceDrop(
-            update: { point in roundHover(at: point) }, exit: { leave(.features) }, perform: { finishDrop() }
-        ))
         .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
@@ -687,10 +690,13 @@ private struct FeaturePlacementEditor: View {
             message = L10n.Island.featuresInFeatures
             return
         }
+        // The cell under the pointer: the button there, and those after it, move along.
         let count = island.kinds(in: .features).filter { $0 != dragging }.count
-        let width = max(1, widths[.features] ?? 1)
-        let index = min(count, max(0, Int(point.x / (width / CGFloat(count + 1)))))
-        setHover(Hover(place: .features, index: index))
+        let columns = max(1, island.featuresColumns)
+        let column = (max(1, (widths[.features] ?? 1) - 2 * Self.roundInset)) / CGFloat(columns)
+        let col = min(columns - 1, max(0, Int((point.x - Self.roundInset) / column)))
+        let row = max(0, Int(point.y / (Self.roundCell + Self.roundRowGap)))
+        setHover(Hover(place: .features, index: min(count, row * columns + col)))
     }
 
     private func startHold() {
@@ -834,9 +840,18 @@ private struct FeatureSettingsPanel: View {
                 }
             }
         case .features:
-            Text(L10n.Island.featuresHolds(island.kinds(in: .features).count))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Stepper(value: $island.featuresColumns, in: IslandSettings.featuresColumnsRange) {
+                    HStack {
+                        Text(L10n.Island.featuresColumns)
+                        Spacer()
+                        Text("\(island.featuresColumns)").monospacedDigit()
+                    }
+                }
+                Text(L10n.Island.featuresHolds(island.kinds(in: .features).count))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         default:
             Text(L10n.Island.noSettings)
                 .font(.caption)

@@ -348,6 +348,8 @@ public struct IslandSettings: Equatable, Sendable {
     public var items: [IslandItem] = IslandItem.defaults
     public var terminalFontSize: Double = 12
     public var terminalScrollback: Int = 5000
+    /// Round buttons in one row of the Features tab.
+    public var featuresColumns: Int = 8
 
     public init() {}
 
@@ -356,6 +358,7 @@ public struct IslandSettings: Equatable, Sendable {
     public static let windowWidthRange: ClosedRange<Double> = 520...1200
     public static let windowHeightRange: ClosedRange<Double> = 160...600
     public static let animationPaceRange: ClosedRange<Double> = 0.5...2
+    public static let featuresColumnsRange: ClosedRange<Int> = 3...10
     public static let radiusRange: ClosedRange<Double> = 0...24
     public static let lightWidthRange: ClosedRange<Double> = 0.5...3
     public static let hoverDelayRange: ClosedRange<Double> = 0...1
@@ -371,6 +374,7 @@ public struct IslandSettings: Equatable, Sendable {
         static let windowHeight = "settings.island.window.height"
         static let animation = "settings.island.animation"
         static let animationPace = "settings.island.animation.pace"
+        static let featuresColumns = "settings.island.features.columns"
         static let lightEnabled = "settings.island.light.enabled"
         static let lightStyle = "settings.island.light.style"
         static let lightColor = "settings.island.light.color"
@@ -443,6 +447,9 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = defaults.object(forKey: Keys.scrollback) as? Int, value > 0 {
             settings.terminalScrollback = value
         }
+        if let value = defaults.object(forKey: Keys.featuresColumns) as? Int {
+            settings.featuresColumns = value.clamped(to: featuresColumnsRange)
+        }
         return settings
     }
 
@@ -476,6 +483,7 @@ public struct IslandSettings: Equatable, Sendable {
         }
         defaults.set(terminalFontSize, forKey: Keys.fontSize)
         defaults.set(terminalScrollback, forKey: Keys.scrollback)
+        defaults.set(featuresColumns, forKey: Keys.featuresColumns)
     }
 
     /// The features in `place`, in order.

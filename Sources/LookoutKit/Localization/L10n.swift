@@ -194,6 +194,7 @@ public enum L10n {
         public static var moveOff: String { tr("island.moveTo.off") }
         public static func featuresHolds(_ count: Int) -> String { tr("island.features.holds", count) }
         public static var noSettings: String { tr("island.noSettings") }
+        public static var featuresColumns: String { tr("island.features.columns") }
         public static var dragTabsCaption: String { tr("island.dragTabs.caption") }
         public static var start: String { tr("island.start") }
         public static var turnOn: String { tr("island.turnOn") }

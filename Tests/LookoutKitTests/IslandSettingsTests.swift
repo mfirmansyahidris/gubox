@@ -101,6 +101,7 @@ struct IslandSettingsTests {
         settings.move(.terminal, to: .right)
         settings.terminalFontSize = 14
         settings.terminalScrollback = 10000
+        settings.featuresColumns = 5
         settings.save(to: defaults)
 
         #expect(IslandSettings.load(from: defaults) == settings)

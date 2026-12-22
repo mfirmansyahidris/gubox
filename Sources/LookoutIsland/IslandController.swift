@@ -58,7 +58,12 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// The notch in screen coordinates.
     private var notch = NSRect.zero
 
+    /// The open island's size now: the window as set, or what the Features tab needs.
     private var islandSize = NSSize(width: 760, height: 380)
+    /// The island's size for every tab but Features.
+    private var normalSize = NSSize(width: 760, height: 380)
+    /// Room for the island at its largest; the shapes hang from its top centre.
+    private var canvas = NSSize(width: 760, height: 380)
     /// The terminal or the launcher, whichever the user picked last.
     private static let homeTabKey = "island.homeTab"
     /// Room around the island so the light along its sides and bottom is not cut off.
@@ -136,7 +141,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         updateHotKey()
         updateClipboard()
         (contents[.terminal] as? TerminalContent)?.apply(settings)
-        if settings.items != old.items || settings.color != old.color {
+        if settings.items != old.items || settings.color != old.color || settings.featuresColumns != old.featuresColumns {
             contents[.features]?.didHide()
             contents[.features]?.view.removeFromSuperview()
             contents[.features] = nil
@@ -203,16 +208,21 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private var notchShape: NSRect {
         let closed = closedRect
-        return NSRect(x: (islandSize.width - closed.width) / 2, y: islandSize.height - closed.height,
+        return NSRect(x: (canvas.width - closed.width) / 2, y: canvas.height - closed.height,
                       width: closed.width, height: closed.height)
     }
 
     /// The notch widened to the island's width, still one notch high.
     private var wideShape: NSRect {
-        NSRect(x: 0, y: islandSize.height - notch.height, width: islandSize.width, height: notch.height)
+        NSRect(x: (canvas.width - islandSize.width) / 2, y: canvas.height - notch.height,
+               width: islandSize.width, height: notch.height)
     }
 
-    private var fullShape: NSRect { NSRect(origin: .zero, size: islandSize) }
+    /// The open island at its current size, hanging from the top of the canvas.
+    private var fullShape: NSRect {
+        NSRect(x: (canvas.width - islandSize.width) / 2, y: canvas.height - islandSize.height,
+               width: islandSize.width, height: islandSize.height)
+    }
 
     private var notchRadius: CGFloat { settings.bottomRadius }
     private var openRadius: CGFloat { max(settings.bottomRadius * 1.6, 14) }
@@ -325,7 +335,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         hintEnding = false
         pill?.orderOut(nil)
         refreshMarks()
-        if let kind = openingTab { show(kind) }
+        if let kind = openingTab { show(kind, animated: false) }
         startKeyMonitor()
         openingID += 1
         isOpening = true
@@ -463,13 +473,13 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     /// Everything moved up off the screen.
     private var slidUp: CATransform3D {
-        CATransform3DMakeTranslation(0, islandSize.height + margin, 0)
+        CATransform3DMakeTranslation(0, canvas.height + margin, 0)
     }
 
     /// Slightly smaller, around the top centre.
     private var shrunk: CATransform3D {
-        let centre = margin + islandSize.width / 2
-        let top = margin + islandSize.height
+        let centre = margin + canvas.width / 2
+        let top = margin + canvas.height
         var transform = CATransform3DMakeTranslation(centre, top, 0)
         transform = CATransform3DScale(transform, 0.92, 0.92, 1)
         return CATransform3DTranslate(transform, -centre, -top, 0)
@@ -626,7 +636,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     /// The island on screen, open.
     private var islandScreenRect: NSRect? {
-        panel.map { NSRect(origin: NSPoint(x: $0.frame.minX + margin, y: $0.frame.minY + margin), size: islandSize) }
+        panel.map { fullShape.offsetBy(dx: $0.frame.minX + margin, dy: $0.frame.minY + margin) }
     }
 
     /// The island's shape as it is on screen right now, mid-animation included.
@@ -687,9 +697,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         let width = min(max(settings.windowWidth, notch.width + 160), screen.frame.width - 2 * margin - 8)
         let content = min(settings.windowHeight, screen.frame.height * 0.8)
         let height = notch.height + gap + (tabs.isEmpty ? 24 : content) + bottomPadding
-        islandSize = NSSize(width: width, height: height)
+        normalSize = NSSize(width: width, height: height)
+        islandSize = normalSize
+        canvas = NSSize(width: width, height: max(height, featuresSize.height))
 
-        let windowSize = NSSize(width: islandSize.width + 2 * margin, height: islandSize.height + margin)
+        let windowSize = NSSize(width: canvas.width + 2 * margin, height: canvas.height + margin)
         let origin = NSPoint(x: screen.frame.midX - windowSize.width / 2, y: screen.frame.maxY - windowSize.height)
         let panel = IslandPanel(
             contentRect: NSRect(origin: origin, size: windowSize),
@@ -709,7 +721,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         root.wantsLayer = true
 
         // The island: a coloured view clipped by the animated shape.
-        let island = NSView(frame: NSRect(origin: NSPoint(x: margin, y: margin), size: islandSize))
+        let island = NSView(frame: NSRect(origin: NSPoint(x: margin, y: margin), size: canvas))
         island.wantsLayer = true
         island.layer?.backgroundColor = settings.color.nsColor.cgColor
         let shape = CAShapeLayer()
@@ -718,13 +730,14 @@ final class IslandController: NSObject, NSWindowDelegate {
         self.shape = shape
 
         // Everything inside fades in once the shape has landed.
-        let body = NSView(frame: NSRect(origin: .zero, size: islandSize))
+        let body = NSView(frame: fullShape)
         island.addSubview(body)
         self.body = body
 
         let band = TabIconBand(frame: NSRect(x: 0, y: islandSize.height - notch.height, width: islandSize.width, height: notch.height),
                                left: settings.kinds(in: .left), right: settings.kinds(in: .right))
         band.onSelect = { [weak self] in self?.pick($0) }
+        band.autoresizingMask = [.width, .minYMargin]
         body.addSubview(band)
         self.band = band
 
@@ -738,6 +751,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         } else {
             let host = NSView(frame: NSRect(x: 16, y: bottomPadding, width: islandSize.width - 32,
                                             height: islandSize.height - notch.height - gap - bottomPadding))
+            host.autoresizingMask = [.width, .height]
             body.addSubview(host)
             contentHost = host
         }
@@ -752,6 +766,48 @@ final class IslandController: NSObject, NSWindowDelegate {
         return panel
     }
 
+    // MARK: Island size
+
+    /// The Features tab's size: the window's width, and the height its rows of buttons
+    /// need (one row at least).
+    private var featuresSize: NSSize {
+        let rows = FeaturesView.height(for: settings.featureKinds.count, columns: settings.featuresColumns)
+        return NSSize(width: normalSize.width, height: notch.height + gap + rows + bottomPadding)
+    }
+
+    private func size(for kind: IslandTabKind) -> NSSize {
+        guard kind == .features else { return normalSize }
+        // A tab opened inside Features gets the whole island.
+        if let open = (contents[.features] as? FeaturesContent)?.openKind, !open.isAction { return normalSize }
+        return featuresSize
+    }
+
+    /// Gives the island the size the tab needs; animated while it shows. Only the shape
+    /// moves: what is inside keeps its place under the top edge. Growing, the room is
+    /// there at once and the shape uncovers it; shrinking, the room goes once the shape
+    /// has closed over it. `completion` runs as soon as the room is in place.
+    private func fitIsland(to size: NSSize, animated: Bool, completion: (@MainActor () -> Void)? = nil) {
+        guard size != islandSize, let body else { completion?(); return }
+        let growing = size.height >= islandSize.height
+        islandSize = size
+        guard animated else {
+            body.frame = fullShape
+            completion?()
+            return
+        }
+        if growing { body.frame = fullShape }
+        completion?()
+        morph(to: fullShape, radius: openRadius, duration: 0.3, spring: false)
+        guard !growing else { return }
+        // Wait for the circle inside Features to finish shrinking too, so nothing shifts
+        // under it.
+        let settle = max(0.3 * pace, 0.5)
+        DispatchQueue.main.asyncAfter(deadline: .now() + settle) { [weak self] in
+            guard let self, self.islandSize == size else { return }
+            self.body?.frame = self.fullShape
+        }
+    }
+
     // MARK: Tabs
 
     private func content(for kind: IslandTabKind) -> IslandContent {
@@ -763,9 +819,15 @@ final class IslandController: NSObject, NSWindowDelegate {
             terminal.onExit = { [weak self] in self?.close() }
             made = terminal
         case .features:
-            made = FeaturesContent(actions: actions, kinds: settings.featureKinds, background: settings.color.nsColor) {
+            let features = FeaturesContent(actions: actions, kinds: settings.featureKinds, columns: settings.featuresColumns,
+                                           background: settings.color.nsColor) {
                 [weak self] kind in self?.content(for: kind) ?? NoteContent()
             }
+            features.onPanel = { [weak self] _, done in
+                guard let self, self.isOpen, self.selectedTab == .features else { done(); return }
+                self.fitIsland(to: self.size(for: .features), animated: true, completion: done)
+            }
+            made = features
         case .keepAwake, .timer, .stopwatch, .clock:
             made = ActionContent(kind: kind, actions: actions)
         case .shelf:
@@ -823,9 +885,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         band?.mark(kind)
     }
 
-    /// Puts a tab's view in the island and gives it the keyboard.
-    private func show(_ kind: IslandTabKind) {
+    /// Puts a tab's view in the island, at the size it needs, and gives it the keyboard.
+    private func show(_ kind: IslandTabKind, animated: Bool = true) {
         guard let contentHost else { return }
+        fitIsland(to: size(for: kind), animated: animated)
         if let selectedTab, selectedTab != kind { contents[selectedTab]?.didHide() }
         contentHost.subviews.forEach { $0.removeFromSuperview() }
         let content = self.content(for: kind)

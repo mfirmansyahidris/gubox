@@ -19,12 +19,17 @@ final class FeaturesContent: NSObject, IslandContent {
     private var openCenter = CGPoint.zero
     private var controls: ActionControls?
     private var embedded: IslandContent?
+    /// A feature's panel opening (its kind) or closing (nil): a tab inside needs the full
+    /// island, the buttons and quick actions only their own room. Calls back as soon as
+    /// the island's room is in place, so the circle grows along with the island.
+    var onPanel: ((IslandTabKind?, @escaping @MainActor () -> Void) -> Void)?
 
-    init(actions: IslandActions, kinds: [IslandTabKind], background: NSColor,
+    init(actions: IslandActions, kinds: [IslandTabKind], columns: Int, background: NSColor,
          contentFor: @escaping (IslandTabKind) -> IslandContent) {
         self.actions = actions
         self.contentFor = contentFor
         super.init()
+        grid.columns = columns
         buttons = kinds.map { kind in
             let button = FeatureButton(kind: kind)
             button.onPress = { [weak self] in self?.press($0) }
@@ -75,19 +80,29 @@ final class FeaturesContent: NSObject, IslandContent {
 
     // MARK: The panel that grows out of a button
 
+    /// The island takes the size the feature needs while the circle grows out of its button.
     private func openPanel(for button: FeatureButton) {
-        openKind = button.kind
-        openCenter = view.convert(button.circleCenter, from: button)
-        panel.frame = view.bounds
-        panelMask.frame = panel.bounds
-        buildPanel(button.kind)
-        panel.isHidden = false
-        animateMask(from: FeatureButton.diameter / 2, to: coveringRadius, completion: nil)
+        let kind = button.kind
+        openKind = kind
+        let grow: @MainActor () -> Void = { [weak self] in
+            guard let self, self.openKind == kind else { return }
+            self.view.layoutSubtreeIfNeeded()
+            self.openCenter = self.view.convert(button.circleCenter, from: button)
+            self.panel.frame = self.view.bounds
+            self.panelMask.frame = self.panel.bounds
+            self.panelMask.path = self.circle(FeatureButton.diameter / 2)
+            self.buildPanel(kind)
+            self.panel.isHidden = false
+            self.animateMask(from: FeatureButton.diameter / 2, to: self.coveringRadius, completion: nil)
+        }
+        if let onPanel { onPanel(kind, grow) } else { grow() }
     }
 
+    /// The circle shrinks back into its button while the island goes back to the buttons' size.
     private func closePanel(animated: Bool) {
         guard openKind != nil else { return }
         openKind = nil
+        onPanel?(nil, {})
         embedded?.didHide()
         let leaving = embedded
         embedded = nil
@@ -371,18 +386,34 @@ final class ActionControls {
     }
 }
 
-/// Lays the buttons out in one row, spread evenly: equal room left, right and between.
+/// Lays the buttons out in rows of the set number of columns: the columns share the width evenly, and the rows
+/// fill from the top left, so a short last row sits on the left.
 final class FeaturesView: NSView {
     var buttons: [FeatureButton] = []
+    static let rowGap: CGFloat = 8
+    static let topInset: CGFloat = 6
+
+    /// Columns as set.
+    var columns = 8
+
+    /// The height `count` buttons need in `columns` columns, one row at least.
+    static func height(for count: Int, columns: Int) -> CGFloat {
+        let columns = max(1, columns)
+        let rows = CGFloat(max(1, (count + columns - 1) / columns))
+        return topInset + rows * FeatureButton.size.height + (rows - 1) * rowGap
+    }
 
     override func layout() {
         super.layout()
         let size = FeatureButton.size
-        let count = CGFloat(buttons.count)
-        let gap = max(0, (bounds.width - count * size.width) / (count + 1))
+        let columns = max(1, columns)
+        let column = bounds.width / CGFloat(columns)
         for (index, button) in buttons.enumerated() {
-            button.frame = NSRect(x: gap + CGFloat(index) * (size.width + gap),
-                                  y: (bounds.height - size.height) / 2, width: size.width, height: size.height)
+            let row = CGFloat(index / columns)
+            let col = CGFloat(index % columns)
+            button.frame = NSRect(x: col * column + (column - size.width) / 2,
+                                  y: bounds.height - Self.topInset - (row + 1) * size.height - row * Self.rowGap,
+                                  width: size.width, height: size.height)
         }
     }
 }

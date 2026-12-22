@@ -435,4 +435,5 @@
 "island.moveTo.features" = "Inside Features";
 "island.moveTo.off" = "Off";
 "island.features.holds" = "Holds %d features.";
+"island.features.columns" = "Buttons per row";
 "island.noSettings" = "No settings.";
