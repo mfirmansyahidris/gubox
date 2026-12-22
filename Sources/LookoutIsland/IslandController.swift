@@ -853,8 +853,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         return made
     }
 
-    /// The tab to open on: one with something new, else the home tab (the terminal or
-    /// the launcher, whichever was picked last), else the first one.
+    /// The tab to open on: one with something new, else the home tab (the terminal, the
+    /// launcher or Features, whichever was picked last), else the first one.
     private var openingTab: IslandTabKind? {
         let tabs = settings.visibleTabs
         if let pendingTab, tabs.contains(pendingTab) { return pendingTab }

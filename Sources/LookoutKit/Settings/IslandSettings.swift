@@ -229,9 +229,9 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
     /// A quick action with a few controls (or, for the clock, a link to the Clock app).
     public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock].contains(self) }
 
-    /// A tab the island opens on when nothing new happened elsewhere: the terminal or the
-    /// launcher, whichever was picked last.
-    public var isHome: Bool { self == .terminal || self == .launcher }
+    /// A tab the island opens on when nothing new happened elsewhere: the terminal, the
+    /// launcher or Features, whichever was picked last.
+    public var isHome: Bool { self == .terminal || self == .launcher || self == .features }
 }
 
 /// Where a feature is: a tab on either side of the camera, inside the Features tab, or off.
