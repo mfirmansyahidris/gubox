@@ -71,7 +71,9 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// The terminal or the launcher, whichever the user picked last.
     private static let homeTabKey = "island.homeTab"
     /// Room around the island so the light along its sides and bottom is not cut off.
-    private let margin: CGFloat = 16
+    /// Clear room round the island in its window: the light's glow, and the island's
+    /// spring going past its size, are drawn there.
+    private let margin: CGFloat = 40
 
     init(settings: IslandSettings) {
         self.settings = settings
@@ -282,16 +284,25 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var notchRadius: CGFloat { settings.bottomRadius }
     private var openRadius: CGFloat { max(settings.bottomRadius * 1.6, 14) }
 
-    /// Square top corners (they meet the screen edge), rounded bottom ones.
+    /// The curved top corners' size: none when they are square.
+    private var ear: CGFloat { settings.curvedTop ? IslandLight.ear : 0 }
+
+    /// Rounded bottom corners; top corners that meet the screen edge square, or curve out
+    /// into it as the notch's do. Always the same elements, so shapes morph into each other.
     private func path(_ rect: NSRect, radius: CGFloat) -> CGPath {
-        let r = min(radius, rect.height / 2, rect.width / 2)
+        // Up to the full height, so a shape as tall as its radius is a half circle.
+        let r = min(radius, rect.height, rect.width / 2)
+        let e = IslandLight.earSize(ear, height: rect.height, radius: r)
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.move(to: CGPoint(x: rect.minX - e, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.maxX + e, y: rect.maxY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.maxY - e), control: CGPoint(x: rect.maxX, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY + r))
         path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX - r, y: rect.minY), radius: r)
         path.addLine(to: CGPoint(x: rect.minX + r, y: rect.minY))
         path.addArc(tangent1End: CGPoint(x: rect.minX, y: rect.minY), tangent2End: CGPoint(x: rect.minX, y: rect.minY + r), radius: r)
+        path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY - e))
+        path.addQuadCurve(to: CGPoint(x: rect.minX - e, y: rect.maxY), control: CGPoint(x: rect.minX, y: rect.maxY))
         path.closeSubpath()
         return path
     }
@@ -372,12 +383,23 @@ final class IslandController: NSObject, NSWindowDelegate {
         setContent(alpha: 0, duration: 0)
         panel.alphaValue = 1
         panel.contentView?.layer?.sublayerTransform = CATransform3DIdentity
+        // Zoom starts as a small half circle under the top edge, in place before the
+        // window shows: its first frame on screen is never the whole island.
+        if animation == .zoom, !reduceMotion {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            shape?.path = path(seedShape, radius: seedRadius)
+            // The light grows from the same start as the shape.
+            light?.place(seedShape, radius: seedRadius)
+            CATransaction.commit()
+            CATransaction.flush()
+        }
         // Opened by a click while the hint lights the notch: carry on from that light
         // instead of starting the light's intro again.
         let litByHint = hinting
         if !litByHint { light?.hide() }
         // The colour shows once the light has run round the notch (grow), or at once.
-        let lightFirst = animation == .grow && settings.lightEnabled && !reduceMotion
+        let lightFirst = (animation == .grow || animation == .zoom) && settings.lightEnabled && !reduceMotion
         if litByHint {
             fadeShape(to: 1, duration: 0.15)
         } else {
@@ -398,7 +420,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         let id = openingID
         let landing: TimeInterval = switch animation {
         case .grow: (litByHint ? 0 : 0.35) + 0.16 + 0.4
-        case .slide: 0.4
+        case .zoom: (litByHint ? 0 : 0.35) + 0.4
         case .fade: 0.25
         }
         after(landing) { [weak self] in self?.openingSettled(id) }
@@ -420,20 +442,29 @@ final class IslandController: NSObject, NSWindowDelegate {
                     self.after(0.18) { self.setContent(alpha: 1, duration: 0.15) }
                 }
             }
-        case .slide:
-            shape?.path = path(fullShape, radius: openRadius)
-            light?.place(fullShape, radius: openRadius)
-            animateTransform(from: slidUp, to: CATransform3DIdentity, duration: 0, spring: true)
-            lightSweep(on: fullShape, duration: 0.5)
-            after(0.2) { self.setContent(alpha: 1, duration: 0.15) }
+        case .zoom:
+            // Light round the start shape (the notch) first, as Grow does; then it springs
+            // open to the whole island with the whole edge lit, uncovering what is inside,
+            // which stays in place and shows as it lands. The light fades once it has
+            // settled.
+            shape?.path = path(seedShape, radius: seedRadius)
+            lightIntro(on: seedShape, radius: seedRadius, skip: litByHint) { [weak self] in
+                guard let self, self.isOpen else { return }
+                self.light?.lightWholeEdge()
+                if lightFirst, !litByHint { self.fadeShape(to: 1, duration: 0.2) }
+                self.morph(to: self.fullShape, radius: self.openRadius, duration: 0, spring: true)
+                self.after(0.22) { self.setContent(alpha: 1, duration: 0.15) }
+                self.after(Self.springSettles) {
+                    guard self.isOpen, self.openingID == id else { return }
+                    self.light?.fade(to: 0, duration: 0.35)
+                }
+            }
         case .fade:
+            // Reduce Motion: the island only fades in.
             shape?.path = path(fullShape, radius: openRadius)
             light?.place(fullShape, radius: openRadius)
             panel.alphaValue = 0
             NSAnimationContext.runAnimationGroup { $0.duration = 0.2 * self.pace; panel.animator().alphaValue = 1 }
-            if !reduceMotion {
-                animateTransform(from: shrunk, to: CATransform3DIdentity, duration: 0, spring: true)
-            }
             setContent(alpha: 1, duration: 0.2)
             lightSweep(on: fullShape, duration: 0.45)
         }
@@ -454,16 +485,18 @@ final class IslandController: NSObject, NSWindowDelegate {
         if !wasOpening { light?.place(fullShape, radius: openRadius) }
         setContent(alpha: 0, duration: 0.1)
 
-        if wasOpening, animation == .grow {
-            // Left before it landed: straight back to the notch from where it is, without
+        if wasOpening, animation == .grow || animation == .zoom {
+            // Left before it landed: straight back to the start from where it is, without
             // widening first; then the colour fades and the light goes back in.
+            let start = animation == .zoom ? seedShape : notchShape
+            let startRadius = animation == .zoom ? seedRadius : notchRadius
             light?.lightWholeEdge()
-            morph(to: notchShape, radius: notchRadius, duration: 0.18, spring: false) { [weak self] in
+            morph(to: start, radius: startRadius, duration: 0.18, spring: false) { [weak self] in
                 guard let self, !self.isOpen else { return }
                 let lightLast = self.settings.lightEnabled && !self.reduceMotion
                 self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.15 : 0) {
                     guard !self.isOpen else { return }
-                    self.lightIntro(on: self.notchShape, radius: self.notchRadius, reverse: true) {
+                    self.lightIntro(on: start, radius: startRadius, reverse: true) {
                         self.finishClosing()
                     }
                 }
@@ -490,19 +523,23 @@ final class IslandController: NSObject, NSWindowDelegate {
                     }
                 }
             }
-        case .slide:
-            lightSweep(on: fullShape, reverse: true, duration: 0.3)
-            after(0.1) {
-                guard !self.isOpen else { return }
-                self.animateTransform(from: CATransform3DIdentity, to: self.slidUp, duration: 0.25, spring: false) {
-                    self.finishClosing()
+        case .zoom:
+            // Opening in reverse: the light runs back up as the island shrinks into its
+            // start, then the colour fades and the light goes back in round it.
+            lightSweep(on: fullShape, reverse: true, duration: 0.22)
+            morph(to: seedShape, radius: seedRadius, duration: 0.24, spring: false) { [weak self] in
+                guard let self, !self.isOpen else { return }
+                if self.settings.lightEnabled, !self.reduceMotion { self.light?.lightWholeEdge() }
+                let lightLast = self.settings.lightEnabled && !self.reduceMotion
+                self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.18 : 0) {
+                    guard !self.isOpen else { return }
+                    self.lightIntro(on: self.seedShape, radius: self.seedRadius, reverse: true) {
+                        self.finishClosing()
+                    }
                 }
             }
         case .fade:
             lightSweep(on: fullShape, reverse: true, duration: 0.2)
-            if !reduceMotion {
-                animateTransform(from: CATransform3DIdentity, to: shrunk, duration: 0.2, spring: false)
-            }
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.2 * self.pace; panel?.animator().alphaValue = 0 }) {
                 MainActor.assumeIsolated { self.finishClosing() }
             }
@@ -524,45 +561,17 @@ final class IslandController: NSObject, NSWindowDelegate {
         }
     }
 
-    // MARK: Transforms for slide and fade
+    // MARK: Zoom's start
 
-    /// Everything moved up off the screen.
-    private var slidUp: CATransform3D {
-        CATransform3DMakeTranslation(0, canvas.height + margin, 0)
+    /// Zoom's start and end: the notch, or a small half circle hanging from the top
+    /// edge, centred on the notch.
+    private var seedShape: NSRect {
+        guard settings.zoomStart == .dot else { return notchShape }
+        let radius: CGFloat = 12
+        return NSRect(x: canvas.width / 2 - radius, y: canvas.height - radius, width: 2 * radius, height: radius)
     }
 
-    /// Slightly smaller, around the top centre.
-    private var shrunk: CATransform3D {
-        let centre = margin + canvas.width / 2
-        let top = margin + canvas.height
-        var transform = CATransform3DMakeTranslation(centre, top, 0)
-        transform = CATransform3DScale(transform, 0.92, 0.92, 1)
-        return CATransform3DTranslate(transform, -centre, -top, 0)
-    }
-
-    private func animateTransform(from: CATransform3D, to: CATransform3D, duration: CFTimeInterval, spring: Bool,
-                                  completion: (@MainActor () -> Void)? = nil) {
-        guard let layer = panel?.contentView?.layer else { completion?(); return }
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion?() } }
-        let animation: CABasicAnimation
-        if spring {
-            let springAnimation = CASpringAnimation(keyPath: "sublayerTransform")
-            springAnimation.stiffness = 260 / (pace * pace)
-            springAnimation.damping = 24 / pace
-            springAnimation.duration = springAnimation.settlingDuration
-            animation = springAnimation
-        } else {
-            animation = CABasicAnimation(keyPath: "sublayerTransform")
-            animation.duration = duration * pace
-            animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 1, 1)
-        }
-        animation.fromValue = NSValue(caTransform3D: from)
-        animation.toValue = NSValue(caTransform3D: to)
-        layer.sublayerTransform = to
-        layer.add(animation, forKey: "move")
-        CATransaction.commit()
-    }
+    private var seedRadius: CGFloat { settings.zoomStart == .dot ? seedShape.height : notchRadius }
 
     /// Fades the island's shape (its colour) to `opacity`; at once when `duration` is 0.
     private func fadeShape(to opacity: Float, duration: CFTimeInterval,
@@ -595,6 +604,14 @@ final class IslandController: NSObject, NSWindowDelegate {
             body?.animator().alphaValue = alpha
         }
     }
+
+    /// How long the shape's spring takes to come to rest, at a pace of 1.
+    private static let springSettles: TimeInterval = {
+        let spring = CASpringAnimation(keyPath: "path")
+        spring.stiffness = 260
+        spring.damping = 22
+        return spring.settlingDuration
+    }()
 
     private func after(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds * pace) {
@@ -642,6 +659,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     private func makeHitWindow(_ rect: NSRect) -> (window: NSPanel, view: NotchHoverView) {
         let hit = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         hit.level = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 1)
+        hit.animationBehavior = .none
         hit.backgroundColor = .clear
         hit.isOpaque = false
         hit.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
@@ -754,7 +772,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         let height = notch.height + gap + (tabs.isEmpty ? 24 : content) + bottomPadding
         normalSize = NSSize(width: width, height: height)
         islandSize = normalSize
-        canvas = NSSize(width: width, height: max(height, featuresSize.height))
+        // Room on each side for the curved top corners.
+        canvas = NSSize(width: width + 2 * IslandLight.ear, height: max(height, featuresSize.height))
 
         let windowSize = NSSize(width: canvas.width + 2 * margin, height: canvas.height + margin)
         let origin = NSPoint(x: screen.frame.midX - windowSize.width / 2, y: screen.frame.maxY - windowSize.height)
@@ -764,6 +783,8 @@ final class IslandController: NSObject, NSWindowDelegate {
             backing: .buffered, defer: false
         )
         panel.level = .statusBar
+        // No system appear animation: it moves the window up into place as it shows.
+        panel.animationBehavior = .none
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
@@ -776,7 +797,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         root.wantsLayer = true
 
         // The island: a coloured view clipped by the animated shape.
-        let island = NSView(frame: NSRect(origin: NSPoint(x: margin, y: margin), size: canvas))
+        // As big as the window, so the shape can spring past its size without being cut
+        // square at the edges; its coordinates still start where the island's room does.
+        let island = NSView(frame: root.bounds)
+        island.setBoundsOrigin(NSPoint(x: -margin, y: -margin))
         island.wantsLayer = true
         island.layer?.backgroundColor = settings.color.nsColor.cgColor
         let shape = CAShapeLayer()
@@ -814,7 +838,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         root.addSubview(island)
 
         // The light sits above the island, unclipped.
-        let light = IslandLight(settings: settings, frame: island.frame)
+        let light = IslandLight(settings: settings, frame: NSRect(origin: NSPoint(x: margin, y: margin), size: canvas))
         root.layer?.addSublayer(light.layer)
         self.light = light
 
@@ -1202,6 +1226,7 @@ final class LivePill: NSPanel {
         let frame = NSRect(x: notch.minX - Self.wing, y: notch.minY, width: notch.width + 2 * Self.wing, height: notch.height)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .statusBar
+        animationBehavior = .none
         backgroundColor = .clear
         isOpaque = false
         hasShadow = false

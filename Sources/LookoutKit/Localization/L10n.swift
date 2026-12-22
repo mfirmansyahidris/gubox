@@ -74,8 +74,12 @@ public enum L10n {
         public static var animation: String { tr("island.animation") }
         public static var animationStyle: String { tr("island.animation.style") }
         public static var animationGrow: String { tr("island.animation.grow") }
-        public static var animationSlide: String { tr("island.animation.slide") }
         public static var animationFade: String { tr("island.animation.fade") }
+        public static var animationZoom: String { tr("island.animation.zoom") }
+        public static var zoomStart: String { tr("island.zoomStart") }
+        public static var zoomStartNotch: String { tr("island.zoomStart.notch") }
+        public static var zoomStartDot: String { tr("island.zoomStart.dot") }
+        public static var curvedTop: String { tr("island.curvedTop") }
         public static var animationCaption: String { tr("island.animation.caption") }
         public static var light: String { tr("island.light") }
         public static var lightEnabled: String { tr("island.light.enabled") }

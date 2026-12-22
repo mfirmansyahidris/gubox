@@ -4,18 +4,38 @@ import Foundation
 public enum IslandAnimation: String, CaseIterable, Identifiable, Sendable {
     /// The notch widens, then drops down with a spring.
     case grow
-    /// The whole island slides down from behind the menu bar.
-    case slide
-    /// The island fades in while growing slightly.
+    /// The island grows out of the notch's shape (or a small half circle) with a spring.
+    case zoom
+    /// The island only fades in: for Reduce Motion, never offered as a choice.
     case fade
+
+    public var id: String { rawValue }
+
+    /// The animations to pick from.
+    public static let choices: [IslandAnimation] = [.grow, .zoom]
+
+    public var title: String {
+        switch self {
+        case .grow: L10n.Island.animationGrow
+        case .zoom: L10n.Island.animationZoom
+        case .fade: L10n.Island.animationFade
+        }
+    }
+}
+
+/// The shape Zoom grows out of and shrinks back into.
+public enum IslandZoomStart: String, CaseIterable, Identifiable, Sendable {
+    /// The notch's own shape.
+    case notch
+    /// A small half circle under the top edge.
+    case dot
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .grow: L10n.Island.animationGrow
-        case .slide: L10n.Island.animationSlide
-        case .fade: L10n.Island.animationFade
+        case .notch: L10n.Island.zoomStartNotch
+        case .dot: L10n.Island.zoomStartDot
         }
     }
 }
@@ -353,10 +373,13 @@ public struct IslandSettings: Equatable, Sendable {
 
     // Animation and light.
     public var openAnimation: IslandAnimation = .grow
+    public var zoomStart: IslandZoomStart = .notch
     /// How long opening, closing and the light take, against the default: 0.5 twice as
     /// fast, 2 twice as slow.
     public var animationPace: Double = 1
     public var lightEnabled = true
+    /// The top corners curve outwards into the screen's edge, as the notch's do.
+    public var curvedTop = true
     public var lightStyle: IslandLightStyle = .split
     public var lightColor: IslandLightColor = .white
     public var lightCustomColor: HexColor = HexColor(hex: "#0A84FF")!
@@ -396,7 +419,7 @@ public struct IslandSettings: Equatable, Sendable {
     public static let heightRange: ClosedRange<Double> = 24...60
     public static let windowWidthRange: ClosedRange<Double> = 520...1200
     public static let windowHeightRange: ClosedRange<Double> = 160...600
-    public static let animationPaceRange: ClosedRange<Double> = 0.5...2
+    public static let animationPaceRange: ClosedRange<Double> = 0.5...3
     public static let featuresColumnsRange: ClosedRange<Int> = 3...10
     public static let defaultKeepAwakeMinutes = [15, 30, 60, 120]
     public static let defaultTimerMinutes = [1, 5, 10, 15, 25, 30, 45, 60]
@@ -421,6 +444,7 @@ public struct IslandSettings: Equatable, Sendable {
         static let windowWidth = "settings.island.window.width"
         static let windowHeight = "settings.island.window.height"
         static let animation = "settings.island.animation"
+        static let zoomStart = "settings.island.animation.zoomStart"
         static let animationPace = "settings.island.animation.pace"
         static let featuresColumns = "settings.island.features.columns"
         static let shelfMode = "settings.island.shelf.mode"
@@ -428,6 +452,7 @@ public struct IslandSettings: Equatable, Sendable {
         static let timerMinutes = "settings.island.timer.minutes"
         static let mirrorCamera = "settings.island.mirror.camera"
         static let lightEnabled = "settings.island.light.enabled"
+        static let curvedTop = "settings.island.curvedTop"
         static let lightStyle = "settings.island.light.style"
         static let lightColor = "settings.island.light.color"
         static let lightCustomColor = "settings.island.light.customColor"
@@ -459,11 +484,17 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = defaults.string(forKey: Keys.color).flatMap(HexColor.init(hex:)) { settings.color = value }
         if let value = double(Keys.windowWidth) { settings.windowWidth = value.clamped(to: windowWidthRange) }
         if let value = double(Keys.windowHeight) { settings.windowHeight = value.clamped(to: windowHeightRange) }
-        if let value = defaults.string(forKey: Keys.animation).flatMap(IslandAnimation.init(rawValue:)) {
+        // One no longer offered (slide, fade) leaves the default.
+        if let value = defaults.string(forKey: Keys.animation).flatMap(IslandAnimation.init(rawValue:)),
+           IslandAnimation.choices.contains(value) {
             settings.openAnimation = value
+        }
+        if let value = defaults.string(forKey: Keys.zoomStart).flatMap(IslandZoomStart.init(rawValue:)) {
+            settings.zoomStart = value
         }
         if let value = double(Keys.animationPace) { settings.animationPace = value.clamped(to: animationPaceRange) }
         if let value = bool(Keys.lightEnabled) { settings.lightEnabled = value }
+        if let value = bool(Keys.curvedTop) { settings.curvedTop = value }
         if let value = defaults.string(forKey: Keys.lightStyle).flatMap(IslandLightStyle.init(rawValue:)) {
             settings.lightStyle = value
         }
@@ -532,8 +563,10 @@ public struct IslandSettings: Equatable, Sendable {
         defaults.set(windowWidth, forKey: Keys.windowWidth)
         defaults.set(windowHeight, forKey: Keys.windowHeight)
         defaults.set(openAnimation.rawValue, forKey: Keys.animation)
+        defaults.set(zoomStart.rawValue, forKey: Keys.zoomStart)
         defaults.set(animationPace, forKey: Keys.animationPace)
         defaults.set(lightEnabled, forKey: Keys.lightEnabled)
+        defaults.set(curvedTop, forKey: Keys.curvedTop)
         defaults.set(lightStyle.rawValue, forKey: Keys.lightStyle)
         defaults.set(lightColor.rawValue, forKey: Keys.lightColor)
         defaults.set(lightCustomColor.hex, forKey: Keys.lightCustomColor)

@@ -25,12 +25,22 @@ final class IslandLight {
 
     /// Room around the island inside the layer, so the lines just outside its edge (and
     /// their glow) are drawn: a layer draws nothing beyond its bounds.
-    private static let pad: CGFloat = 6
+    /// Wide enough for the island's spring going past its size too.
+    private static let pad: CGFloat = 36
+    /// The curved top corners' size, as the island's own shape has them.
+    static let ear: CGFloat = 10
+
+    /// The curved top corner for a shape `height` tall with bottom corners of `radius`:
+    /// smaller on a shape too short for it, so it never meets the bottom corner.
+    static func earSize(_ ear: CGFloat, height: CGFloat, radius: CGFloat) -> CGFloat {
+        min(ear, max(0, height - radius) / 2)
+    }
     /// Shimmer's dim edge, against the full light.
     private static let dimEdge: Float = 0.3
 
     init(settings: IslandSettings, frame: NSRect) {
         style = settings.lightStyle
+        let ear = settings.curvedTop ? IslandLight.ear : 0
         pace = settings.animationPace
         layer.frame = frame.insetBy(dx: -Self.pad, dy: -Self.pad)
         layer.opacity = 0
@@ -40,7 +50,9 @@ final class IslandLight {
         mask.frame = layer.bounds
         layer.mask = mask
 
-        let halves: [(NSRect, CGFloat) -> CGPath] = [{ Self.half($0, $1, side: -1) }, { Self.half($0, $1, side: 1) }]
+        let halves: [(NSRect, CGFloat) -> CGPath] = [
+            { Self.half($0, $1, side: -1, ear: ear) }, { Self.half($0, $1, side: 1, ear: ear) }
+        ]
         let builders: [(path: (NSRect, CGFloat) -> CGPath, isGlint: Bool)] = switch style {
         case .split, .orbit: halves.map { ($0, false) }
         case .shimmer: halves.map { ($0, false) } + halves.map { ($0, true) }
@@ -158,7 +170,7 @@ final class IslandLight {
         CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion?() } }
         for line in lines {
             let layer = line.layer
-            layer.removeAllAnimations()
+            Self.stopAll(but: "morph", on: layer)
             layer.strokeStart = 0
             layer.strokeEnd = 1
             switch style {
@@ -199,10 +211,10 @@ final class IslandLight {
             let layer = line.layer
             if style == .orbit {
                 if let phase = layer.presentation()?.lineDashPhase { layer.lineDashPhase = phase }
-                layer.removeAllAnimations()
+                Self.stopAll(but: "morph", on: layer)
                 continue
             }
-            layer.removeAllAnimations()
+            Self.stopAll(but: "morph", on: layer)
             layer.lineDashPattern = nil
             layer.strokeStart = 0
             layer.strokeEnd = 1
@@ -237,6 +249,14 @@ final class IslandLight {
         }
     }
 
+    /// Stops a line's animations except `key`: the island's shape growing ("morph") keeps
+    /// carrying the line while the light runs along it.
+    private static func stopAll(but key: String, on layer: CALayer) {
+        for other in layer.animationKeys() ?? [] where other != key {
+            layer.removeAnimation(forKey: other)
+        }
+    }
+
     private func animate(_ line: CAShapeLayer, _ keyPath: String, from: CGFloat, to: CGFloat, duration: CFTimeInterval) {
         let animation = CABasicAnimation(keyPath: keyPath)
         animation.fromValue = from
@@ -253,12 +273,15 @@ final class IslandLight {
 
     /// One side's half: from the top of the side down, round the corner and along the
     /// bottom to the bottom centre. `side` -1 left, 1 right.
-    static func half(_ island: NSRect, _ radius: CGFloat, side: CGFloat) -> CGPath {
+    static func half(_ island: NSRect, _ radius: CGFloat, side: CGFloat, ear: CGFloat = 0) -> CGPath {
         let rect = island.insetBy(dx: -outset, dy: -outset)
         let r = cornerRadius(rect, radius)
         let edge = side < 0 ? rect.minX : rect.maxX
+        let e = earSize(ear, height: island.height, radius: min(radius, island.height, island.width / 2))
         let path = CGMutablePath()
-        path.move(to: CGPoint(x: edge, y: rect.maxY))
+        // From the screen's edge, round the curved top corner (none when `ear` is 0).
+        path.move(to: CGPoint(x: edge + side * e, y: island.maxY))
+        path.addQuadCurve(to: CGPoint(x: edge, y: island.maxY - e), control: CGPoint(x: edge, y: island.maxY))
         path.addLine(to: CGPoint(x: edge, y: rect.minY + r))
         path.addArc(tangent1End: CGPoint(x: edge, y: rect.minY), tangent2End: CGPoint(x: edge - side * r, y: rect.minY), radius: r)
         path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
@@ -276,6 +299,6 @@ final class IslandLight {
     }
 
     private static func cornerRadius(_ rect: NSRect, _ radius: CGFloat) -> CGFloat {
-        min(radius + outset, rect.height / 2, rect.width / 2)
+        min(radius + outset, rect.height, rect.width / 2)
     }
 }

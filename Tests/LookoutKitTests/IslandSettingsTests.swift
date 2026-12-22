@@ -84,8 +84,10 @@ struct IslandSettingsTests {
         settings.notchHeight = 36
         settings.bottomRadius = 12
         settings.color = HexColor(hex: "#8C1214")!
-        settings.openAnimation = .slide
+        settings.openAnimation = .zoom
+        settings.zoomStart = .dot
         settings.lightEnabled = false
+        settings.curvedTop = false
         settings.lightStyle = .shimmer
         settings.lightColor = .custom
         settings.lightWidth = 2

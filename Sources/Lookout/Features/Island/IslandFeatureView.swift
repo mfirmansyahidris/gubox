@@ -131,6 +131,7 @@ private struct IslandAppearanceForm: View {
                     title: L10n.Island.bottomRadius, value: $settings.island.bottomRadius,
                     range: IslandSettings.radiusRange, step: 1, text: L10n.Island.points
                 )
+                Toggle(L10n.Island.curvedTop, isOn: $settings.island.curvedTop)
                 HStack {
                     ColorPicker(L10n.Island.color, selection: color(\.color), supportsOpacity: false)
                     Button(L10n.Island.resetColor) { settings.island.color = .black }
@@ -161,7 +162,12 @@ private struct IslandAppearanceForm: View {
 
             Section {
                 Picker(L10n.Island.animationStyle, selection: $settings.island.openAnimation) {
-                    ForEach(IslandAnimation.allCases) { Text($0.title).tag($0) }
+                    ForEach(IslandAnimation.choices) { Text($0.title).tag($0) }
+                }
+                if settings.island.openAnimation == .zoom {
+                    Picker(L10n.Island.zoomStart, selection: $settings.island.zoomStart) {
+                        ForEach(IslandZoomStart.allCases) { Text($0.title).tag($0) }
+                    }
                 }
                 SliderRow(
                     title: L10n.Island.animationPace, value: $settings.island.animationPace,

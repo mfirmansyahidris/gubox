@@ -278,8 +278,12 @@
 "island.animation" = "Animation";
 "island.animation.style" = "Open and close";
 "island.animation.grow" = "Grow from the notch";
-"island.animation.slide" = "Slide down";
 "island.animation.fade" = "Fade";
+"island.animation.zoom" = "Zoom";
+"island.zoomStart" = "Zoom starts from";
+"island.zoomStart.notch" = "The notch";
+"island.zoomStart.dot" = "A small half circle";
+"island.curvedTop" = "Curved top corners";
 "island.animation.caption" = "Closing plays the same animation in reverse. With Reduce Motion on, the island only fades.";
 "island.light" = "Light effect";
 "island.light.enabled" = "Light along the edge";
