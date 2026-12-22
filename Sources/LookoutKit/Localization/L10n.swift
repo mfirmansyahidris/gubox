@@ -55,6 +55,67 @@ public enum L10n {
         public static var accessSteps: String { tr("scroll.access.steps") }
     }
 
+    /// Battery, heat, CPU, memory and disk alerts on the notch.
+    public enum Alerts {
+        public static var page: String { tr("alerts.page") }
+        public static var display: String { tr("alerts.display") }
+        public static var displayCaption: String { tr("alerts.display.caption") }
+        public static var showAs: String { tr("alerts.showAs") }
+        public static var stylePill: String { tr("alerts.style.pill") }
+        public static var styleCard: String { tr("alerts.style.card") }
+        public static var lightEdge: String { tr("alerts.lightEdge") }
+        public static var showFor: String { tr("alerts.showFor") }
+        public static func seconds(_ value: Int) -> String { tr("alerts.seconds", value) }
+        public static func percent(_ value: Int) -> String { tr("alerts.percent", value) }
+        public static func gigabytes(_ value: Int) -> String { tr("alerts.gigabytes", value) }
+        public static var battery: String { tr("alerts.battery") }
+        public static var timerSection: String { tr("alerts.timer.section") }
+        public static var timerDone: String { tr("alerts.timer.done") }
+        public static var timerCaption: String { tr("alerts.timer.caption") }
+        public static var timerRepeat: String { tr("alerts.timer.repeat") }
+        public static var dismiss: String { tr("alerts.dismiss") }
+        public static var timesUp: String { tr("alerts.timesUp") }
+        public static var batteryLow: String { tr("alerts.batteryLow") }
+        public static var batteryLowCaption: String { tr("alerts.batteryLow.caption") }
+        public static var levels: String { tr("alerts.levels") }
+        public static var addLevel: String { tr("alerts.addLevel") }
+        public static var removeLevel: String { tr("alerts.removeLevel") }
+        public static var charger: String { tr("alerts.charger") }
+        public static var chargerCaption: String { tr("alerts.charger.caption") }
+        public static var charged: String { tr("alerts.charged") }
+        public static var chargedCaption: String { tr("alerts.charged.caption") }
+        public static var system: String { tr("alerts.system") }
+        public static var hot: String { tr("alerts.hot") }
+        public static var hotCaption: String { tr("alerts.hot.caption") }
+        public static var cpu: String { tr("alerts.cpu") }
+        public static func cpuCaption(_ percent: Int) -> String { tr("alerts.cpu.caption", percent) }
+        public static var cpuThreshold: String { tr("alerts.cpu.threshold") }
+        public static var memory: String { tr("alerts.memory") }
+        public static var memoryCaption: String { tr("alerts.memory.caption") }
+        public static var disk: String { tr("alerts.disk") }
+        public static func diskCaption(_ gigabytes: Int) -> String { tr("alerts.disk.caption", gigabytes) }
+        public static var diskThreshold: String { tr("alerts.disk.threshold") }
+
+        // What the alerts themselves say.
+        public static var charging: String { tr("alerts.charging") }
+        public static var onBattery: String { tr("alerts.onBattery") }
+        public static func timeLeft(_ time: String) -> String { tr("alerts.timeLeft", time) }
+        public static func fullIn(_ time: String) -> String { tr("alerts.fullIn", time) }
+        public static var fullyCharged: String { tr("alerts.fullyCharged") }
+        public static var hotValue: String { tr("alerts.hot.value") }
+        public static var hotSerious: String { tr("alerts.hot.serious") }
+        public static var hotCritical: String { tr("alerts.hot.critical") }
+        public static func cpuApp(_ app: String) -> String { tr("alerts.cpu.app", app) }
+        public static var cpuNoApp: String { tr("alerts.cpu.noApp") }
+        public static var memoryValue: String { tr("alerts.memory.value") }
+        public static var memoryDetail: String { tr("alerts.memory.detail") }
+        public static func diskFree(_ volume: String) -> String { tr("alerts.disk.free", volume) }
+        public static func hoursMinutes(_ hours: Int, _ minutes: Int) -> String { tr("alerts.hoursMinutes", hours, minutes) }
+        public static func minutes(_ value: Int) -> String { tr("alerts.minutes", value) }
+        public static func compactHoursMinutes(_ hours: Int, _ minutes: Int) -> String { tr("alerts.compactHoursMinutes", hours, minutes) }
+        public static func compactMinutes(_ value: Int) -> String { tr("alerts.compactMinutes", value) }
+    }
+
     public enum Island {
         public static var pageAppearance: String { tr("island.page.appearance") }
         public static var pageContent: String { tr("island.page.content") }
@@ -151,7 +212,6 @@ public enum L10n {
         public static var buttonTimerCaption: String { tr("island.button.timer.caption") }
         public static var buttonStopwatchCaption: String { tr("island.button.stopwatch.caption") }
         public static var buttonClockCaption: String { tr("island.button.clock.caption") }
-        public static var tabLauncher: String { tr("island.tab.launcher") }
         public static var tabSnippets: String { tr("island.tab.snippets") }
         public static var tabScreenshots: String { tr("island.tab.screenshots") }
         public static var tabAgenda: String { tr("island.tab.agenda") }
@@ -161,7 +221,6 @@ public enum L10n {
         public static var tabShelfCaption: String { tr("island.tab.shelf.caption") }
         public static var tabNoteCaption: String { tr("island.tab.note.caption") }
         public static var tabClipboardCaption: String { tr("island.tab.clipboard.caption") }
-        public static var tabLauncherCaption: String { tr("island.tab.launcher.caption") }
         public static var tabSnippetsCaption: String { tr("island.tab.snippets.caption") }
         public static var tabScreenshotsCaption: String { tr("island.tab.screenshots.caption") }
         public static var tabAgendaCaption: String { tr("island.tab.agenda.caption") }
@@ -177,8 +236,19 @@ public enum L10n {
         public static var timesAdd: String { tr("island.times.add") }
         public static var timesField: String { tr("island.times.field") }
         public static func timesCaption(_ count: Int) -> String { tr("island.times.caption", count) }
+        public static func timerTimesCaption(_ count: Int) -> String { tr("island.times.timer.caption", count) }
+        public static var timesAmount: String { tr("island.times.amount") }
+        public static var timesUnit: String { tr("island.times.unit") }
+        public static var unitSeconds: String { tr("island.unit.seconds") }
+        public static var unitMinutes: String { tr("island.unit.minutes") }
+        public static var unitHours: String { tr("island.unit.hours") }
+        public static func secondsShort(_ value: Int) -> String { tr("island.seconds.short", value) }
         public static var noTabs: String { tr("island.noTabs") }
         public static var shelfEmpty: String { tr("island.shelf.empty") }
+        public static var shelfPinned: String { tr("island.shelf.pinned") }
+        public static var shelfLoose: String { tr("island.shelf.loose") }
+        public static var shelfPin: String { tr("island.shelf.pin") }
+        public static var shelfUnpin: String { tr("island.shelf.unpin") }
         public static var clear: String { tr("island.clear") }
         public static var tabFeatures: String { tr("island.tab.features") }
         public static var tabFeaturesCaption: String { tr("island.tab.features.caption") }
@@ -231,7 +301,6 @@ public enum L10n {
         public static var remove: String { tr("island.remove") }
         public static var notePlaceholder: String { tr("island.note.placeholder") }
         public static var clipboardEmpty: String { tr("island.clipboard.empty") }
-        public static var launcherEmpty: String { tr("island.launcher.empty") }
         public static var snippetsEmpty: String { tr("island.snippets.empty") }
         public static var snippetsAdd: String { tr("island.snippets.add") }
         public static var copied: String { tr("island.copied") }

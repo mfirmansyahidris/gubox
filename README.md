@@ -13,7 +13,7 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for Lookout Scroll only |
 | Disk wear | Planned    | SSD health, per-app disk activity and daily swap writes               |
-| Island   | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, launcher, snippets and Features (keep awake, timer, stopwatch) |
+| Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch) |
 
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
@@ -73,44 +73,48 @@ pane. Run it from `/Applications` (`make install`): macOS does not keep the
 permission for apps run from `build/`, and an ad-hoc signed build needs access
 again after every rebuild.
 
-### Island
+### Notch
 
-Lookout Island grows out of the notch. It opens on a click on the notch (or, as a
+Lookout Notch grows out of the notch. It opens on a click on the notch (or, as a
 setting, when the pointer rests on it) and with ⌃`, and closes when you click
 elsewhere. With the click trigger, the edge of the notch lights while the pointer is
 on it, and only then does the notch take clicks; otherwise clicks reach the menu bar.
 
-Tabs show as icons beside the camera, packed against the island's left and right
-edges; the chosen tab fills the island below the notch, and ⌘1 to ⌘9 switch tabs.
+Tabs show as icons beside the camera, packed against the panel's left and right
+edges; the chosen tab fills the panel below the notch, and ⌘1 to ⌘9 switch tabs.
 The terminal tab is the terminal alone.
 
 - **Tabs**: terminal (your login shell, kept running while closed; [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), MIT),
-  quick note, file shelf (drop files on the notch), launcher, snippets and Features
-  are on by default. Clipboard history is off by default, as are the tabs that need a
+  quick note, file shelf, snippets and Features are on by default. Clipboard history is off by default, as are the tabs that need a
   permission, which they ask for only when you press their button: Today (Calendar),
   Reminders, Now playing (control of Music or Spotify) and Screenshots.
-- **Features**: round buttons spread across the island: keep awake (15 min to
+- **Features**: round buttons spread across the panel: keep awake (15 min to
   indefinitely), a timer, a stopwatch, and a button that opens Clock. A button's
   controls open in a circle that grows out of it. A running timer or stopwatch shows
-  beside the notch while the island is closed. Clock's own alarms and timers can't be
+  beside the notch while the panel is closed. Clock's own alarms and timers can't be
   read by other apps.
 - **Which tab opens**: the one where something new happened (a file dropped on the
   notch, a note, a snippet, a timer that ran out) until you pick another; otherwise
-  the terminal or the launcher, whichever you picked last.
+  the terminal or Features, whichever you picked last.
+- **File shelf**: drop files on the notch or the shelf to keep them for a moment and
+  drag them out later. Pinned items stay: they open with a click and can't be dragged
+  out. Apps and folders dropped there are pinned where they are; other files are kept,
+  copied or moved into the shelf, as set. Right-click to pin or unpin.
 
-The Island page has three tabs:
+The Notch page has three tabs:
 
 - **Appearance**: the closed shape (width, height and bottom radius, matched to this
-  Mac's notch by default), the island's colour, the open and close animation (grow
-  from the notch, slide down, or fade; closing plays it in reverse), and the light
+  Mac's notch by default), the panel's colour, the open and close animation (grow
+  from the notch, or zoom out of the notch's shape or a small half circle; closing
+  plays it in reverse), curved top corners, and the light
   along the edge (spread from the camera, run around the notch, bottom edge or
   shimmer; white, rainbow or a colour of your own; thickness).
 - **Content**: which Features buttons and tabs show, their order, the side of the
   camera for each tab icon, and the terminal's font size and scrollback.
-- **Behaviour**: start at login, the island on or off (off: the notch does nothing),
+- **Behaviour**: start at login, the panel on or off (off: the notch does nothing),
   the trigger, the light hint and its delay, closing when focus moves, and ⌃`.
 
-"Try in the notch" on the page opens the real island with the current settings.
+"Try in the notch" on the page opens the real panel with the current settings.
 Only the clipping shape and the light animate; the content keeps its size, so
 opening costs a brief 1–9% of one core. Measured on an M-series Mac: about 10 MB
 before the first opening, about 28 MB with the terminal open.
@@ -125,7 +129,7 @@ own small process, and the dashboard runs only while you use it:
 | `Lookout.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
 | `Lookout Menu Bar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
 | `Lookout Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
-| `Lookout Island.app` (notch island: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
+| `Lookout Notch.app` (notch panel: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
 
 Opening Lookout starts the helpers of the installed features. Closing the dashboard quits it
 entirely; the menu bar item keeps running. Quit in the menu bar panel quits
@@ -143,7 +147,7 @@ you use. Every feature cask depends on the dashboard cask:
 | `lookout` | `Lookout.app` | Dashboard: Home, System, Settings, and the settings page of each installed feature |
 | `lookout-menubar` | `Lookout Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
 | `lookout-scroll` | `Lookout Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
-| `lookout-island` | `Lookout Island.app` | Notch island with buttons and tabs (permissions only for the tabs that need them) |
+| `lookout-notch` | `Lookout Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
 
 ```bash
 brew install --cask mfirmansyahidris/lookout/lookout-menubar
@@ -192,7 +196,7 @@ Sources/
     Resources/            <lang>.lproj/Localizable.strings
   LookoutBar/             Menu bar helper: status item and AppKit panel
   LookoutScroll/          Scroll helper: event tap that flips scrolling per device
-  LookoutIsland/          Island helper: notch windows, animation, light, buttons, tabs
+  LookoutNotch/           Notch helper: notch windows, animation, light, buttons, tabs
   Lookout/                Dashboard app (SwiftUI)
     App/                  Entry point, composition root, dashboard window, installed features
     Navigation/           Sidebar, sections, root split view

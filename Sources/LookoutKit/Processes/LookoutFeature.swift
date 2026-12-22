@@ -22,7 +22,7 @@ public enum LookoutFeature: String, CaseIterable, Sendable {
         switch self {
         case .menuBar: "Lookout Menu Bar"
         case .scroll: "Lookout Scroll"
-        case .island: "Lookout Island"
+        case .island: "Lookout Notch"
         }
     }
 
@@ -31,7 +31,7 @@ public enum LookoutFeature: String, CaseIterable, Sendable {
         switch self {
         case .menuBar: "lookout-menubar"
         case .scroll: "lookout-scroll"
-        case .island: "lookout-island"
+        case .island: "lookout-notch"
         }
     }
 

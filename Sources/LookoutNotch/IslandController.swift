@@ -29,6 +29,9 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var band: TabIconBand?
     private var contentHost: NSView?
     private var pill: LivePill?
+    /// Battery, heat, CPU, memory and disk alerts, and the shape that shows them.
+    private var alertMonitor: AlertMonitor?
+    private var banner: AlertBanner?
     /// Each tab's view, made the first time it shows. Survives rebuilding the panel, so a
     /// settings change keeps the shell session, the note and the shelf.
     private var contents: [IslandTabKind: IslandContent] = [:]
@@ -68,7 +71,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var normalSize = NSSize(width: 760, height: 380)
     /// Room for the island at its largest; the shapes hang from its top centre.
     private var canvas = NSSize(width: 760, height: 380)
-    /// The terminal or the launcher, whichever the user picked last.
+    /// The terminal or Features, whichever the user picked last.
     private static let homeTabKey = "island.homeTab"
     /// Room around the island so the light along its sides and bottom is not cut off.
     /// Clear room round the island in its window: the light's glow, and the island's
@@ -82,12 +85,16 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     func start() {
         actions.onChange = { [weak self] in self?.actionsChanged() }
-        actions.onTimerFinished = { [weak self] in self?.noteActivity(in: .timer) }
+        actions.onTimerFinished = { [weak self] in
+            self?.noteActivity(in: .timer)
+            self?.timerFinished()
+        }
         installHitWindow()
         updateHotKey()
         updateClipboard()
         updateDragWatch()
         applyTimeChoices()
+        updateAlerts()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { _ in
@@ -153,6 +160,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         (contents[.shelf] as? ShelfContent)?.mode = settings.shelfMode
         (contents[.mirror] as? MirrorContent)?.camera = settings.mirrorCamera
         applyTimeChoices()
+        updateAlerts()
+        if settings.alerts != old.alerts || settings.color != old.color || settings.bottomRadius != old.bottomRadius
+            || settings.curvedTop != old.curvedTop || settings.screen != old.screen {
+            dropBanner()
+        }
         if settings.items != old.items || settings.color != old.color || settings.featuresColumns != old.featuresColumns {
             contents[.features]?.didHide()
             contents[.features]?.view.removeFromSuperview()
@@ -175,6 +187,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func screenChanged() {
         installHitWindow()
+        dropBanner()
         if !isOpen {
             pill?.orderOut(nil)
             pill = nil
@@ -204,7 +217,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// The times keep awake and the timer offer, as set in Lookout.
     private func applyTimeChoices() {
         ActionControls.keepAwakeChoices = settings.keepAwakeMinutes
-        ActionControls.timerChoices = settings.timerMinutes
+        ActionControls.timerChoices = settings.timerSeconds
     }
 
     // MARK: Files dragged to the notch
@@ -374,6 +387,8 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     func open() {
         guard !isOpen else { return }
+        banner?.hide()
+        stopChime()
         followPointer()
         guard let screen = activeScreen else { return }
         isOpen = true
@@ -920,7 +935,6 @@ final class IslandController: NSObject, NSWindowDelegate {
             note.onEdit = { [weak self] in self?.noteActivity(in: .note) }
             made = note
         case .clipboard: made = ClipboardContent(watcher: clipboard)
-        case .launcher: made = LauncherContent()
         case .snippets:
             let snippets = SnippetsContent()
             snippets.onAdd = { [weak self] in self?.noteActivity(in: .snippets) }
@@ -938,8 +952,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         return made
     }
 
-    /// The tab to open on: one with something new, else the home tab (the terminal, the
-    /// launcher or Features, whichever was picked last), else the first one.
+    /// The tab to open on: one with something new, else the home tab (the terminal
+    /// or Features, whichever was picked last), else the first one.
     private var openingTab: IslandTabKind? {
         let tabs = settings.visibleTabs
         if let pendingTab, tabs.contains(pendingTab) { return pendingTab }
@@ -1095,6 +1109,8 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     /// The timer or stopwatch beside the notch while the island is closed.
     private func updatePill() {
+        // A pill alert takes the live pill's spot; a card leaves it beside the camera.
+        guard banner?.isShowing != true || settings.alerts.style == .card else { return }
         guard settings.isEnabled, !isOpen, let live = actions.live, let screen = activeScreen else {
             pill?.orderOut(nil)
             refreshMarks()
@@ -1105,6 +1121,113 @@ final class IslandController: NSObject, NSWindowDelegate {
         self.pill = pill
         pill.show(symbol: live.symbol, text: live.text, alert: live.alert)
         refreshMarks()
+    }
+
+    // MARK: Alerts
+
+    /// Watches only while the island and at least one alert are on.
+    private func updateAlerts() {
+        guard settings.isEnabled, settings.alerts.anyOn else {
+            alertMonitor = nil
+            dropBanner()
+            return
+        }
+        if let alertMonitor {
+            alertMonitor.update(settings.alerts)
+        } else {
+            let monitor = AlertMonitor(settings: settings.alerts)
+            monitor.onAlert = { [weak self] alert in self?.showAlert(alert) }
+            alertMonitor = monitor
+        }
+    }
+
+    /// A sample of one kind of alert, from the dashboard, to see how it looks.
+    func previewAlert(_ kind: String) {
+        guard let kind = NotchAlertKind(rawValue: kind) else { return }
+        if kind == .timer {
+            showTimerAlert(length: 300)
+        } else {
+            showAlert(AlertMonitor.sample(kind))
+        }
+    }
+
+    /// The sound played again while the timer's alert waits to be dismissed.
+    private var chime: Timer?
+
+    private func timerFinished() {
+        guard settings.alerts.timer, settings.isEnabled, !isOpen else { return }
+        actions.holdsFinish = true
+        showTimerAlert(length: actions.timerLength)
+    }
+
+    private func showTimerAlert(length: Int) {
+        guard settings.isEnabled, !isOpen else { return }
+        let alert = NotchAlert(symbol: "timer", title: L10n.Alerts.timerDone, value: TimeChoice.label(seconds: length),
+                               detail: L10n.Alerts.timesUp, tone: .warning, short: L10n.Alerts.timerDone,
+                               sticky: true, dismissible: true)
+        showAlert(alert)
+        chime?.invalidate()
+        guard settings.alerts.timerRepeat else { return }
+        chimeRings = 0
+        let timer = Timer(timeInterval: 4, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.ring() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        chime = timer
+    }
+
+    /// Rings again while the alert shows, for up to a minute.
+    private var chimeRings = 0
+
+    private func ring() {
+        chimeRings += 1
+        guard banner?.isShowing == true, chimeRings <= 15 else {
+            stopChime()
+            return
+        }
+        NSSound(named: "Glass")?.play()
+    }
+
+    private func stopChime() {
+        chime?.invalidate()
+        chime = nil
+    }
+
+    private func dropBanner() {
+        banner?.orderOut(nil)
+        banner = nil
+    }
+
+    /// Alerts wait while the island is open: it is in the way, and the user is there.
+    private func showAlert(_ alert: NotchAlert) {
+        guard settings.isEnabled, !isOpen, let screen = activeScreen else { return }
+        let notch = NotchGeometry.frame(for: settings, on: screen)
+        let banner = self.banner ?? AlertBanner(
+            notch: notch, style: settings.alerts.style, color: settings.color.nsColor,
+            radius: notchRadius, ear: ear, lightEdge: settings.alerts.lightEdge)
+        // Another alert in its place, or the panel opening, lets "0:00" go as usual.
+        if alert.symbol != "timer" { actions.holdsFinish = false }
+        banner.onClick = { [weak self] in
+            self?.stopChime()
+            self?.actions.holdsFinish = false
+            self?.open()
+        }
+        banner.onDismiss = { [weak self] in
+            self?.stopChime()
+            // The timer's alert takes "0:00" with it.
+            if alert.symbol == "timer" { self?.actions.clearFinishedTimer() }
+        }
+        self.banner = banner
+        banner.show(alert, seconds: settings.alerts.seconds)
+        if settings.alerts.style == .pill {
+            // The live pill sits on the same spot; it comes back when the alert has gone.
+            pill?.orderOut(nil)
+        } else {
+            // The card hangs below; the timer stays beside the camera, above the card.
+            updatePill()
+            if pill?.isVisible == true { pill?.orderFrontRegardless() }
+        }
+        banner.onHidden = { [weak self] in self?.updatePill() }
     }
 
     // MARK: NSWindowDelegate

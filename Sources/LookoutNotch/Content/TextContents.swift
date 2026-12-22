@@ -146,11 +146,8 @@ private final class TextList {
 
 /// Lays out an optional header line over a list or message that fills the rest.
 @MainActor
-private func listLayout(caption: String, button: NSButton?, list: NSView, message: NSView, in view: NSView) {
-    let label = IslandUI.label(caption, size: 11, color: IslandUI.secondary)
-    let header = NSStackView(views: [label, NSView()] + (button.map { [$0] } ?? []))
-    header.orientation = .horizontal
-    header.translatesAutoresizingMaskIntoConstraints = false
+private func listLayout(title: String, button: NSButton?, list: NSView, message: NSView, in view: NSView) {
+    let header = tabHeader(title, button: button)
     list.translatesAutoresizingMaskIntoConstraints = false
     message.translatesAutoresizingMaskIntoConstraints = false
     view.addSubview(header)
@@ -182,7 +179,7 @@ final class ClipboardContent: NSObject, IslandContent {
         self.watcher = watcher
         super.init()
         let clear = IslandUI.textButton(L10n.Island.clear, target: self, action: #selector(clearAll))
-        listLayout(caption: L10n.Island.tabClipboardCaption, button: clear, list: list.scroll, message: empty, in: view)
+        listLayout(title: L10n.Island.tabClipboard, button: clear, list: list.scroll, message: empty, in: view)
         watcher.onChange = { [weak self] in self?.reload() }
     }
 
@@ -214,7 +211,7 @@ final class SnippetsContent: NSObject, IslandContent {
     override init() {
         super.init()
         let add = IslandUI.textButton(L10n.Island.snippetsAdd, target: self, action: #selector(addFromClipboard))
-        listLayout(caption: L10n.Island.tabSnippetsCaption, button: add, list: list.scroll, message: empty, in: view)
+        listLayout(title: L10n.Island.tabSnippets, button: add, list: list.scroll, message: empty, in: view)
     }
 
     func willShow() { reload() }

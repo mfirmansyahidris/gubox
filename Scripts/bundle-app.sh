@@ -5,12 +5,12 @@
 #   Lookout.app            dashboard (cask lookout; runs only while open)
 #   Lookout Menu Bar.app   menu bar feature (cask lookout-menubar; always running)
 #   Lookout Scroll.app     scroll direction feature (cask lookout-scroll; always running)
-#   Lookout Island.app     notch island with a terminal (cask lookout-island; always running)
+#   Lookout Notch.app      notch panel with a terminal (cask lookout-notch; always running)
 #
 # Each feature is installed on its own; the dashboard shows only the ones it finds.
 #
 # Usage: Scripts/bundle-app.sh [output-dir]
-#   FEATURES="menubar scroll island"  which feature apps to build (default: all)
+#   FEATURES="menubar scroll notch"  which feature apps to build (default: all)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,7 +43,7 @@ make_app() {
         "$ROOT/Support/Info.plist" > "$app/Contents/Info.plist"
 }
 
-FEATURES="${FEATURES:-menubar scroll island}"
+FEATURES="${FEATURES:-menubar scroll notch}"
 DIST="$OUT_DIR/dist"
 mkdir -p "$OUT_DIR" "$DIST"
 
@@ -68,7 +68,7 @@ for feature in $FEATURES; do
     case "$feature" in
         menubar) bundle "Lookout Menu Bar" LookoutBar "$BUNDLE_ID.bar" true lookout-menubar ;;
         scroll) bundle "Lookout Scroll" LookoutScroll "$BUNDLE_ID.scroll" true lookout-scroll ;;
-        island) bundle "Lookout Island" LookoutIsland "$BUNDLE_ID.island" true lookout-island ;;
+        notch) bundle "Lookout Notch" LookoutNotch "$BUNDLE_ID.notch" true lookout-notch ;;
         *) echo "Unknown feature: $feature" >&2; exit 1 ;;
     esac
 done

@@ -11,7 +11,12 @@ final class FileTile: NSView, NSDraggingSource {
     /// Called after a drag out ended with a drop somewhere.
     var onDraggedOut: ((FileTile) -> Void)?
     var menuProvider: ((FileTile) -> NSMenu?)?
+    /// Pinned: marked with a pin, opens with a click and can't be dragged out.
+    var isPinned = false {
+        didSet { badge.isHidden = !isPinned }
+    }
     private let imageView = NSImageView()
+    private let badge = NSImageView()
     private var mouseDownPoint: NSPoint?
     private var tracking: NSTrackingArea?
     static let size = NSSize(width: 92, height: 96)
@@ -34,6 +39,13 @@ final class FileTile: NSView, NSDraggingSource {
         name.translatesAutoresizingMaskIntoConstraints = true
         name.frame = NSRect(x: 4, y: 2, width: Self.size.width - 8, height: 30)
         addSubview(name)
+
+        badge.image = NSImage(systemSymbolName: "pin.fill", accessibilityDescription: L10n.Island.shelfPinned)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        badge.contentTintColor = .systemOrange
+        badge.frame = NSRect(x: Self.size.width - 26, y: Self.size.height - 22, width: 14, height: 14)
+        badge.isHidden = true
+        addSubview(badge)
 
         if thumbnail { loadThumbnail() }
     }
@@ -67,7 +79,7 @@ final class FileTile: NSView, NSDraggingSource {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let start = mouseDownPoint, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 4 else { return }
+        guard !isPinned, let start = mouseDownPoint, hypot(event.locationInWindow.x - start.x, event.locationInWindow.y - start.y) > 4 else { return }
         mouseDownPoint = nil
         let item = NSDraggingItem(pasteboardWriter: url as NSURL)
         item.setDraggingFrame(imageView.frame, contents: imageView.image)
@@ -91,13 +103,22 @@ final class FileTile: NSView, NSDraggingSource {
     }
 }
 
-/// Tiles laid out in rows that wrap, inside a vertical scroll view. Accepts files
-/// dropped on it when `acceptsDrops` is set.
+/// Tiles under an optional heading, in rows that wrap.
+struct TileGroup {
+    var title: String?
+    var symbol: String?
+    var tiles: [FileTile]
+}
+
+/// Tiles laid out in rows that wrap, inside a vertical scroll view, in groups with
+/// optional headings. Accepts files dropped on it when `onDrop` is set.
 @MainActor
 final class TileGrid: NSView {
     let scroll = NSScrollView()
     private let document = FlippedView()
-    private var tiles: [FileTile] = []
+    private var groups: [TileGroup] = []
+    private var headings: [NSView?] = []
+    private static let headingHeight: CGFloat = 22
     var onDrop: (([URL]) -> Void)? {
         didSet { registerForDraggedTypes(onDrop == nil ? [] : [.fileURL]) }
     }
@@ -123,9 +144,30 @@ final class TileGrid: NSView {
     required init?(coder: NSCoder) { nil }
 
     func show(_ tiles: [FileTile]) {
-        self.tiles.forEach { $0.removeFromSuperview() }
-        self.tiles = tiles
-        tiles.forEach(document.addSubview)
+        show(groups: [TileGroup(tiles: tiles)])
+    }
+
+    func show(groups: [TileGroup]) {
+        document.subviews.forEach { $0.removeFromSuperview() }
+        self.groups = groups.filter { !$0.tiles.isEmpty }
+        headings = self.groups.map { group in
+            guard let title = group.title else { return nil }
+            let label = IslandUI.label(title, size: 11, weight: .semibold)
+            label.textColor = .secondaryLabelColor
+            let row = NSStackView(views: [label])
+            if let symbol = group.symbol, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) {
+                let icon = NSImageView(image: image)
+                icon.symbolConfiguration = .init(pointSize: 10, weight: .semibold)
+                icon.contentTintColor = .secondaryLabelColor
+                row.insertView(icon, at: 0, in: .leading)
+            }
+            row.orientation = .horizontal
+            row.spacing = 4
+            row.translatesAutoresizingMaskIntoConstraints = true
+            return row
+        }
+        headings.compactMap { $0 }.forEach(document.addSubview)
+        self.groups.flatMap(\.tiles).forEach(document.addSubview)
         needsLayout = true
     }
 
@@ -134,13 +176,21 @@ final class TileGrid: NSView {
         let width = scroll.contentView.bounds.width
         let size = FileTile.size, gap: CGFloat = 6
         let perRow = max(1, Int((width + gap) / (size.width + gap)))
-        for (index, tile) in tiles.enumerated() {
-            let row = index / perRow, column = index % perRow
-            tile.frame = NSRect(x: CGFloat(column) * (size.width + gap), y: CGFloat(row) * (size.height + gap),
-                                width: size.width, height: size.height)
+        var y: CGFloat = 0
+        for (group, heading) in zip(groups, headings) {
+            if let heading {
+                heading.frame = NSRect(x: 4, y: y + 2, width: width - 8, height: Self.headingHeight - 6)
+                y += Self.headingHeight
+            }
+            for (index, tile) in group.tiles.enumerated() {
+                let row = index / perRow, column = index % perRow
+                tile.frame = NSRect(x: CGFloat(column) * (size.width + gap), y: y + CGFloat(row) * (size.height + gap),
+                                    width: size.width, height: size.height)
+            }
+            let rows = (group.tiles.count + perRow - 1) / perRow
+            y += CGFloat(rows) * (size.height + gap) + gap
         }
-        let rows = (tiles.count + perRow - 1) / perRow
-        document.frame = NSRect(x: 0, y: 0, width: width, height: max(CGFloat(rows) * (size.height + gap), scroll.contentView.bounds.height))
+        document.frame = NSRect(x: 0, y: 0, width: width, height: max(y, scroll.contentView.bounds.height))
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {

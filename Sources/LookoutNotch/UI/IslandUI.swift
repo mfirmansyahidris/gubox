@@ -11,6 +11,14 @@ enum IslandUI {
     static let tileHover = NSColor(white: 1, alpha: 0.13)
     static let accent = NSColor.systemBlue
 
+    /// The height of a tab's title line: the Back button's, so the two line up.
+    static let titleHeight: CGFloat = 26
+
+    /// A tab's title over its content, as tall as the Back button beside it.
+    static func title(_ text: String) -> NSTextField {
+        label(text, size: 13, weight: .semibold)
+    }
+
     static func label(_ text: String, size: CGFloat = 12, weight: NSFont.Weight = .regular,
                       color: NSColor = primary, lines: Int = 1) -> NSTextField {
         let field = NSTextField(labelWithString: text)

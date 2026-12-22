@@ -1,13 +1,15 @@
 import AppKit
 import LookoutKit
 
-/// A header line above a tab's content: a caption on the left, an optional button on the right.
+/// A header line above a tab's content: its title on the left, level with the Back
+/// button, and an optional button on the right.
 @MainActor
-private func header(_ text: String, button: NSButton?) -> NSView {
-    let caption = IslandUI.label(text, size: 11, color: IslandUI.secondary)
-    let row = NSStackView(views: [caption, NSView()] + (button.map { [$0] } ?? []))
+func tabHeader(_ text: String, button: NSButton?) -> NSView {
+    let row = NSStackView(views: [IslandUI.title(text), NSView()] + (button.map { [$0] } ?? []))
     row.orientation = .horizontal
+    row.alignment = .centerY
     row.translatesAutoresizingMaskIntoConstraints = false
+    row.heightAnchor.constraint(equalToConstant: IslandUI.titleHeight).isActive = true
     return row
 }
 
@@ -36,14 +38,23 @@ private func stacked(header: NSView?, body: NSView, in view: NSView) {
 
 // MARK: - File shelf
 
-/// Files kept for a moment: dropped on the notch or here, dragged out later. A file
-/// leaves the shelf once it is dropped somewhere else.
+/// One thing on the shelf. A pinned one stays: it opens with a click and can't be dragged
+/// out. The rest are kept for a moment and leave once dragged somewhere else.
+struct ShelfEntry: Codable, Equatable {
+    var path: String
+    var pinned = false
+
+    var url: URL { URL(fileURLWithPath: path) }
+}
+
+/// Files kept for a moment, dropped on the notch or here and dragged out later, and
+/// pinned apps, folders and files one click away.
 @MainActor
 final class ShelfContent: NSObject, IslandContent {
     let view = NSView()
     private let grid = TileGrid()
     private let empty = IslandUI.placeholder(symbol: "tray.and.arrow.down", text: L10n.Island.shelfEmpty)
-    private var urls: [URL] = (IslandStore.load("shelf.json", as: [String].self) ?? []).map(URL.init(fileURLWithPath:))
+    private var entries: [ShelfEntry] = ShelfContent.loadEntries()
     /// New files arrived.
     var onAdd: (() -> Void)?
     /// What a dropped file becomes: a pointer to it, a copy, or the file itself.
@@ -52,46 +63,73 @@ final class ShelfContent: NSObject, IslandContent {
     /// Where copied and moved files live; the shelf owns what is in it.
     nonisolated static var folder: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return base.appendingPathComponent("Lookout Island/Shelf", isDirectory: true)
+        return base.appendingPathComponent(IslandStore.folderName, isDirectory: true)
+            .appendingPathComponent("Shelf", isDirectory: true)
     }
 
     private static func owns(_ url: URL) -> Bool {
         url.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/")
     }
 
+    /// The shelf as saved. Before pins it was a list of paths, and the launcher kept its
+    /// own: those come in pinned, once.
+    private static func loadEntries() -> [ShelfEntry] {
+        var entries = IslandStore.load("shelf.json", as: [ShelfEntry].self)
+            ?? (IslandStore.load("shelf.json", as: [String].self) ?? []).map { ShelfEntry(path: $0) }
+        if let launcher = IslandStore.load("launcher.json", as: [String].self) {
+            let pinned = launcher.filter { path in !entries.contains { $0.path == path } }.map { ShelfEntry(path: $0, pinned: true) }
+            entries = pinned + entries
+            IslandStore.save(entries, as: "shelf.json")
+            IslandStore.remove("launcher.json")
+        }
+        return entries
+    }
+
     override init() {
         super.init()
         let clear = IslandUI.textButton(L10n.Island.clear, target: self, action: #selector(clearAll))
-        stacked(header: header(L10n.Island.tabShelfCaption, button: clear), body: grid, in: view)
+        stacked(header: tabHeader(L10n.Island.tabShelf, button: clear), body: grid, in: view)
         IslandUI.pin(empty, in: grid)
         grid.onDrop = { [weak self] in self?.add($0) }
     }
 
     func willShow() {
         // Files moved or deleted elsewhere drop off.
-        urls = urls.filter { FileManager.default.fileExists(atPath: $0.path) }
+        entries = entries.filter { FileManager.default.fileExists(atPath: $0.path) }
         reload()
     }
 
+    /// Apps and folders are pinned where they are: moving an app into the shelf's folder
+    /// could break it, and a folder is rarely meant to leave its place. Other files are
+    /// kept, copied or moved as the shelf's mode says.
     func add(_ new: [URL]) {
-        let fresh = new.filter { !urls.contains($0) }
+        let fresh = new.filter { url in !entries.contains { $0.url == url } }
         guard !fresh.isEmpty else { return }
+        let stays = fresh.filter(Self.staysInPlace)
+        let files = fresh.filter { !Self.staysInPlace($0) }
+        append(stays, pinned: true)
         let mode = self.mode
         // Files already on the shelf, and pointers, need no copying.
         if mode == .keep {
-            append(fresh)
+            append(files, pinned: false)
             return
         }
+        guard !files.isEmpty else { return }
         Task { @MainActor [weak self] in
-            let placed = await Self.place(fresh, mode: mode)
-            self?.append(placed)
+            let placed = await Self.place(files, mode: mode)
+            self?.append(placed, pinned: false)
         }
     }
 
-    private func append(_ fresh: [URL]) {
-        let fresh = fresh.filter { !urls.contains($0) }
+    private static func staysInPlace(_ url: URL) -> Bool {
+        let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .isApplicationKey])
+        return values?.isApplication == true || (values?.isDirectory == true && values?.isPackage != true)
+    }
+
+    private func append(_ fresh: [URL], pinned: Bool) {
+        let fresh = fresh.filter { url in !entries.contains { $0.url == url } }
         guard !fresh.isEmpty else { return }
-        urls += fresh
+        entries += fresh.map { ShelfEntry(path: $0.path, pinned: pinned) }
         reload()
         onAdd?()
     }
@@ -132,16 +170,24 @@ final class ShelfContent: NSObject, IslandContent {
         return candidate
     }
 
-    /// Off the shelf. A file the shelf owns goes to the Trash, so nothing is lost for good.
+    /// Off the shelf. Only a file the shelf owns (its own copy, or one moved into it) goes
+    /// to the Trash, so nothing is lost for good; an app or file elsewhere stays put.
     private func remove(_ url: URL) {
-        urls.removeAll { $0 == url }
+        entries.removeAll { $0.url == url }
         discard([url])
         reload()
     }
 
+    private func setPinned(_ url: URL, _ pinned: Bool) {
+        guard let index = entries.firstIndex(where: { $0.url == url }) else { return }
+        entries[index].pinned = pinned
+        reload()
+    }
+
+    /// Clears what is kept for a moment; pinned things stay.
     @objc private func clearAll() {
-        let gone = urls
-        urls.removeAll()
+        let gone = entries.filter { !$0.pinned }.map(\.url)
+        entries.removeAll { !$0.pinned }
         discard(gone)
         reload()
     }
@@ -153,63 +199,35 @@ final class ShelfContent: NSObject, IslandContent {
     }
 
     private func reload() {
-        IslandStore.save(urls.map(\.path), as: "shelf.json")
-        empty.isHidden = !urls.isEmpty
-        grid.show(urls.map { url in
-            let tile = FileTile(url: url, thumbnail: true)
-            tile.onClick = { NSWorkspace.shared.open($0.url) }
-            tile.onDraggedOut = { [weak self] in self?.remove($0.url) }
-            tile.menuProvider = { [weak self] tile in
-                let menu = NSMenu()
-                menu.addItem(ClosureMenuItem(L10n.Common.open) { NSWorkspace.shared.open(tile.url) })
-                menu.addItem(ClosureMenuItem(L10n.Island.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([tile.url]) })
-                menu.addItem(ClosureMenuItem(L10n.Island.remove) { self?.remove(tile.url) })
-                return menu
-            }
-            return tile
-        })
+        IslandStore.save(entries, as: "shelf.json")
+        empty.isHidden = !entries.isEmpty
+        let pinned = entries.filter(\.pinned).map { tile(for: $0) }
+        let loose = entries.filter { !$0.pinned }.map { tile(for: $0) }
+        // Headings only when there are both kinds.
+        let both = !pinned.isEmpty && !loose.isEmpty
+        grid.show(groups: [
+            TileGroup(title: both ? L10n.Island.shelfPinned : nil, symbol: "pin", tiles: pinned),
+            TileGroup(title: both ? L10n.Island.shelfLoose : nil, symbol: "tray", tiles: loose)
+        ])
     }
-}
 
-// MARK: - Launcher
-
-/// Apps, folders and files one click away. Drop them here to add them.
-@MainActor
-final class LauncherContent: IslandContent {
-    let view = NSView()
-    private let grid = TileGrid()
-    private let empty = IslandUI.placeholder(symbol: "square.grid.2x2", text: L10n.Island.launcherEmpty)
-    private var urls: [URL] = (IslandStore.load("launcher.json", as: [String].self) ?? []).map(URL.init(fileURLWithPath:))
-
-    init() {
-        stacked(header: header(L10n.Island.tabLauncherCaption, button: nil), body: grid, in: view)
-        IslandUI.pin(empty, in: grid)
-        grid.onDrop = { [weak self] new in
-            guard let self else { return }
-            for url in new where !self.urls.contains(url) { self.urls.append(url) }
-            self.reload()
+    private func tile(for entry: ShelfEntry) -> FileTile {
+        let tile = FileTile(url: entry.url, thumbnail: !entry.pinned)
+        tile.isPinned = entry.pinned
+        tile.onClick = { NSWorkspace.shared.open($0.url) }
+        if !entry.pinned { tile.onDraggedOut = { [weak self] in self?.remove($0.url) } }
+        tile.menuProvider = { [weak self] tile in
+            let menu = NSMenu()
+            menu.addItem(ClosureMenuItem(L10n.Common.open) { NSWorkspace.shared.open(tile.url) })
+            menu.addItem(ClosureMenuItem(tile.isPinned ? L10n.Island.shelfUnpin : L10n.Island.shelfPin) {
+                self?.setPinned(tile.url, !tile.isPinned)
+            })
+            menu.addItem(ClosureMenuItem(L10n.Island.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([tile.url]) })
+            menu.addItem(.separator())
+            menu.addItem(ClosureMenuItem(L10n.Island.remove) { self?.remove(tile.url) })
+            return menu
         }
-    }
-
-    func willShow() { reload() }
-
-    private func reload() {
-        IslandStore.save(urls.map(\.path), as: "launcher.json")
-        empty.isHidden = !urls.isEmpty
-        grid.show(urls.map { url in
-            let tile = FileTile(url: url)
-            tile.onClick = { NSWorkspace.shared.open($0.url) }
-            tile.menuProvider = { [weak self] tile in
-                let menu = NSMenu()
-                menu.addItem(ClosureMenuItem(L10n.Island.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([tile.url]) })
-                menu.addItem(ClosureMenuItem(L10n.Island.remove) {
-                    self?.urls.removeAll { $0 == tile.url }
-                    self?.reload()
-                })
-                return menu
-            }
-            return tile
-        })
+        return tile
     }
 }
 
@@ -227,7 +245,7 @@ final class ScreenshotsContent: NSObject, IslandContent {
     override init() {
         super.init()
         let reveal = IslandUI.textButton(L10n.Island.showInFinder, target: self, action: #selector(openFolder))
-        stacked(header: header(L10n.Island.tabScreenshotsCaption, button: reveal), body: grid, in: view)
+        stacked(header: tabHeader(L10n.Island.tabScreenshots, button: reveal), body: grid, in: view)
         IslandUI.pin(message, in: grid)
     }
 

@@ -20,7 +20,7 @@ final class IslandActions {
     /// `minutes` nil: until turned off.
     func keepAwake(minutes: Int?) {
         stopKeepingAwake()
-        let reason = "Lookout Island: Keep awake" as CFString
+        let reason = "Lookout Notch: Keep awake" as CFString
         guard IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString,
                                           IOPMAssertionLevel(kIOPMAssertionLevelOn), reason, &assertion) == kIOReturnSuccess
         else { return }
@@ -45,13 +45,28 @@ final class IslandActions {
     private(set) var timerPausedLeft: TimeInterval?
     /// The timer just ran out; the pill shows it for a moment.
     private(set) var timerFinishedAt: Date?
+    /// The timer's alert is up: "0:00" stays until it is dismissed.
+    var holdsFinish = false
 
     var timerIsSet: Bool { timerEnd != nil || timerPausedLeft != nil }
     var timerLeft: TimeInterval { timerPausedLeft ?? max(0, timerEnd?.timeIntervalSinceNow ?? 0) }
 
-    func startTimer(minutes: Int) {
-        timerEnd = Date().addingTimeInterval(TimeInterval(minutes * 60))
+    /// How long the timer last started was, in seconds, for its alert.
+    private(set) var timerLength = 0
+
+    func startTimer(seconds: Int) {
+        timerLength = seconds
+        timerEnd = Date().addingTimeInterval(TimeInterval(seconds))
         timerPausedLeft = nil
+        timerFinishedAt = nil
+        updateTicker()
+        onChange?()
+    }
+
+    /// The finished timer was seen: "0:00" goes now instead of after a few seconds.
+    func clearFinishedTimer() {
+        holdsFinish = false
+        guard timerFinishedAt != nil else { return }
         timerFinishedAt = nil
         updateTicker()
         onChange?()
@@ -143,7 +158,7 @@ final class IslandActions {
             NSSound(named: "Glass")?.play()
             onTimerFinished?()
         }
-        if let finished = timerFinishedAt, -finished.timeIntervalSinceNow > 8 {
+        if !holdsFinish, let finished = timerFinishedAt, -finished.timeIntervalSinceNow > 8 {
             timerFinishedAt = nil
         }
         updateTicker()

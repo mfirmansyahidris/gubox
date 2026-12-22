@@ -220,14 +220,15 @@ final class ActionControls {
     /// keeps them showing, with the new state.
     private let onDone: (() -> Void)?
     private var awakeChoice: Int? = 60
-    private var timerChoice = 10
+    /// In seconds.
+    private var timerChoice = 600
     private var bigTime: NSTextField?
     /// Redraws the stopwatch's milliseconds while it runs and shows.
     private var fastTimer: Timer?
 
-    /// The times offered, in minutes, as set in Lookout.
+    /// The times offered, as set in Lookout: keep awake in minutes, the timer in seconds.
     static var keepAwakeChoices = IslandSettings.defaultKeepAwakeMinutes
-    static var timerChoices = IslandSettings.defaultTimerMinutes
+    static var timerChoices = IslandSettings.defaultTimerSeconds
 
     init(kind: IslandTabKind, actions: IslandActions, onDone: (() -> Void)?) {
         self.kind = kind
@@ -308,18 +309,19 @@ final class ActionControls {
                 })
                 stack.addArrangedSubview(hstack(row))
             } else {
-                let minutes = Self.timerChoices
-                if !minutes.contains(timerChoice) { timerChoice = minutes.contains(10) ? 10 : minutes.first ?? 10 }
-                bigTime = time(formatDuration(TimeInterval(timerChoice * 60)))
+                let choices = Self.timerChoices
+                if !choices.contains(timerChoice) { timerChoice = choices.contains(600) ? 600 : choices.first ?? 600 }
+                bigTime = time(formatDuration(TimeInterval(timerChoice)))
                 stack.addArrangedSubview(bigTime!)
-                stack.addArrangedSubview(options(minutes.map(formatMinutes), selected: minutes.firstIndex(of: timerChoice) ?? 0) { [weak self] index in
+                stack.addArrangedSubview(options(choices.map { TimeChoice.label(seconds: $0) },
+                                                 selected: choices.firstIndex(of: timerChoice) ?? 0) { [weak self] index in
                     guard let self else { return }
-                    self.timerChoice = minutes[index]
-                    self.bigTime?.stringValue = formatDuration(TimeInterval(self.timerChoice * 60))
+                    self.timerChoice = choices[index]
+                    self.bigTime?.stringValue = formatDuration(TimeInterval(self.timerChoice))
                 })
                 stack.addArrangedSubview(action(L10n.Island.start) { [weak self] in
                     guard let self else { return }
-                    self.actions.startTimer(minutes: self.timerChoice)
+                    self.actions.startTimer(seconds: self.timerChoice)
                     self.done()
                 })
             }

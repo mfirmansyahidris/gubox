@@ -12,7 +12,7 @@ class PermissionContent: NSObject, IslandContent {
     private var message: NSView?
     let kind: IslandTabKind
 
-    /// `caption`: the feature's one-line description above the body.
+    /// `caption`: the feature's title above the body.
     init(kind: IslandTabKind, caption showsCaption: Bool = true) {
         self.kind = kind
         super.init()
@@ -24,13 +24,13 @@ class PermissionContent: NSObject, IslandContent {
             body.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ]
         if showsCaption {
-            let caption = IslandUI.label(kind.caption, size: 11, color: IslandUI.secondary)
-            view.addSubview(caption)
+            let header = tabHeader(kind.title, button: nil)
+            view.addSubview(header)
             constraints += [
-                caption.topAnchor.constraint(equalTo: view.topAnchor),
-                caption.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                caption.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor),
-                body.topAnchor.constraint(equalTo: caption.bottomAnchor, constant: 6)
+                header.topAnchor.constraint(equalTo: view.topAnchor),
+                header.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                header.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                body.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 6)
             ]
         } else {
             constraints.append(body.topAnchor.constraint(equalTo: view.topAnchor))

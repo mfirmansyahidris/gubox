@@ -9,10 +9,10 @@ let package = Package(
         .executable(name: "Lookout", targets: ["Lookout"]),
         .executable(name: "LookoutBar", targets: ["LookoutBar"]),
         .executable(name: "LookoutScroll", targets: ["LookoutScroll"]),
-        .executable(name: "LookoutIsland", targets: ["LookoutIsland"])
+        .executable(name: "LookoutNotch", targets: ["LookoutNotch"])
     ],
     dependencies: [
-        // Terminal emulator for the island (MIT). Only the Island helper links it.
+        // Terminal emulator for the notch panel (MIT). Only the Notch helper links it.
         .package(url: "https://github.com/migueldeicaza/SwiftTerm", from: "1.2.0")
     ],
     targets: [
@@ -47,11 +47,11 @@ let package = Package(
             dependencies: ["LookoutKit"],
             path: "Sources/LookoutScroll"
         ),
-        // Island helper: a terminal and feature icons that grow out of the notch.
+        // Notch helper: a terminal and feature icons that grow out of the notch.
         .executableTarget(
-            name: "LookoutIsland",
-            dependencies: ["LookoutKit", .product(name: "SwiftTerm", package: "SwiftTerm")],
-            path: "Sources/LookoutIsland"
+            name: "LookoutNotch",
+            dependencies: ["LookoutCore", "LookoutKit", .product(name: "SwiftTerm", package: "SwiftTerm")],
+            path: "Sources/LookoutNotch"
         ),
         .testTarget(
             name: "LookoutKitTests",

@@ -197,7 +197,7 @@ public enum IslandSide: String, CaseIterable, Identifiable, Codable, Sendable {
 /// A feature of the island. Each shows as an icon: a tab beside the camera, a round
 /// button inside the Features tab, or switched off.
 public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable {
-    case terminal, note, shelf, launcher, snippets, features
+    case terminal, note, shelf, snippets, features
     case keepAwake, timer, stopwatch, clock
     case clipboard, screenshots, agenda, reminders, nowPlaying, mirror
 
@@ -210,7 +210,6 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .shelf: L10n.Island.tabShelf
         case .note: L10n.Island.tabNote
         case .clipboard: L10n.Island.tabClipboard
-        case .launcher: L10n.Island.tabLauncher
         case .snippets: L10n.Island.tabSnippets
         case .screenshots: L10n.Island.tabScreenshots
         case .agenda: L10n.Island.tabAgenda
@@ -231,7 +230,6 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .shelf: L10n.Island.tabShelfCaption
         case .note: L10n.Island.tabNoteCaption
         case .clipboard: L10n.Island.tabClipboardCaption
-        case .launcher: L10n.Island.tabLauncherCaption
         case .snippets: L10n.Island.tabSnippetsCaption
         case .screenshots: L10n.Island.tabScreenshotsCaption
         case .agenda: L10n.Island.tabAgendaCaption
@@ -253,7 +251,6 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .shelf: "tray.and.arrow.down"
         case .note: "note.text"
         case .clipboard: "doc.on.clipboard"
-        case .launcher: "square.grid.2x2"
         case .snippets: "text.quote"
         case .screenshots: "camera.viewfinder"
         case .agenda: "calendar"
@@ -282,9 +279,9 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
     /// A quick action with a few controls (or, for the clock, a link to the Clock app).
     public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock].contains(self) }
 
-    /// A tab the island opens on when nothing new happened elsewhere: the terminal, the
-    /// launcher or Features, whichever was picked last.
-    public var isHome: Bool { self == .terminal || self == .launcher || self == .features }
+    /// A tab the island opens on when nothing new happened elsewhere: the terminal or
+    /// Features, whichever was picked last.
+    public var isHome: Bool { self == .terminal || self == .features }
 }
 
 /// Where a feature is: a tab on either side of the camera, inside the Features tab, or off.
@@ -316,13 +313,13 @@ public struct IslandItem: Equatable, Identifiable, Codable, Sendable {
     public static let maxTabs = 6
     public static let maxPerSide = 4
 
-    /// Work tabs on the left, the launcher, snippets and Features on the right, the quick
+    /// Work tabs on the left, snippets and Features on the right, the quick
     /// actions inside Features. The rest start off: those that need a permission, the
     /// clock, and clipboard history (macOS Tahoe has its own).
     public static let defaults: [IslandItem] = IslandTabKind.allCases.map { kind in
         let place: IslandPlace = switch kind {
         case .terminal, .note, .shelf: .left
-        case .launcher, .snippets, .features: .right
+        case .snippets, .features: .right
         case .keepAwake, .timer, .stopwatch: .features
         default: .off
         }
@@ -409,7 +406,10 @@ public struct IslandSettings: Equatable, Sendable {
     public var shelfMode: IslandShelfMode = .keep
     /// The times, in minutes, keep awake and the timer offer.
     public var keepAwakeMinutes: [Int] = IslandSettings.defaultKeepAwakeMinutes
-    public var timerMinutes: [Int] = IslandSettings.defaultTimerMinutes
+    /// Battery, heat, CPU, memory and disk alerts on the notch.
+    public var alerts = NotchAlertSettings()
+    /// The times, in seconds, the timer offers.
+    public var timerSeconds: [Int] = IslandSettings.defaultTimerSeconds
     /// The camera Mirror shows, by its unique ID; empty for the Mac's own camera.
     public var mirrorCamera: String = ""
 
@@ -422,13 +422,19 @@ public struct IslandSettings: Equatable, Sendable {
     public static let animationPaceRange: ClosedRange<Double> = 0.5...3
     public static let featuresColumnsRange: ClosedRange<Int> = 3...10
     public static let defaultKeepAwakeMinutes = [15, 30, 60, 120]
-    public static let defaultTimerMinutes = [1, 5, 10, 15, 25, 30, 45, 60]
+    public static let defaultTimerSeconds = [30, 60, 300, 600, 900, 1500, 1800, 2700, 3600]
+    public static let secondChoiceRange: ClosedRange<Int> = 5...86_400
     public static let minuteChoiceRange: ClosedRange<Int> = 1...1440
     public static let maxMinuteChoices = 10
 
     /// Times as kept: in range, each once, shortest first, at most `maxMinuteChoices`.
     public static func tidyMinutes(_ minutes: [Int]) -> [Int] {
         Array(Set(minutes.filter { minuteChoiceRange.contains($0) }).sorted().prefix(maxMinuteChoices))
+    }
+
+    /// The timer's times as kept: as `tidyMinutes`, in seconds.
+    public static func tidySeconds(_ seconds: [Int]) -> [Int] {
+        Array(Set(seconds.filter { secondChoiceRange.contains($0) }).sorted().prefix(maxMinuteChoices))
     }
     public static let radiusRange: ClosedRange<Double> = 0...24
     public static let lightWidthRange: ClosedRange<Double> = 0.5...3
@@ -449,6 +455,9 @@ public struct IslandSettings: Equatable, Sendable {
         static let featuresColumns = "settings.island.features.columns"
         static let shelfMode = "settings.island.shelf.mode"
         static let keepAwakeMinutes = "settings.island.keepAwake.minutes"
+        static let alerts = "settings.island.alerts"
+        static let timerSeconds = "settings.island.timer.seconds"
+        /// Before seconds: the timer's times in minutes.
         static let timerMinutes = "settings.island.timer.minutes"
         static let mirrorCamera = "settings.island.mirror.camera"
         static let lightEnabled = "settings.island.light.enabled"
@@ -519,8 +528,7 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = double(Keys.hoverDelay) { settings.hoverDelay = value.clamped(to: hoverDelayRange) }
         if let value = bool(Keys.closeOnFocusLoss) { settings.closeOnFocusLoss = value }
         if let value = bool(Keys.hotkey) { settings.hotkeyEnabled = value }
-        if let data = defaults.data(forKey: Keys.items),
-           let items = try? JSONDecoder().decode([IslandItem].self, from: data) {
+        if let data = defaults.data(forKey: Keys.items), let items = Self.savedItems(data) {
             settings.items = Self.complete(items, defaults: IslandItem.defaults)
         } else if let items = Self.legacyItems(defaults) {
             settings.items = items
@@ -536,11 +544,17 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = defaults.string(forKey: Keys.shelfMode).flatMap(IslandShelfMode.init(rawValue:)) {
             settings.shelfMode = value
         }
+        if let data = defaults.data(forKey: Keys.alerts),
+           let value = try? JSONDecoder().decode(NotchAlertSettings.self, from: data) {
+            settings.alerts = value.tidied()
+        }
         if let value = defaults.array(forKey: Keys.keepAwakeMinutes) as? [Int], !tidyMinutes(value).isEmpty {
             settings.keepAwakeMinutes = tidyMinutes(value)
         }
-        if let value = defaults.array(forKey: Keys.timerMinutes) as? [Int], !tidyMinutes(value).isEmpty {
-            settings.timerMinutes = tidyMinutes(value)
+        if let value = defaults.array(forKey: Keys.timerSeconds) as? [Int], !tidySeconds(value).isEmpty {
+            settings.timerSeconds = tidySeconds(value)
+        } else if let value = defaults.array(forKey: Keys.timerMinutes) as? [Int], !tidyMinutes(value).isEmpty {
+            settings.timerSeconds = tidySeconds(tidyMinutes(value).map { $0 * 60 })
         }
         if let value = defaults.string(forKey: Keys.mirrorCamera) { settings.mirrorCamera = value }
         return settings
@@ -587,7 +601,8 @@ public struct IslandSettings: Equatable, Sendable {
         defaults.set(featuresColumns, forKey: Keys.featuresColumns)
         defaults.set(shelfMode.rawValue, forKey: Keys.shelfMode)
         defaults.set(keepAwakeMinutes, forKey: Keys.keepAwakeMinutes)
-        defaults.set(timerMinutes, forKey: Keys.timerMinutes)
+        if let data = try? JSONEncoder().encode(alerts) { defaults.set(data, forKey: Keys.alerts) }
+        defaults.set(timerSeconds, forKey: Keys.timerSeconds)
         defaults.set(mirrorCamera, forKey: Keys.mirrorCamera)
     }
 
@@ -663,6 +678,23 @@ public struct IslandSettings: Equatable, Sendable {
                 items[index].place = .off
             }
         }
+    }
+
+    /// Saved places, skipping features that no longer exist. The launcher became part of
+    /// the shelf: when the shelf was off and the launcher shown, the shelf takes its place.
+    static func savedItems(_ data: Data) -> [IslandItem]? {
+        struct Saved: Decodable { var kind: String; var place: IslandPlace }
+        guard let saved = try? JSONDecoder().decode([Saved].self, from: data) else { return nil }
+        let launcher = saved.first { $0.kind == "launcher" }?.place
+        var items = saved.compactMap { item in IslandTabKind(rawValue: item.kind).map { IslandItem(kind: $0, place: item.place) } }
+        if let launcher, launcher != .off, let shelf = items.firstIndex(where: { $0.kind == .shelf }), items[shelf].place == .off,
+           let at = saved.firstIndex(where: { $0.kind == "launcher" }) {
+            let moved = items.remove(at: shelf)
+            // Where the launcher was, among the features still there.
+            let position = saved[..<at].filter { $0.kind != "shelf" && IslandTabKind(rawValue: $0.kind) != nil }.count
+            items.insert(IslandItem(kind: moved.kind, place: launcher), at: position)
+        }
+        return items
     }
 
     /// The places from before features became one list: the tabs (shown or not, on

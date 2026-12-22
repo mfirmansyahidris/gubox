@@ -7,7 +7,7 @@ import SwiftUI
 /// island looks, what it holds and how it behaves.
 struct IslandFeatureView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case appearance, content, behavior
+        case appearance, content, behavior, alerts
         var id: String { rawValue }
 
         var title: String {
@@ -15,6 +15,7 @@ struct IslandFeatureView: View {
             case .appearance: L10n.Island.pageAppearance
             case .content: L10n.Island.pageContent
             case .behavior: L10n.Island.pageBehavior
+            case .alerts: L10n.Alerts.page
             }
         }
     }
@@ -42,6 +43,7 @@ struct IslandFeatureView: View {
             // settings in a panel on the right, as on the Menu bar page.
             case .content: IslandContentForm()
             case .behavior: IslandBehaviorForm().frame(maxWidth: 680).frame(maxWidth: .infinity)
+            case .alerts: IslandAlertsForm().frame(maxWidth: 680).frame(maxWidth: .infinity)
             }
         }
         .navigationTitle(L10n.Section.island)
@@ -260,6 +262,151 @@ private struct SliderRow: View {
                     .frame(width: 56, alignment: .trailing)
             }
         }
+    }
+}
+
+// MARK: - Alerts
+
+/// Which alerts the notch shows, how, and their levels. Each kind has a button that
+/// shows a sample on the notch.
+private struct IslandAlertsForm: View {
+    @Environment(AppSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        let alerts = $settings.island.alerts
+        Form {
+            Section {
+                Picker(L10n.Alerts.showAs, selection: alerts.style) {
+                    ForEach(NotchAlertStyle.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Toggle(L10n.Alerts.lightEdge, isOn: alerts.lightEdge)
+                IntSliderRow(title: L10n.Alerts.showFor, value: alerts.seconds,
+                             range: NotchAlertSettings.secondsRange, text: L10n.Alerts.seconds)
+            } header: {
+                Text(L10n.Alerts.display)
+            } footer: {
+                Text(L10n.Alerts.displayCaption).foregroundStyle(.secondary)
+            }
+            Section(L10n.Alerts.timerSection) {
+                AlertToggle(kind: .timer, isOn: alerts.timer, title: L10n.Alerts.timerDone, caption: L10n.Alerts.timerCaption)
+                Toggle(L10n.Alerts.timerRepeat, isOn: alerts.timerRepeat)
+                    .disabled(!settings.island.alerts.timer)
+            }
+            Section(L10n.Alerts.battery) {
+                AlertToggle(kind: .batteryLow, isOn: alerts.batteryLow,
+                            title: L10n.Alerts.batteryLow, caption: L10n.Alerts.batteryLowCaption)
+                BatteryLevels(levels: alerts.batteryLevels)
+                    .disabled(!settings.island.alerts.batteryLow)
+                AlertToggle(kind: .charger, isOn: alerts.charger,
+                            title: L10n.Alerts.charger, caption: L10n.Alerts.chargerCaption)
+                AlertToggle(kind: .charged, isOn: alerts.charged,
+                            title: L10n.Alerts.charged, caption: L10n.Alerts.chargedCaption)
+            }
+            Section(L10n.Alerts.system) {
+                AlertToggle(kind: .hot, isOn: alerts.hot, title: L10n.Alerts.hot, caption: L10n.Alerts.hotCaption)
+                AlertToggle(kind: .cpu, isOn: alerts.cpu, title: L10n.Alerts.cpu,
+                            caption: L10n.Alerts.cpuCaption(settings.island.alerts.cpuPercent))
+                IntSliderRow(title: L10n.Alerts.cpuThreshold, value: alerts.cpuPercent,
+                             range: NotchAlertSettings.cpuRange, step: 5, text: L10n.Alerts.percent)
+                    .disabled(!settings.island.alerts.cpu)
+                AlertToggle(kind: .memory, isOn: alerts.memory,
+                            title: L10n.Alerts.memory, caption: L10n.Alerts.memoryCaption)
+                AlertToggle(kind: .disk, isOn: alerts.disk, title: L10n.Alerts.disk,
+                            caption: L10n.Alerts.diskCaption(settings.island.alerts.diskGB))
+                IntSliderRow(title: L10n.Alerts.diskThreshold, value: alerts.diskGB,
+                             range: NotchAlertSettings.diskRange, text: L10n.Alerts.gigabytes)
+                    .disabled(!settings.island.alerts.disk)
+            }
+        }
+        .formStyle(.grouped)
+        .disabled(!settings.island.isEnabled)
+    }
+}
+
+/// An alert's switch, with a button that shows a sample of it on the notch.
+private struct AlertToggle: View {
+    let kind: NotchAlertKind
+    @Binding var isOn: Bool
+    let title: String
+    let caption: String
+
+    var body: some View {
+        HStack {
+            Toggle(isOn: $isOn) {
+                Text(title)
+                Text(caption)
+            }
+            Button(L10n.Island.tryIt, systemImage: "play.fill") {
+                LookoutMessage.previewAlert.post(section: kind.rawValue, to: LookoutProcess.islandID)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .help(L10n.Island.tryIt)
+        }
+    }
+}
+
+/// The battery levels that each raise an alert: a stepper for each, add and remove.
+private struct BatteryLevels: View {
+    @Binding var levels: [Int]
+
+    var body: some View {
+        LabeledContent(L10n.Alerts.levels) {
+            HStack(spacing: 6) {
+                ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
+                    HStack(spacing: 2) {
+                        Text(L10n.Alerts.percent(level))
+                            .monospacedDigit()
+                        Stepper(L10n.Alerts.percent(level), value: Binding(
+                            get: { level },
+                            set: { value in
+                                var copy = levels
+                                copy[index] = value
+                                levels = NotchAlertSettings.tidyLevels(copy)
+                            }
+                        ), in: NotchAlertSettings.batteryLevelRange, step: 5)
+                        .labelsHidden()
+                        if levels.count > 1 {
+                            Button(L10n.Alerts.removeLevel, systemImage: "xmark.circle.fill") {
+                                levels.remove(at: index)
+                            }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if levels.count < NotchAlertSettings.maxBatteryLevels {
+                    Button(L10n.Alerts.addLevel, systemImage: "plus") {
+                        let next = max(5, (levels.min() ?? 20) - 5)
+                        levels = NotchAlertSettings.tidyLevels(levels + [levels.contains(next) ? 30 : next])
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .help(L10n.Alerts.addLevel)
+                }
+            }
+        }
+    }
+}
+
+private struct IntSliderRow: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    var step: Int = 1
+    let text: (Int) -> String
+
+    var body: some View {
+        SliderRow(
+            title: title,
+            value: Binding(get: { Double(value) }, set: { value = Int($0.rounded()) }),
+            range: Double(range.lowerBound)...Double(range.upperBound),
+            step: Double(step),
+            text: { text(Int($0.rounded())) }
+        )
     }
 }
 
@@ -868,9 +1015,22 @@ private struct FeatureSettingsPanel: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .keepAwake:
-            MinuteChoicesEditor(minutes: $island.keepAwakeMinutes)
+            TimeChoicesEditor(
+                seconds: Binding(get: { island.keepAwakeMinutes.map { $0 * 60 } },
+                                 set: { island.keepAwakeMinutes = IslandSettings.tidyMinutes($0.map { $0 / 60 }) }),
+                units: [.minutes, .hours],
+                range: (IslandSettings.minuteChoiceRange.lowerBound * 60)...(IslandSettings.minuteChoiceRange.upperBound * 60),
+                caption: L10n.Island.timesCaption(IslandSettings.maxMinuteChoices),
+                tidy: { IslandSettings.tidyMinutes($0.map { $0 / 60 }).map { $0 * 60 } }
+            )
         case .timer:
-            MinuteChoicesEditor(minutes: $island.timerMinutes)
+            TimeChoicesEditor(
+                seconds: $island.timerSeconds,
+                units: [.seconds, .minutes, .hours],
+                range: IslandSettings.secondChoiceRange,
+                caption: L10n.Island.timerTimesCaption(IslandSettings.maxMinuteChoices),
+                tidy: IslandSettings.tidySeconds
+            )
         case .shelf:
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.Island.shelfDrop).font(.caption).foregroundStyle(.secondary)
@@ -907,25 +1067,32 @@ private struct FeatureSettingsPanel: View {
 
 /// The times a quick action offers: each as a chip that a click on × removes, and a field
 /// to add one.
-private struct MinuteChoicesEditor: View {
-    @Binding var minutes: [Int]
+/// The times a feature offers, in seconds: chips to remove, and an amount with a unit
+/// to add one.
+private struct TimeChoicesEditor: View {
+    @Binding var seconds: [Int]
+    let units: [TimeChoice.Unit]
+    let range: ClosedRange<Int>
+    let caption: String
+    let tidy: ([Int]) -> [Int]
     @State private var entry = ""
+    @State private var unit: TimeChoice.Unit = .minutes
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L10n.Island.timesHeader).font(.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 66), spacing: 6)], alignment: .leading, spacing: 6) {
-                ForEach(minutes, id: \.self) { value in
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 76), spacing: 6)], alignment: .leading, spacing: 6) {
+                ForEach(seconds, id: \.self) { value in
                     HStack(spacing: 4) {
-                        Text(Self.label(value)).font(.caption).monospacedDigit().lineLimit(1)
+                        Text(TimeChoice.label(seconds: value)).font(.caption).monospacedDigit().lineLimit(1)
                         Button {
-                            minutes.removeAll { $0 == value }
+                            seconds.removeAll { $0 == value }
                         } label: {
                             Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
                         }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
-                        .disabled(minutes.count == 1)
+                        .disabled(seconds.count == 1)
                     }
                     .padding(.horizontal, 8)
                     .padding(.vertical, 4)
@@ -933,36 +1100,37 @@ private struct MinuteChoicesEditor: View {
                 }
             }
             HStack(spacing: 6) {
-                TextField(L10n.Island.timesField, text: $entry, prompt: Text(L10n.Island.timesField))
+                TextField(L10n.Island.timesAmount, text: $entry, prompt: Text(L10n.Island.timesAmount))
                     .labelsHidden()
                     .textFieldStyle(.roundedBorder)
-                    .frame(width: 80)
+                    .frame(width: 64)
                     .onSubmit(add)
+                Picker(L10n.Island.timesUnit, selection: $unit) {
+                    ForEach(units) { Text($0.title).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
                 Button(L10n.Island.timesAdd, action: add)
-                    .disabled(value == nil || minutes.count >= IslandSettings.maxMinuteChoices)
+                    .disabled(value == nil || seconds.count >= IslandSettings.maxMinuteChoices)
             }
-            Text(L10n.Island.timesCaption(IslandSettings.maxMinuteChoices))
+            Text(caption)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .onAppear { if !units.contains(unit) { unit = units.first ?? .minutes } }
     }
 
     private var value: Int? {
-        Int(entry.trimmingCharacters(in: .whitespaces)).flatMap {
-            IslandSettings.minuteChoiceRange.contains($0) && !minutes.contains($0) ? $0 : nil
+        Int(entry.trimmingCharacters(in: .whitespaces)).flatMap { amount in
+            let total = amount * unit.rawValue
+            return range.contains(total) && !seconds.contains(total) ? total : nil
         }
     }
 
     private func add() {
-        guard let value, minutes.count < IslandSettings.maxMinuteChoices else { return }
-        minutes = IslandSettings.tidyMinutes(minutes + [value])
+        guard let value, seconds.count < IslandSettings.maxMinuteChoices else { return }
+        seconds = tidy(seconds + [value])
         entry = ""
-    }
-
-    static func label(_ minutes: Int) -> String {
-        guard minutes >= 60 else { return L10n.Island.minutes(minutes) }
-        let hours = minutes / 60, rest = minutes % 60
-        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest)"
     }
 }

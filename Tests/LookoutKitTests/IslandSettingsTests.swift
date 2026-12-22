@@ -21,7 +21,7 @@ struct IslandSettingsTests {
         #expect(settings.trigger == .click)
         #expect(settings.isEnabled)
         // Clipboard and the tabs that need a permission start off.
-        #expect(settings.visibleTabs == [.terminal, .note, .shelf, .launcher, .snippets, .features])
+        #expect(settings.visibleTabs == [.terminal, .note, .shelf, .snippets, .features])
         #expect(settings.kinds(in: .left) == [.terminal, .note, .shelf])
         #expect(settings.featureKinds == [.keepAwake, .timer, .stopwatch])
     }
@@ -31,6 +31,7 @@ struct IslandSettingsTests {
         for kind in IslandTabKind.allCases { settings.move(kind, to: .right) }
         #expect(settings.kinds(in: .right).count == IslandItem.maxPerSide)
         for kind in IslandTabKind.allCases { settings.move(kind, to: .left) }
+        for kind in IslandTabKind.allCases where !settings.visibleTabs.contains(kind) { settings.move(kind, to: .right) }
         #expect(settings.visibleTabs.count == IslandItem.maxTabs)
         #expect(settings.kinds(in: .left).count <= IslandItem.maxPerSide)
         // Full: another tab is refused, but Features still takes it.
@@ -46,7 +47,7 @@ struct IslandSettingsTests {
         for index in saved.items.indices { saved.items[index].place = .left }
         saved.save(to: defaults)
         let loaded = IslandSettings.load(from: defaults)
-        #expect(loaded.visibleTabs == [.terminal, .note, .shelf, .launcher])
+        #expect(loaded.visibleTabs == [.terminal, .note, .shelf, .snippets])
     }
 
     @Test func featuresHoldsAnyFeatureButItself() {
@@ -106,8 +107,18 @@ struct IslandSettingsTests {
         settings.featuresColumns = 5
         settings.shelfMode = .move
         settings.keepAwakeMinutes = [5, 90]
-        settings.timerMinutes = [2, 3, 120]
+        settings.timerSeconds = [10, 90, 7200]
         settings.mirrorCamera = "camera-id"
+        settings.alerts.style = .card
+        settings.alerts.lightEdge = false
+        settings.alerts.seconds = 7
+        settings.alerts.batteryLevels = [30, 15]
+        settings.alerts.charged = true
+        settings.alerts.cpu = false
+        settings.alerts.cpuPercent = 65
+        settings.alerts.memory = true
+        settings.alerts.diskGB = 25
+        settings.alerts.timerRepeat = false
         settings.save(to: defaults)
 
         #expect(IslandSettings.load(from: defaults) == settings)
@@ -135,6 +146,46 @@ struct IslandSettingsTests {
         #expect(HexColor(hex: "0a84ff")?.hex == "#0A84FF")
         #expect(HexColor(hex: "#12345") == nil)
         #expect(HexColor.black.hex == "#000000")
+    }
+
+    @Test func launcherFoldsIntoTheShelf() throws {
+        let saved = #"[{"kind":"terminal","place":"left"},{"kind":"shelf","place":"off"},{"kind":"launcher","place":"right"},{"kind":"note","place":"left"}]"#
+        let items = try #require(IslandSettings.savedItems(Data(saved.utf8)))
+        #expect(items.map(\.kind) == [.terminal, .shelf, .note])
+        #expect(items.first { $0.kind == .shelf }?.place == .right)
+        // The shelf already shown keeps its place; the launcher just goes.
+        let shown = #"[{"kind":"shelf","place":"left"},{"kind":"launcher","place":"right"}]"#
+        #expect(IslandSettings.savedItems(Data(shown.utf8)) == [IslandItem(kind: .shelf, place: .left)])
+    }
+
+    @Test func alertSettingsFromAnOlderVersionKeepTheirValues() throws {
+        let old = #"{"style":"card","cpuPercent":70}"#
+        let alerts = try JSONDecoder().decode(NotchAlertSettings.self, from: Data(old.utf8))
+        #expect(alerts.style == .card && alerts.cpuPercent == 70)
+        #expect(alerts.timer && alerts.timerRepeat && alerts.batteryLow)
+    }
+
+    @Test func alertSettingsStayTidy() {
+        #expect(NotchAlertSettings.tidyLevels([5, 20, 0, 20, 300, 10]) == [20, 10, 5])
+        #expect(NotchAlertSettings.tidyLevels(Array(1...30)).count == NotchAlertSettings.maxBatteryLevels)
+        var alerts = NotchAlertSettings()
+        alerts.seconds = 100
+        alerts.cpuPercent = 10
+        alerts.diskGB = 0
+        let tidy = alerts.tidied()
+        #expect(tidy.seconds == 15 && tidy.cpuPercent == 50 && tidy.diskGB == 1)
+    }
+
+    @Test func timerTimesMoveToSeconds() {
+        let defaults = freshDefaults()
+        defaults.set([5, 1, 90], forKey: "settings.island.timer.minutes")
+        #expect(IslandSettings.load(from: defaults).timerSeconds == [60, 300, 5400])
+        #expect(IslandSettings.tidySeconds([30, 2, 30, 100_000, 45]) == [30, 45])
+        #expect(TimeChoice.label(seconds: 30) == "30 s")
+        #expect(TimeChoice.label(seconds: 90) == "1 min 30 s")
+        #expect(TimeChoice.label(seconds: 300) == "5 min")
+        #expect(TimeChoice.label(seconds: 5400) == "1 h 30")
+        #expect(TimeChoice.label(seconds: 7200) == "2 h")
     }
 
     @Test func minuteChoicesStayTidy() {

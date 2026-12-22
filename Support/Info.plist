@@ -29,15 +29,15 @@
 	<key>LSUIElement</key>
 	<$(UI_ELEMENT)/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>The island's Today tab lists today's events.</string>
+	<string>Lookout Notch's Today tab lists today's events.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>The island's Reminders tab lists reminders that are not done yet.</string>
+	<string>Lookout Notch's Reminders tab lists reminders that are not done yet.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>The island's Now playing tab shows and controls what Music or Spotify is playing.</string>
+	<string>Lookout Notch's Now playing tab shows and controls what Music or Spotify is playing.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>The island's Mirror shows your camera, only while it is open.</string>
+	<string>Lookout Notch's Mirror shows your camera, only while it is open.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>The island's Screenshots tab shows your latest screenshots.</string>
+	<string>Lookout Notch's Screenshots tab shows your latest screenshots.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
