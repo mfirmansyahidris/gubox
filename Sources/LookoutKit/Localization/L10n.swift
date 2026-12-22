@@ -170,6 +170,7 @@ public enum L10n {
         public static var sideLeft: String { tr("island.side.left") }
         public static var sideRight: String { tr("island.side.right") }
         public static var side: String { tr("island.side") }
+        public static func tabLimit(_ total: Int, _ perSide: Int) -> String { tr("island.tabLimit", total, perSide) }
         public static var dragTabsCaption: String { tr("island.dragTabs.caption") }
         public static var start: String { tr("island.start") }
         public static var turnOn: String { tr("island.turnOn") }

@@ -412,3 +412,4 @@
 "island.noNotch.mark" = "Thin mark";
 "island.noNotch.hidden" = "No mark";
 "island.noNotch.hotkey" = "Hotkey only";
+"island.tabLimit" = "Up to %d tabs show at once, %d on one side of the camera.";

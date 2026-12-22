@@ -273,14 +273,16 @@ private struct IslandContentForm: View {
                     IslandItemRow(
                         symbol: tab.kind.symbol, title: tab.kind.title,
                         caption: tab.kind.permission.map { "\(tab.kind.caption) \(L10n.Island.needsPermission($0.title))." } ?? tab.kind.caption,
-                        isVisible: Binding(get: { tab.isVisible }, set: { settings.island.tabs[index].isVisible = $0 }),
+                        isVisible: Binding(get: { tab.isVisible }, set: { settings.island.setTab(tab.kind, visible: $0) }),
                         isFirst: true, isLast: true, move: { _ in }, showsOrder: false
                     )
+                    .disabled(!tab.isVisible && !settings.island.canShowAnotherTab)
                 }
             } header: {
                 Text(L10n.Island.tabs)
             } footer: {
-                Text(settings.island.visibleTabs.isEmpty ? L10n.Island.noTabs : L10n.Island.tabsCaption)
+                Text(settings.island.visibleTabs.isEmpty ? L10n.Island.noTabs
+                     : "\(L10n.Island.tabsCaption) \(L10n.Island.tabLimit(IslandTab.maxVisible, IslandTab.maxPerSide))")
                     .foregroundStyle(.secondary)
             }
 
@@ -483,6 +485,9 @@ private struct TabPlacementPreview: View {
     private func move(_ raw: String?, before target: IslandTabKind?, to side: IslandSide) -> Bool {
         guard let raw, let kind = IslandTabKind(rawValue: raw), kind != target,
               let from = tabs.firstIndex(where: { $0.kind == kind }) else { return false }
+        // A side holds at most so many icons; a full side takes no icon from the other.
+        if tabs[from].side != side,
+           tabs.filter({ $0.isVisible && $0.side == side }).count >= IslandTab.maxPerSide { return false }
         var tab = tabs.remove(at: from)
         tab.side = side
         if let target, let index = tabs.firstIndex(where: { $0.kind == target }) {

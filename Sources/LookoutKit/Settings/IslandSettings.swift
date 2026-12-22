@@ -265,6 +265,11 @@ public struct IslandTab: Equatable, Identifiable, Codable, Sendable {
 
     /// Work tabs on the left of the camera, the rest on the right. Tabs that need a
     /// permission, and clipboard history (macOS Tahoe has its own), start switched off.
+    /// At most this many tabs show at once, and at most `maxPerSide` on one side of the
+    /// camera, so the icons fit beside it even in the narrowest window.
+    public static let maxVisible = 6
+    public static let maxPerSide = 4
+
     public static let defaults: [IslandTab] = IslandTabKind.allCases.map { kind in
         let left: Set<IslandTabKind> = [.terminal, .note, .shelf]
         return IslandTab(kind: kind, side: left.contains(kind) ? .left : .right,
@@ -449,6 +454,7 @@ public struct IslandSettings: Equatable, Sendable {
         if let data = defaults.data(forKey: Keys.tabs),
            let tabs = try? JSONDecoder().decode([IslandTab].self, from: data) {
             settings.tabs = Self.complete(tabs, defaults: IslandTab.defaults)
+            settings.limitTabs()
         }
         if let value = double(Keys.fontSize) { settings.terminalFontSize = value.clamped(to: fontSizeRange) }
         if let value = defaults.object(forKey: Keys.scrollback) as? Int, value > 0 {
@@ -490,6 +496,41 @@ public struct IslandSettings: Equatable, Sendable {
         }
         defaults.set(terminalFontSize, forKey: Keys.fontSize)
         defaults.set(terminalScrollback, forKey: Keys.scrollback)
+    }
+
+    /// Whether one more tab can be switched on: under the limit, with room on its side or
+    /// on the other one.
+    public var canShowAnotherTab: Bool {
+        let shown = tabs.filter(\.isVisible)
+        return shown.count < IslandTab.maxVisible
+    }
+
+    /// Switches a tab on or off. On goes to its own side when that side has room, the
+    /// other side when it does not, and does nothing over the limit.
+    public mutating func setTab(_ kind: IslandTabKind, visible: Bool) {
+        guard let index = tabs.firstIndex(where: { $0.kind == kind }) else { return }
+        guard visible else { tabs[index].isVisible = false; return }
+        guard !tabs[index].isVisible, canShowAnotherTab else { return }
+        let side = tabs[index].side
+        if tabs.filter({ $0.isVisible && $0.side == side }).count >= IslandTab.maxPerSide {
+            tabs[index].side = side == .left ? .right : .left
+        }
+        tabs[index].isVisible = true
+    }
+
+    /// Keeps the shown tabs within the limits, switching off the last ones over them.
+    mutating func limitTabs() {
+        var total = 0
+        var perSide: [IslandSide: Int] = [:]
+        for index in tabs.indices where tabs[index].isVisible {
+            let side = tabs[index].side
+            if total < IslandTab.maxVisible, perSide[side, default: 0] < IslandTab.maxPerSide {
+                total += 1
+                perSide[side, default: 0] += 1
+            } else {
+                tabs[index].isVisible = false
+            }
+        }
     }
 
     /// The tabs that show, in order.

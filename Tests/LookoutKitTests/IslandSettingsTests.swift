@@ -26,6 +26,25 @@ struct IslandSettingsTests {
         #expect(settings.visibleButtons == [.keepAwake, .timer, .stopwatch])
     }
 
+    @Test func tabsStayWithinTheLimit() {
+        var settings = IslandSettings()
+        for kind in IslandTabKind.allCases { settings.setTab(kind, visible: true) }
+        #expect(settings.visibleTabs.count == IslandTab.maxVisible)
+        for side in IslandSide.allCases {
+            #expect(settings.tabs.filter { $0.isVisible && $0.side == side }.count <= IslandTab.maxPerSide)
+        }
+        #expect(!settings.canShowAnotherTab)
+
+        // Too many saved (an older version): the last ones over the limit go off.
+        let defaults = freshDefaults()
+        var saved = IslandSettings()
+        for index in saved.tabs.indices { saved.tabs[index].isVisible = true }
+        saved.save(to: defaults)
+        let loaded = IslandSettings.load(from: defaults)
+        #expect(loaded.visibleTabs.count == IslandTab.maxVisible)
+        #expect(loaded.visibleTabs.prefix(3) == [.terminal, .note, .shelf])
+    }
+
     @Test func savesAndLoadsEverything() {
         let defaults = freshDefaults()
         var settings = IslandSettings()
