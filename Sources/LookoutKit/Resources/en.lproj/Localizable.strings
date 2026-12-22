@@ -326,6 +326,7 @@
 "island.permission.reminders" = "Reminders";
 "island.permission.automation" = "control of Music and Spotify";
 "island.permission.desktop" = "the screenshots folder";
+"island.permission.camera" = "the camera";
 "island.buttons" = "Features";
 "island.buttons.caption" = "Round buttons in the Features tab.";
 "island.button.keepAwake" = "Keep awake";
@@ -352,6 +353,16 @@
 "island.tab.agenda.caption" = "Today's events, with a button to join online meetings.";
 "island.tab.reminders.caption" = "Reminders that are not done yet.";
 "island.tab.nowPlaying.caption" = "What Music or Spotify is playing, with controls.";
+"island.tab.mirror" = "Mirror";
+"island.tab.mirror.caption" = "Your camera as a mirror, to check how you look before a call. It runs only while it shows.";
+"island.mirror.noCamera" = "No camera found.";
+"island.mirror.camera" = "Camera";
+"island.mirror.builtIn" = "The Mac's camera";
+"island.mirror.camera.caption" = "A virtual camera, such as OBS, shows only while its app sends a picture.";
+"island.times.header" = "Times to pick from";
+"island.times.add" = "Add";
+"island.times.field" = "Minutes";
+"island.times.caption" = "Up to %d times, from 1 minute to 24 hours. Click × to remove one.";
 "island.needsPermission" = "Asks for access to %@";
 "island.noTabs" = "With no tabs, the island shows only its buttons.";
 "island.shelf.empty" = "Drop files here to keep them for a moment. Drag them out to move or copy them.";
@@ -436,4 +447,11 @@
 "island.moveTo.off" = "Off";
 "island.features.holds" = "Holds %d features.";
 "island.features.columns" = "Buttons per row";
+"island.shelf.drop" = "Dropped files";
+"island.shelf.keep" = "Keep";
+"island.shelf.copy" = "Copy";
+"island.shelf.move" = "Move";
+"island.shelf.keep.caption" = "The shelf points to the file where it is. Moving or deleting it there takes it off the shelf.";
+"island.shelf.copy.caption" = "A copy goes on the shelf and the file stays where it was. Removing it from the shelf puts the copy in the Trash.";
+"island.shelf.move.caption" = "The file itself goes on the shelf, out of where it was. Drag it out to put it somewhere; removing it puts it in the Trash.";
 "island.noSettings" = "No settings.";

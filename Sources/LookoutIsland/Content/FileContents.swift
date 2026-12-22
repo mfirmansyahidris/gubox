@@ -46,6 +46,18 @@ final class ShelfContent: NSObject, IslandContent {
     private var urls: [URL] = (IslandStore.load("shelf.json", as: [String].self) ?? []).map(URL.init(fileURLWithPath:))
     /// New files arrived.
     var onAdd: (() -> Void)?
+    /// What a dropped file becomes: a pointer to it, a copy, or the file itself.
+    var mode: IslandShelfMode = .keep
+
+    /// Where copied and moved files live; the shelf owns what is in it.
+    nonisolated static var folder: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("Lookout Island/Shelf", isDirectory: true)
+    }
+
+    private static func owns(_ url: URL) -> Bool {
+        url.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/")
+    }
 
     override init() {
         super.init()
@@ -63,19 +75,81 @@ final class ShelfContent: NSObject, IslandContent {
 
     func add(_ new: [URL]) {
         let fresh = new.filter { !urls.contains($0) }
-        urls += fresh
-        reload()
-        if !fresh.isEmpty { onAdd?() }
+        guard !fresh.isEmpty else { return }
+        let mode = self.mode
+        // Files already on the shelf, and pointers, need no copying.
+        if mode == .keep {
+            append(fresh)
+            return
+        }
+        Task { @MainActor [weak self] in
+            let placed = await Self.place(fresh, mode: mode)
+            self?.append(placed)
+        }
     }
 
+    private func append(_ fresh: [URL]) {
+        let fresh = fresh.filter { !urls.contains($0) }
+        guard !fresh.isEmpty else { return }
+        urls += fresh
+        reload()
+        onAdd?()
+    }
+
+    /// Copies or moves files into the shelf's folder, away from the main thread.
+    private nonisolated static func place(_ files: [URL], mode: IslandShelfMode) async -> [URL] {
+        let manager = FileManager.default
+        try? manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        var placed: [URL] = []
+        for file in files {
+            if file.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path + "/") {
+                placed.append(file)
+                continue
+            }
+            let target = freeName(for: file.lastPathComponent, in: folder)
+            do {
+                if mode == .move { try manager.moveItem(at: file, to: target) } else { try manager.copyItem(at: file, to: target) }
+                placed.append(target)
+            } catch {
+                // Not allowed or gone: keep pointing at it rather than lose it.
+                placed.append(file)
+            }
+        }
+        return placed
+    }
+
+    /// `name`, or "name 2", "name 3"… when it is taken.
+    private nonisolated static func freeName(for name: String, in folder: URL) -> URL {
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        var candidate = folder.appendingPathComponent(name)
+        var number = 2
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            let next = ext.isEmpty ? "\(base) \(number)" : "\(base) \(number).\(ext)"
+            candidate = folder.appendingPathComponent(next)
+            number += 1
+        }
+        return candidate
+    }
+
+    /// Off the shelf. A file the shelf owns goes to the Trash, so nothing is lost for good.
     private func remove(_ url: URL) {
         urls.removeAll { $0 == url }
+        discard([url])
         reload()
     }
 
     @objc private func clearAll() {
+        let gone = urls
         urls.removeAll()
+        discard(gone)
         reload()
+    }
+
+    private func discard(_ files: [URL]) {
+        for file in files where Self.owns(file) && FileManager.default.fileExists(atPath: file.path) {
+            try? FileManager.default.trashItem(at: file, resultingItemURL: nil)
+        }
     }
 
     private func reload() {

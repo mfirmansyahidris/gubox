@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import EventKit
 import LookoutKit
 
@@ -11,22 +12,30 @@ class PermissionContent: NSObject, IslandContent {
     private var message: NSView?
     let kind: IslandTabKind
 
-    init(kind: IslandTabKind) {
+    /// `caption`: the feature's one-line description above the body.
+    init(kind: IslandTabKind, caption showsCaption: Bool = true) {
         self.kind = kind
         super.init()
-        let caption = IslandUI.label(kind.caption, size: 11, color: IslandUI.secondary)
-        view.addSubview(caption)
         body.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(body)
-        NSLayoutConstraint.activate([
-            caption.topAnchor.constraint(equalTo: view.topAnchor),
-            caption.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            caption.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor),
-            body.topAnchor.constraint(equalTo: caption.bottomAnchor, constant: 6),
+        var constraints = [
             body.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             body.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             body.bottomAnchor.constraint(equalTo: view.bottomAnchor)
-        ])
+        ]
+        if showsCaption {
+            let caption = IslandUI.label(kind.caption, size: 11, color: IslandUI.secondary)
+            view.addSubview(caption)
+            constraints += [
+                caption.topAnchor.constraint(equalTo: view.topAnchor),
+                caption.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                caption.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor),
+                body.topAnchor.constraint(equalTo: caption.bottomAnchor, constant: 6)
+            ]
+        } else {
+            constraints.append(body.topAnchor.constraint(equalTo: view.topAnchor))
+        }
+        NSLayoutConstraint.activate(constraints)
     }
 
     /// Shows a centred message in the body, replacing what was there.
@@ -396,4 +405,225 @@ final class NowPlayingContent: PermissionContent {
     @objc private func previous() { send("previous track") }
     @objc private func playPause() { send("playpause") }
     @objc private func next() { send("next track") }
+}
+
+// MARK: - Mirror
+
+/// The camera as a mirror. The camera runs only while the tab shows.
+@MainActor
+final class MirrorContent: PermissionContent {
+    private var session: AVCaptureSession?
+    private let preview = CameraPreview()
+    /// Stretches the picture past the tab's margins to the island's sides and bottom.
+    private let edges = EdgeFill()
+    private let picker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let queue = DispatchQueue(label: "lookout.island.mirror")
+    private var showing = false
+    /// The chosen camera's unique ID; empty for the Mac's own.
+    var camera = "" {
+        didSet {
+            guard camera != oldValue, showing else { return }
+            stop()
+            willShow()
+        }
+    }
+
+    init() {
+        super.init(kind: .mirror, caption: false)
+        picker.controlSize = .small
+        picker.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        picker.target = self
+        picker.action = #selector(pickCamera)
+        picker.translatesAutoresizingMaskIntoConstraints = false
+    }
+
+    /// Every camera: the Mac's own, external, iPhone and virtual ones.
+    private var cameras: [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera],
+                                         mediaType: .video, position: .unspecified).devices
+    }
+
+    /// The camera list over the picture, the one showing ticked.
+    private func fillPicker(showing current: AVCaptureDevice) {
+        picker.removeAllItems()
+        for camera in cameras {
+            picker.addItem(withTitle: camera.localizedName)
+            picker.lastItem?.representedObject = camera.uniqueID
+            if camera.uniqueID == current.uniqueID { picker.select(picker.lastItem) }
+        }
+        picker.sizeToFit()
+    }
+
+    @objc private func pickCamera() {
+        guard let id = picker.selectedItem?.representedObject as? String else { return }
+        // The Mac's own camera is the default: saved as empty.
+        let builtIn = cameras.first { $0.deviceType == .builtInWideAngleCamera }?.uniqueID
+        let saved = id == builtIn ? "" : id
+        camera = saved
+        IslandSettings.saveMirrorCamera(saved)
+    }
+
+    override func willShow() {
+        showing = true
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: start()
+        case .notDetermined: showAsk()
+        default: showDenied()
+        }
+    }
+
+    override func didHide() {
+        showing = false
+        stop()
+    }
+
+    override func askPermission() {
+        AVCaptureDevice.requestAccess(for: .video) { _ in
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.showing else { return }
+                self.willShow()
+            }
+        }
+    }
+
+    override func openSettings() { IslandUI.openPrivacySettings("Privacy_Camera") }
+
+    /// The chosen camera if it is there, else the Mac's own, else any.
+    private var device: AVCaptureDevice? {
+        if !camera.isEmpty, let chosen = AVCaptureDevice(uniqueID: camera) { return chosen }
+        let builtIn = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera],
+                                                       mediaType: .video, position: .unspecified).devices.first
+        return builtIn ?? AVCaptureDevice.default(for: .video)
+    }
+
+    private func start() {
+        guard session == nil else { return }
+        guard let device, let input = try? AVCaptureDeviceInput(device: device) else {
+            showMessage(symbol: "video.slash", text: L10n.Island.mirrorNoCamera)
+            return
+        }
+        let session = AVCaptureSession()
+        if session.canSetSessionPreset(.high) { session.sessionPreset = .high }
+        guard session.canAddInput(input) else {
+            showMessage(symbol: "video.slash", text: L10n.Island.mirrorNoCamera)
+            return
+        }
+        session.addInput(input)
+
+        clearBody()
+        IslandUI.pin(edges, in: body)
+        edges.fill = preview
+        fillPicker(showing: device)
+        edges.corner = picker
+        preview.show(session)
+        self.session = session
+        nonisolated(unsafe) let running = session
+        queue.async { running.startRunning() }
+    }
+
+    private func stop() {
+        guard let session else { return }
+        self.session = nil
+        preview.show(nil)
+        nonisolated(unsafe) let stopping = session
+        queue.async { stopping.stopRunning() }
+    }
+}
+
+/// The camera's picture, mirrored, filling the view with rounded corners.
+@MainActor
+final class CameraPreview: NSView {
+    private var layerShowing: AVCaptureVideoPreviewLayer?
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.masksToBounds = true
+        layer?.backgroundColor = NSColor.black.cgColor
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    func show(_ session: AVCaptureSession?) {
+        layerShowing?.removeFromSuperlayer()
+        layerShowing = nil
+        guard let session else { return }
+        let picture = AVCaptureVideoPreviewLayer(session: session)
+        picture.videoGravity = .resizeAspectFill
+        if let connection = picture.connection, connection.isVideoMirroringSupported {
+            connection.automaticallyAdjustsVideoMirroring = false
+            connection.isVideoMirrored = true
+        }
+        picture.frame = bounds
+        layer?.addSublayer(picture)
+        layerShowing = picture
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layerShowing?.frame = bounds
+        CATransaction.commit()
+    }
+}
+
+/// Holds a view that reaches the open island's left, right and bottom edges and up to the
+/// bar of tab icons, past the margins of the tab around it; and a control in that view's
+/// bottom right corner.
+@MainActor
+final class EdgeFill: NSView {
+    var fill: NSView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let fill { addSubview(fill) }
+            needsLayout = true
+        }
+    }
+
+    var corner: NSView? {
+        didSet {
+            oldValue?.removeFromSuperview()
+            if let corner {
+                corner.translatesAutoresizingMaskIntoConstraints = true
+                addSubview(corner)
+            }
+            needsLayout = true
+        }
+    }
+
+    override var isFlipped: Bool { false }
+
+    override func layout() {
+        super.layout()
+        guard let fill else { return }
+        var rect = bounds
+        if let island = island {
+            let edges = convert(island.bounds, from: island)
+            // Up to the bottom of the tab icons' bar, else to the top of the tab.
+            let bar = island.subviews.first { $0 is TabIconBand }
+            let top = bar.map { convert(NSPoint(x: 0, y: $0.frame.minY), from: island).y } ?? bounds.maxY
+            rect = NSRect(x: edges.minX, y: edges.minY, width: edges.width, height: top - edges.minY)
+        }
+        fill.frame = rect
+        if let corner {
+            let size = corner.fittingSize
+            corner.frame = NSRect(x: rect.maxX - size.width - 14, y: rect.minY + 14, width: size.width, height: size.height)
+        }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        needsLayout = true
+    }
+
+    /// The view spanning the open island.
+    private var island: NSView? {
+        var view = superview
+        while let current = view {
+            if current.identifier == IslandUI.islandBodyID { return current }
+            view = current.superview
+        }
+        return nil
+    }
 }

@@ -102,6 +102,10 @@ struct IslandSettingsTests {
         settings.terminalFontSize = 14
         settings.terminalScrollback = 10000
         settings.featuresColumns = 5
+        settings.shelfMode = .move
+        settings.keepAwakeMinutes = [5, 90]
+        settings.timerMinutes = [2, 3, 120]
+        settings.mirrorCamera = "camera-id"
         settings.save(to: defaults)
 
         #expect(IslandSettings.load(from: defaults) == settings)
@@ -129,5 +133,10 @@ struct IslandSettingsTests {
         #expect(HexColor(hex: "0a84ff")?.hex == "#0A84FF")
         #expect(HexColor(hex: "#12345") == nil)
         #expect(HexColor.black.hex == "#000000")
+    }
+
+    @Test func minuteChoicesStayTidy() {
+        #expect(IslandSettings.tidyMinutes([30, 0, 5, 30, 2000, 1]) == [1, 5, 30])
+        #expect(IslandSettings.tidyMinutes(Array(1...20)).count == IslandSettings.maxMinuteChoices)
     }
 }

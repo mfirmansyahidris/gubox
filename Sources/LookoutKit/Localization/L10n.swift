@@ -136,6 +136,7 @@ public enum L10n {
         public static var permissionReminders: String { tr("island.permission.reminders") }
         public static var permissionAutomation: String { tr("island.permission.automation") }
         public static var permissionDesktop: String { tr("island.permission.desktop") }
+        public static var permissionCamera: String { tr("island.permission.camera") }
         public static var buttons: String { tr("island.buttons") }
         public static var buttonsCaption: String { tr("island.buttons.caption") }
         public static var buttonKeepAwake: String { tr("island.button.keepAwake") }
@@ -162,6 +163,16 @@ public enum L10n {
         public static var tabAgendaCaption: String { tr("island.tab.agenda.caption") }
         public static var tabRemindersCaption: String { tr("island.tab.reminders.caption") }
         public static var tabNowPlayingCaption: String { tr("island.tab.nowPlaying.caption") }
+        public static var tabMirror: String { tr("island.tab.mirror") }
+        public static var tabMirrorCaption: String { tr("island.tab.mirror.caption") }
+        public static var mirrorNoCamera: String { tr("island.mirror.noCamera") }
+        public static var mirrorCamera: String { tr("island.mirror.camera") }
+        public static var mirrorBuiltIn: String { tr("island.mirror.builtIn") }
+        public static var mirrorCameraCaption: String { tr("island.mirror.camera.caption") }
+        public static var timesHeader: String { tr("island.times.header") }
+        public static var timesAdd: String { tr("island.times.add") }
+        public static var timesField: String { tr("island.times.field") }
+        public static func timesCaption(_ count: Int) -> String { tr("island.times.caption", count) }
         public static var noTabs: String { tr("island.noTabs") }
         public static var shelfEmpty: String { tr("island.shelf.empty") }
         public static var clear: String { tr("island.clear") }
@@ -195,6 +206,13 @@ public enum L10n {
         public static func featuresHolds(_ count: Int) -> String { tr("island.features.holds", count) }
         public static var noSettings: String { tr("island.noSettings") }
         public static var featuresColumns: String { tr("island.features.columns") }
+        public static var shelfDrop: String { tr("island.shelf.drop") }
+        public static var shelfKeep: String { tr("island.shelf.keep") }
+        public static var shelfCopy: String { tr("island.shelf.copy") }
+        public static var shelfMove: String { tr("island.shelf.move") }
+        public static var shelfKeepCaption: String { tr("island.shelf.keep.caption") }
+        public static var shelfCopyCaption: String { tr("island.shelf.copy.caption") }
+        public static var shelfMoveCaption: String { tr("island.shelf.move.caption") }
         public static var dragTabsCaption: String { tr("island.dragTabs.caption") }
         public static var start: String { tr("island.start") }
         public static var turnOn: String { tr("island.turnOn") }

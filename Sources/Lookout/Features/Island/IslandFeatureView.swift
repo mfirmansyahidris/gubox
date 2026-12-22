@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import LookoutKit
 import SwiftUI
 
@@ -35,15 +36,13 @@ struct IslandFeatureView: View {
             .fixedSize()
             .padding(.bottom, 8)
             Divider()
-            Group {
-                switch page {
-                case .appearance: IslandAppearanceForm()
-                case .content: IslandContentForm()
-                case .behavior: IslandBehaviorForm()
-                }
+            switch page {
+            case .appearance: IslandAppearanceForm().frame(maxWidth: 680).frame(maxWidth: .infinity)
+            // Content fills the page: the features on the left, the focused one's
+            // settings in a panel on the right, as on the Menu bar page.
+            case .content: IslandContentForm()
+            case .behavior: IslandBehaviorForm().frame(maxWidth: 680).frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: 680)
-            .frame(maxWidth: .infinity)
         }
         .navigationTitle(L10n.Section.island)
     }
@@ -265,19 +264,8 @@ private struct IslandContentForm: View {
 
     var body: some View {
         @Bindable var settings = settings
-        Form {
-            Section {
-                FeaturePlacementEditor(island: $settings.island)
-                    .listRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-            } header: {
-                Text(L10n.Island.featuresHeader)
-            } footer: {
-                Text(L10n.Island.placementCaption(IslandItem.maxTabs, IslandItem.maxPerSide))
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-        .disabled(!settings.island.isEnabled)
+        FeaturePlacementEditor(island: $settings.island)
+            .disabled(!settings.island.isEnabled)
     }
 }
 
@@ -376,20 +364,30 @@ private struct FeaturePlacementEditor: View {
     private static let roundInset: CGFloat = 8
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                islandView
-                tray
-                Text(message.isEmpty ? L10n.Island.placementHint : message)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    PanelHeader(L10n.Island.featuresHeader)
+                    islandView
+                    tray
+                    Text(message.isEmpty ? L10n.Island.placementHint : message)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    PanelCaption(L10n.Island.placementCaption(IslandItem.maxTabs, IslandItem.maxPerSide))
+                }
+                .padding(20)
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: .infinity)
-            FeatureSettingsPanel(island: $island, kind: focus) { kind, place, target in
-                move(kind, place, target)
+            Divider()
+            ScrollView {
+                FeatureSettingsPanel(island: $island, kind: focus) { kind, place, target in
+                    move(kind, place, target)
+                }
             }
-            .frame(width: 240)
+            .frame(width: 270)
+            .background(.quaternary.opacity(0.25))
         }
         .animation(.easeOut(duration: 0.16), value: hover)
         .animation(.easeOut(duration: 0.16), value: dragging)
@@ -799,9 +797,14 @@ private struct FeatureSettingsPanel: View {
             }
             .fixedSize()
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(.quaternary.opacity(0.5)))
+    }
+
+    /// Cameras other than the Mac's own: external, iPhone (Continuity) and virtual ones.
+    private static var cameras: [AVCaptureDevice] {
+        AVCaptureDevice.DiscoverySession(deviceTypes: [.external, .continuityCamera], mediaType: .video,
+                                         position: .unspecified).devices
     }
 
     private var status: String {
@@ -839,6 +842,42 @@ private struct FeatureSettingsPanel: View {
                     }
                 }
             }
+        case .mirror:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Island.mirrorCamera).font(.caption).foregroundStyle(.secondary)
+                Picker(L10n.Island.mirrorCamera, selection: $island.mirrorCamera) {
+                    Text(L10n.Island.mirrorBuiltIn).tag("")
+                    ForEach(Self.cameras, id: \.uniqueID) { camera in
+                        Text(camera.localizedName).tag(camera.uniqueID)
+                    }
+                    // A camera that was chosen and is unplugged now.
+                    if !island.mirrorCamera.isEmpty, !Self.cameras.contains(where: { $0.uniqueID == island.mirrorCamera }) {
+                        Text(island.mirrorCamera).tag(island.mirrorCamera)
+                    }
+                }
+                .labelsHidden()
+                Text(L10n.Island.mirrorCameraCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        case .keepAwake:
+            MinuteChoicesEditor(minutes: $island.keepAwakeMinutes)
+        case .timer:
+            MinuteChoicesEditor(minutes: $island.timerMinutes)
+        case .shelf:
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Island.shelfDrop).font(.caption).foregroundStyle(.secondary)
+                Picker(L10n.Island.shelfDrop, selection: $island.shelfMode) {
+                    ForEach(IslandShelfMode.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Text(island.shelfMode.caption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .features:
             VStack(alignment: .leading, spacing: 6) {
                 Stepper(value: $island.featuresColumns, in: IslandSettings.featuresColumnsRange) {
@@ -857,5 +896,67 @@ private struct FeatureSettingsPanel: View {
                 .font(.caption)
                 .foregroundStyle(.tertiary)
         }
+    }
+}
+
+/// The times a quick action offers: each as a chip that a click on × removes, and a field
+/// to add one.
+private struct MinuteChoicesEditor: View {
+    @Binding var minutes: [Int]
+    @State private var entry = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L10n.Island.timesHeader).font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 66), spacing: 6)], alignment: .leading, spacing: 6) {
+                ForEach(minutes, id: \.self) { value in
+                    HStack(spacing: 4) {
+                        Text(Self.label(value)).font(.caption).monospacedDigit().lineLimit(1)
+                        Button {
+                            minutes.removeAll { $0 == value }
+                        } label: {
+                            Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .disabled(minutes.count == 1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(.quaternary))
+                }
+            }
+            HStack(spacing: 6) {
+                TextField(L10n.Island.timesField, text: $entry, prompt: Text(L10n.Island.timesField))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 80)
+                    .onSubmit(add)
+                Button(L10n.Island.timesAdd, action: add)
+                    .disabled(value == nil || minutes.count >= IslandSettings.maxMinuteChoices)
+            }
+            Text(L10n.Island.timesCaption(IslandSettings.maxMinuteChoices))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var value: Int? {
+        Int(entry.trimmingCharacters(in: .whitespaces)).flatMap {
+            IslandSettings.minuteChoiceRange.contains($0) && !minutes.contains($0) ? $0 : nil
+        }
+    }
+
+    private func add() {
+        guard let value, minutes.count < IslandSettings.maxMinuteChoices else { return }
+        minutes = IslandSettings.tidyMinutes(minutes + [value])
+        entry = ""
+    }
+
+    static func label(_ minutes: Int) -> String {
+        guard minutes >= 60 else { return L10n.Island.minutes(minutes) }
+        let hours = minutes / 60, rest = minutes % 60
+        return rest == 0 ? "\(hours) h" : "\(hours) h \(rest)"
     }
 }

@@ -118,8 +118,10 @@ final class FeaturesContent: NSObject, IslandContent {
     }
 
     private var coveringRadius: CGFloat {
-        let corners = [CGPoint.zero, CGPoint(x: view.bounds.width, y: 0),
-                       CGPoint(x: 0, y: view.bounds.height), CGPoint(x: view.bounds.width, y: view.bounds.height)]
+        // A little past the view: content such as Mirror reaches the island's edges.
+        let area = view.bounds.insetBy(dx: -40, dy: -40)
+        let corners = [CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX, y: area.minY),
+                       CGPoint(x: area.minX, y: area.maxY), CGPoint(x: area.maxX, y: area.maxY)]
         return corners.map { hypot($0.x - openCenter.x, $0.y - openCenter.y) }.max() ?? 400
     }
 
@@ -147,10 +149,16 @@ final class FeaturesContent: NSObject, IslandContent {
         let back = NSButton(image: NSImage(systemSymbolName: "chevron.left", accessibilityDescription: L10n.Island.back)!,
                             target: self, action: #selector(backPressed))
         back.isBordered = false
-        back.contentTintColor = IslandUI.secondary
         back.frame = NSRect(x: 0, y: panel.bounds.height - 26, width: 26, height: 26)
         back.autoresizingMask = [.minYMargin]
         back.toolTip = L10n.Island.back
+        // Readable over a picture, such as Mirror's.
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.85)
+        shadow.shadowBlurRadius = 4
+        shadow.shadowOffset = NSSize(width: 0, height: -1)
+        back.shadow = shadow
+        back.contentTintColor = IslandUI.primary
 
         if kind.isAction {
             let controls = ActionControls(kind: kind, actions: actions) { [weak self] in self?.closePanel(animated: true) }
@@ -214,6 +222,12 @@ final class ActionControls {
     private var awakeChoice: Int? = 60
     private var timerChoice = 10
     private var bigTime: NSTextField?
+    /// Redraws the stopwatch's milliseconds while it runs and shows.
+    private var fastTimer: Timer?
+
+    /// The times offered, in minutes, as set in Lookout.
+    static var keepAwakeChoices = IslandSettings.defaultKeepAwakeMinutes
+    static var timerChoices = IslandSettings.defaultTimerMinutes
 
     init(kind: IslandTabKind, actions: IslandActions, onDone: (() -> Void)?) {
         self.kind = kind
@@ -265,7 +279,10 @@ final class ActionControls {
                     self?.rebuild()
                 })
             } else {
-                let choices: [(String, Int?)] = [15, 30, 60, 120].map { (L10n.Island.minutes($0), $0) } + [(L10n.Island.untilOff, nil)]
+                if let chosen = awakeChoice, !Self.keepAwakeChoices.contains(chosen) {
+                    awakeChoice = Self.keepAwakeChoices.contains(60) ? 60 : Self.keepAwakeChoices.first
+                }
+                let choices: [(String, Int?)] = Self.keepAwakeChoices.map { (formatMinutes($0), $0) } + [(L10n.Island.untilOff, nil)]
                 stack.addArrangedSubview(options(choices.map(\.0), selected: choices.firstIndex { $0.1 == awakeChoice } ?? 0) { [weak self] index in
                     self?.awakeChoice = choices[index].1
                 })
@@ -291,10 +308,11 @@ final class ActionControls {
                 })
                 stack.addArrangedSubview(hstack(row))
             } else {
-                let minutes = [1, 5, 10, 15, 25, 30, 45, 60]
+                let minutes = Self.timerChoices
+                if !minutes.contains(timerChoice) { timerChoice = minutes.contains(10) ? 10 : minutes.first ?? 10 }
                 bigTime = time(formatDuration(TimeInterval(timerChoice * 60)))
                 stack.addArrangedSubview(bigTime!)
-                stack.addArrangedSubview(options(minutes.map(String.init), selected: minutes.firstIndex(of: timerChoice) ?? 2) { [weak self] index in
+                stack.addArrangedSubview(options(minutes.map(formatMinutes), selected: minutes.firstIndex(of: timerChoice) ?? 0) { [weak self] index in
                     guard let self else { return }
                     self.timerChoice = minutes[index]
                     self.bigTime?.stringValue = formatDuration(TimeInterval(self.timerChoice * 60))
@@ -306,7 +324,7 @@ final class ActionControls {
                 })
             }
         case .stopwatch:
-            bigTime = time(formatDuration(actions.stopwatchElapsed))
+            bigTime = time(formatPrecise(actions.stopwatchElapsed))
             stack.addArrangedSubview(bigTime!)
             let toggle = actions.stopwatchRuns
                 ? action(L10n.Island.timerPause) { [weak self] in self?.actions.pauseStopwatch(); self?.rebuild() }
@@ -325,6 +343,31 @@ final class ActionControls {
         default:
             break
         }
+        runFastTimer()
+    }
+
+    /// Milliseconds change faster than the once-a-second tick: a quick timer, only while
+    /// the stopwatch runs and its controls are on screen.
+    private func runFastTimer() {
+        guard kind == .stopwatch, actions.stopwatchRuns, fastTimer == nil, stack.window?.isVisible == true else { return }
+        let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { timer in
+            nonisolated(unsafe) let timer = timer
+            MainActor.assumeIsolated { [weak self] in
+                guard let self else { timer.invalidate(); return }
+                self.fastTick()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        fastTimer = timer
+    }
+
+    private func fastTick() {
+        guard actions.stopwatchRuns, stack.window?.isVisible == true, let bigTime else {
+            fastTimer?.invalidate()
+            fastTimer = nil
+            return
+        }
+        bigTime.stringValue = formatPrecise(actions.stopwatchElapsed)
     }
 
     /// Keeps the big time current.
@@ -333,10 +376,11 @@ final class ActionControls {
         switch kind {
         case .keepAwake where actions.keepsAwake: bigTime.stringValue = Self.status(for: .keepAwake, actions: actions)
         case .timer where actions.timerIsSet: bigTime.stringValue = formatDuration(actions.timerLeft)
-        case .stopwatch: bigTime.stringValue = formatDuration(actions.stopwatchElapsed)
+        case .stopwatch: bigTime.stringValue = formatPrecise(actions.stopwatchElapsed)
         case .clock: bigTime.stringValue = Date().formatted(date: .omitted, time: .shortened)
         default: break
         }
+        runFastTimer()
     }
 
     // MARK: Plain controls

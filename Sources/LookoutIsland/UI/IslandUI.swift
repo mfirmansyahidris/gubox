@@ -67,6 +67,9 @@ enum IslandUI {
     }
 
     /// Fills `container` with `child`, edge to edge.
+    /// Marks the view that spans the whole open island, for content that reaches its edges.
+    static let islandBodyID = NSUserInterfaceItemIdentifier("island.body")
+
     static func pin(_ child: NSView, in container: NSView, inset: CGFloat = 0) {
         child.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(child)
@@ -180,6 +183,22 @@ extension Date {
 }
 
 /// "4:59" or "1:02:03".
+/// Elapsed time to the millisecond: "1:05.123", or "1:02:05.123" past an hour.
+func formatPrecise(_ seconds: TimeInterval) -> String {
+    let millis = max(0, Int((seconds * 1000).rounded(.down)))
+    let total = millis / 1000, ms = millis % 1000
+    let hours = total / 3600, minutes = (total % 3600) / 60, secs = total % 60
+    return hours > 0 ? String(format: "%d:%02d:%02d.%03d", hours, minutes, secs, ms)
+        : String(format: "%d:%02d.%03d", minutes, secs, ms)
+}
+
+/// A choice of minutes: "45 min", "2 h", "1 h 30".
+func formatMinutes(_ minutes: Int) -> String {
+    guard minutes >= 60 else { return L10n.Island.minutes(minutes) }
+    let hours = minutes / 60, rest = minutes % 60
+    return rest == 0 ? "\(hours) h" : "\(hours) h \(rest)"
+}
+
 func formatDuration(_ seconds: TimeInterval) -> String {
     let total = max(0, Int(seconds.rounded(.up)))
     let hours = total / 3600, minutes = (total % 3600) / 60, secs = total % 60

@@ -40,6 +40,34 @@ public enum IslandScreen: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// What the file shelf does with a file dropped on it.
+public enum IslandShelfMode: String, CaseIterable, Identifiable, Sendable {
+    /// The file stays where it is; the shelf points to it.
+    case keep
+    /// A copy goes on the shelf; the file stays where it is.
+    case copy
+    /// The file itself goes on the shelf, out of where it was.
+    case move
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .keep: L10n.Island.shelfKeep
+        case .copy: L10n.Island.shelfCopy
+        case .move: L10n.Island.shelfMove
+        }
+    }
+
+    public var caption: String {
+        switch self {
+        case .keep: L10n.Island.shelfKeepCaption
+        case .copy: L10n.Island.shelfCopyCaption
+        case .move: L10n.Island.shelfMoveCaption
+        }
+    }
+}
+
 /// What stands in for the notch on a screen without one.
 public enum IslandNoNotch: String, CaseIterable, Identifiable, Sendable {
     /// An unseen area in the middle of the menu bar, with a thin mark.
@@ -119,7 +147,7 @@ public enum IslandTrigger: String, CaseIterable, Identifiable, Sendable {
 
 /// A permission macOS asks for before a tab can show its content.
 public enum IslandPermission: String, Sendable {
-    case calendar, reminders, automation, desktopFolder
+    case calendar, reminders, automation, desktopFolder, camera
 
     public var title: String {
         switch self {
@@ -127,6 +155,7 @@ public enum IslandPermission: String, Sendable {
         case .reminders: L10n.Island.permissionReminders
         case .automation: L10n.Island.permissionAutomation
         case .desktopFolder: L10n.Island.permissionDesktop
+        case .camera: L10n.Island.permissionCamera
         }
     }
 }
@@ -150,7 +179,7 @@ public enum IslandSide: String, CaseIterable, Identifiable, Codable, Sendable {
 public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case terminal, note, shelf, launcher, snippets, features
     case keepAwake, timer, stopwatch, clock
-    case clipboard, screenshots, agenda, reminders, nowPlaying
+    case clipboard, screenshots, agenda, reminders, nowPlaying, mirror
 
     public var id: String { rawValue }
 
@@ -167,6 +196,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: L10n.Island.tabAgenda
         case .reminders: L10n.Island.tabReminders
         case .nowPlaying: L10n.Island.tabNowPlaying
+        case .mirror: L10n.Island.tabMirror
         case .keepAwake: L10n.Island.buttonKeepAwake
         case .timer: L10n.Island.buttonTimer
         case .stopwatch: L10n.Island.buttonStopwatch
@@ -187,6 +217,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: L10n.Island.tabAgendaCaption
         case .reminders: L10n.Island.tabRemindersCaption
         case .nowPlaying: L10n.Island.tabNowPlayingCaption
+        case .mirror: L10n.Island.tabMirrorCaption
         case .keepAwake: L10n.Island.buttonKeepAwakeCaption
         case .timer: L10n.Island.buttonTimerCaption
         case .stopwatch: L10n.Island.buttonStopwatchCaption
@@ -208,6 +239,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: "calendar"
         case .reminders: "checklist"
         case .nowPlaying: "music.note"
+        case .mirror: "web.camera"
         case .keepAwake: "cup.and.saucer"
         case .timer: "timer"
         case .stopwatch: "stopwatch"
@@ -222,6 +254,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .agenda: .calendar
         case .reminders: .reminders
         case .nowPlaying: .automation
+        case .mirror: .camera
         default: nil
         }
     }
@@ -350,6 +383,12 @@ public struct IslandSettings: Equatable, Sendable {
     public var terminalScrollback: Int = 5000
     /// Round buttons in one row of the Features tab.
     public var featuresColumns: Int = 8
+    public var shelfMode: IslandShelfMode = .keep
+    /// The times, in minutes, keep awake and the timer offer.
+    public var keepAwakeMinutes: [Int] = IslandSettings.defaultKeepAwakeMinutes
+    public var timerMinutes: [Int] = IslandSettings.defaultTimerMinutes
+    /// The camera Mirror shows, by its unique ID; empty for the Mac's own camera.
+    public var mirrorCamera: String = ""
 
     public init() {}
 
@@ -359,6 +398,15 @@ public struct IslandSettings: Equatable, Sendable {
     public static let windowHeightRange: ClosedRange<Double> = 160...600
     public static let animationPaceRange: ClosedRange<Double> = 0.5...2
     public static let featuresColumnsRange: ClosedRange<Int> = 3...10
+    public static let defaultKeepAwakeMinutes = [15, 30, 60, 120]
+    public static let defaultTimerMinutes = [1, 5, 10, 15, 25, 30, 45, 60]
+    public static let minuteChoiceRange: ClosedRange<Int> = 1...1440
+    public static let maxMinuteChoices = 10
+
+    /// Times as kept: in range, each once, shortest first, at most `maxMinuteChoices`.
+    public static func tidyMinutes(_ minutes: [Int]) -> [Int] {
+        Array(Set(minutes.filter { minuteChoiceRange.contains($0) }).sorted().prefix(maxMinuteChoices))
+    }
     public static let radiusRange: ClosedRange<Double> = 0...24
     public static let lightWidthRange: ClosedRange<Double> = 0.5...3
     public static let hoverDelayRange: ClosedRange<Double> = 0...1
@@ -375,6 +423,10 @@ public struct IslandSettings: Equatable, Sendable {
         static let animation = "settings.island.animation"
         static let animationPace = "settings.island.animation.pace"
         static let featuresColumns = "settings.island.features.columns"
+        static let shelfMode = "settings.island.shelf.mode"
+        static let keepAwakeMinutes = "settings.island.keepAwake.minutes"
+        static let timerMinutes = "settings.island.timer.minutes"
+        static let mirrorCamera = "settings.island.mirror.camera"
         static let lightEnabled = "settings.island.light.enabled"
         static let lightStyle = "settings.island.light.style"
         static let lightColor = "settings.island.light.color"
@@ -450,7 +502,23 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = defaults.object(forKey: Keys.featuresColumns) as? Int {
             settings.featuresColumns = value.clamped(to: featuresColumnsRange)
         }
+        if let value = defaults.string(forKey: Keys.shelfMode).flatMap(IslandShelfMode.init(rawValue:)) {
+            settings.shelfMode = value
+        }
+        if let value = defaults.array(forKey: Keys.keepAwakeMinutes) as? [Int], !tidyMinutes(value).isEmpty {
+            settings.keepAwakeMinutes = tidyMinutes(value)
+        }
+        if let value = defaults.array(forKey: Keys.timerMinutes) as? [Int], !tidyMinutes(value).isEmpty {
+            settings.timerMinutes = tidyMinutes(value)
+        }
+        if let value = defaults.string(forKey: Keys.mirrorCamera) { settings.mirrorCamera = value }
         return settings
+    }
+
+    /// The camera picked in the island itself: saved, and the dashboard told.
+    public static func saveMirrorCamera(_ id: String, to defaults: UserDefaults = LookoutProcess.sharedDefaults) {
+        defaults.set(id, forKey: Keys.mirrorCamera)
+        LookoutMessage.settingsChanged.post()
     }
 
     public func save(to defaults: UserDefaults = LookoutProcess.sharedDefaults) {
@@ -484,6 +552,10 @@ public struct IslandSettings: Equatable, Sendable {
         defaults.set(terminalFontSize, forKey: Keys.fontSize)
         defaults.set(terminalScrollback, forKey: Keys.scrollback)
         defaults.set(featuresColumns, forKey: Keys.featuresColumns)
+        defaults.set(shelfMode.rawValue, forKey: Keys.shelfMode)
+        defaults.set(keepAwakeMinutes, forKey: Keys.keepAwakeMinutes)
+        defaults.set(timerMinutes, forKey: Keys.timerMinutes)
+        defaults.set(mirrorCamera, forKey: Keys.mirrorCamera)
     }
 
     /// The features in `place`, in order.

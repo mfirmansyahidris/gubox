@@ -37,6 +37,10 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// on it, until the user picks another tab.
     private var pendingTab: IslandTabKind?
     private var keyMonitor: Any?
+    /// Watches for files being dragged anywhere, so the notch can take them.
+    private var dragMonitor: Any?
+    private var dragCount = NSPasteboard(name: .drag).changeCount
+    private var catchingDrag = false
     private let actions = IslandActions()
     private let clipboard = ClipboardWatcher()
     private var hinting = false
@@ -80,6 +84,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         installHitWindow()
         updateHotKey()
         updateClipboard()
+        updateDragWatch()
+        applyTimeChoices()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { _ in
@@ -140,7 +146,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         hits.values.forEach { configure($0.view) }
         updateHotKey()
         updateClipboard()
+        updateDragWatch()
         (contents[.terminal] as? TerminalContent)?.apply(settings)
+        (contents[.shelf] as? ShelfContent)?.mode = settings.shelfMode
+        (contents[.mirror] as? MirrorContent)?.camera = settings.mirrorCamera
+        applyTimeChoices()
         if settings.items != old.items || settings.color != old.color || settings.featuresColumns != old.featuresColumns {
             contents[.features]?.didHide()
             contents[.features]?.view.removeFromSuperview()
@@ -187,6 +197,51 @@ final class IslandController: NSObject, NSWindowDelegate {
             clipboard.stop()
             clipboard.clear()
         }
+    }
+
+    /// The times keep awake and the timer offer, as set in Lookout.
+    private func applyTimeChoices() {
+        ActionControls.keepAwakeChoices = settings.keepAwakeMinutes
+        ActionControls.timerChoices = settings.timerMinutes
+    }
+
+    // MARK: Files dragged to the notch
+
+    /// Without the click trigger the notch lets the pointer through, drags included. While
+    /// files are being dragged it takes them instead.
+    private func updateDragWatch() {
+        let wanted = settings.isEnabled && settings.isActive(.shelf) && !takesClicks
+        if wanted, dragMonitor == nil {
+            dragMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
+                MainActor.assumeIsolated { self?.watchDrag(event) }
+            }
+        } else if !wanted, let monitor = dragMonitor {
+            NSEvent.removeMonitor(monitor)
+            dragMonitor = nil
+        }
+    }
+
+    private func watchDrag(_ event: NSEvent) {
+        if event.type == .leftMouseUp {
+            guard catchingDrag else { return }
+            catchingDrag = false
+            // A window can't go back to letting the pointer through: new ones, once the
+            // drop has landed.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self, !self.catchingDrag else { return }
+                self.removeHitWindows()
+                self.installHitWindow()
+            }
+            return
+        }
+        guard !catchingDrag else { return }
+        // A new drag puts something new on the drag pasteboard: one look per drag.
+        let board = NSPasteboard(name: .drag)
+        guard board.changeCount != dragCount else { return }
+        dragCount = board.changeCount
+        guard board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) else { return }
+        catchingDrag = true
+        hits.values.forEach { $0.window.ignoresMouseEvents = false }
     }
 
     private func configure(_ view: NotchHoverView?) {
@@ -731,6 +786,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
         // Everything inside fades in once the shape has landed.
         let body = NSView(frame: fullShape)
+        body.identifier = IslandUI.islandBodyID
         island.addSubview(body)
         self.body = body
 
@@ -832,6 +888,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             made = ActionContent(kind: kind, actions: actions)
         case .shelf:
             let shelf = ShelfContent()
+            shelf.mode = settings.shelfMode
             shelf.onAdd = { [weak self] in self?.noteActivity(in: .shelf) }
             made = shelf
         case .note:
@@ -848,6 +905,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         case .agenda: made = AgendaContent()
         case .reminders: made = RemindersContent()
         case .nowPlaying: made = NowPlayingContent()
+        case .mirror:
+            let mirror = MirrorContent()
+            mirror.camera = settings.mirrorCamera
+            made = mirror
         }
         contents[kind] = made
         return made
@@ -888,8 +949,12 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// Puts a tab's view in the island, at the size it needs, and gives it the keyboard.
     private func show(_ kind: IslandTabKind, animated: Bool = true) {
         guard let contentHost else { return }
+        // The new tab first: a feature open inside Features closes as Features hides, and
+        // must not size the island for Features on its way out.
+        let previous = selectedTab
+        selectedTab = kind
+        if let previous, previous != kind { contents[previous]?.didHide() }
         fitIsland(to: size(for: kind), animated: animated)
-        if let selectedTab, selectedTab != kind { contents[selectedTab]?.didHide() }
         contentHost.subviews.forEach { $0.removeFromSuperview() }
         let content = self.content(for: kind)
         content.view.frame = contentHost.bounds
