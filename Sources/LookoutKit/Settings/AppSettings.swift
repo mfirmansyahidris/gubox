@@ -44,6 +44,11 @@ public final class AppSettings {
         didSet { persist { scroll.save(to: $0) } }
     }
 
+    /// The notch island: shape, animation, light, behaviour and tabs, applied by its helper.
+    public var island: IslandSettings {
+        didSet { persist { island.save(to: $0) } }
+    }
+
     /// The user's menu bar items, in display order (left to right).
     public private(set) var statusItems: [StatusItemEntry] {
         didSet { persist(saveStatusItems) }
@@ -65,6 +70,7 @@ public final class AppSettings {
         menuBarCollapseEnabled = defaults.bool(forKey: Keys.menuBarCollapse)
         menuBarAutoCollapse = Self.loadAutoCollapse(from: defaults)
         scroll = ScrollSettings.load(from: defaults)
+        island = IslandSettings.load(from: defaults)
         statusItems = Self.loadStatusItems(from: defaults)
     }
 
@@ -159,6 +165,10 @@ public final class AppSettings {
         let scroll = ScrollSettings.load(from: defaults)
         if scroll != self.scroll {
             self.scroll = scroll
+        }
+        let island = IslandSettings.load(from: defaults)
+        if island != self.island {
+            self.island = island
         }
         let items = Self.loadStatusItems(from: defaults)
         if items != statusItems {

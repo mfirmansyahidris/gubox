@@ -66,15 +66,16 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .menuBar: .menuBar
         case .scroll: .scroll
-        case .home, .system, .diskUsage, .island, .settings: nil
+        case .island: .island
+        case .home, .system, .diskUsage, .settings: nil
         }
     }
 
     /// False while a feature is still being built; the sidebar marks it "Soon".
     var isAvailable: Bool {
         switch self {
-        case .home, .system, .menuBar, .scroll, .settings: true
-        case .diskUsage, .island: false
+        case .home, .system, .menuBar, .scroll, .island, .settings: true
+        case .diskUsage: false
         }
     }
 }

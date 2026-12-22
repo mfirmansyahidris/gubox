@@ -8,7 +8,12 @@ let package = Package(
     products: [
         .executable(name: "Lookout", targets: ["Lookout"]),
         .executable(name: "LookoutBar", targets: ["LookoutBar"]),
-        .executable(name: "LookoutScroll", targets: ["LookoutScroll"])
+        .executable(name: "LookoutScroll", targets: ["LookoutScroll"]),
+        .executable(name: "LookoutIsland", targets: ["LookoutIsland"])
+    ],
+    dependencies: [
+        // Terminal emulator for the island (MIT). Only the Island helper links it.
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm", from: "1.2.0")
     ],
     targets: [
         // Platform-level readers and pure models. No UI, no resources.
@@ -41,6 +46,17 @@ let package = Package(
             name: "LookoutScroll",
             dependencies: ["LookoutKit"],
             path: "Sources/LookoutScroll"
+        ),
+        // Island helper: a terminal and feature icons that grow out of the notch.
+        .executableTarget(
+            name: "LookoutIsland",
+            dependencies: ["LookoutKit", .product(name: "SwiftTerm", package: "SwiftTerm")],
+            path: "Sources/LookoutIsland"
+        ),
+        .testTarget(
+            name: "LookoutKitTests",
+            dependencies: ["LookoutKit"],
+            path: "Tests/LookoutKitTests"
         ),
         .testTarget(
             name: "LookoutCoreTests",

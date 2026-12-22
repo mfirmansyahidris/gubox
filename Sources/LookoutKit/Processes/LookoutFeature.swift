@@ -7,11 +7,13 @@ import ServiceManagement
 public enum LookoutFeature: String, CaseIterable, Sendable {
     case menuBar
     case scroll
+    case island
 
     public var bundleID: String {
         switch self {
         case .menuBar: LookoutProcess.menuBarID
         case .scroll: LookoutProcess.scrollID
+        case .island: LookoutProcess.islandID
         }
     }
 
@@ -20,6 +22,7 @@ public enum LookoutFeature: String, CaseIterable, Sendable {
         switch self {
         case .menuBar: "Lookout Menu Bar"
         case .scroll: "Lookout Scroll"
+        case .island: "Lookout Island"
         }
     }
 
@@ -28,6 +31,7 @@ public enum LookoutFeature: String, CaseIterable, Sendable {
         switch self {
         case .menuBar: "lookout-menubar"
         case .scroll: "lookout-scroll"
+        case .island: "lookout-island"
         }
     }
 

@@ -39,7 +39,9 @@ struct RootView: View {
             MenuBarView()
         case .scroll:
             ScrollFeatureView()
-        case .diskUsage, .island:
+        case .island:
+            IslandFeatureView()
+        case .diskUsage:
             ComingSoonView(section: section)
         }
     }

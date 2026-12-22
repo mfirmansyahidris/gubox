@@ -12,6 +12,8 @@ public enum LookoutProcess {
     public static let menuBarID = "io.github.mfirmansyahidris.lookout.bar"
     /// The scroll direction helper.
     public static let scrollID = "io.github.mfirmansyahidris.lookout.scroll"
+    /// The notch island helper.
+    public static let islandID = "io.github.mfirmansyahidris.lookout.island"
     /// The Homebrew tap that holds every Lookout cask.
     public static let homebrewTap = "mfirmansyahidris/lookout"
 
@@ -80,6 +82,8 @@ public enum LookoutMessage: String, Sendable {
     case requestAccessibility
     /// A helper reported a change in its permissions.
     case permissionChanged
+    /// The dashboard asks the island helper to open or close the island, to try settings.
+    case toggleIsland
 
     private static let sectionKey = "section"
     private static let targetKey = "target"

@@ -55,6 +55,135 @@ public enum L10n {
         public static var accessSteps: String { tr("scroll.access.steps") }
     }
 
+    public enum Island {
+        public static var pageAppearance: String { tr("island.page.appearance") }
+        public static var pageContent: String { tr("island.page.content") }
+        public static var pageBehavior: String { tr("island.page.behavior") }
+        public static var preview: String { tr("island.preview") }
+        public static var tryIt: String { tr("island.tryIt") }
+        public static var tryItCaption: String { tr("island.tryIt.caption") }
+        public static var helperNotRunning: String { tr("island.helperNotRunning") }
+        public static var shape: String { tr("island.shape") }
+        public static var matchNotch: String { tr("island.matchNotch") }
+        public static var matchNotchCaption: String { tr("island.matchNotch.caption") }
+        public static var width: String { tr("island.width") }
+        public static var height: String { tr("island.height") }
+        public static var bottomRadius: String { tr("island.bottomRadius") }
+        public static var color: String { tr("island.color") }
+        public static var resetColor: String { tr("island.resetColor") }
+        public static var animation: String { tr("island.animation") }
+        public static var animationStyle: String { tr("island.animation.style") }
+        public static var animationGrow: String { tr("island.animation.grow") }
+        public static var animationSlide: String { tr("island.animation.slide") }
+        public static var animationFade: String { tr("island.animation.fade") }
+        public static var animationCaption: String { tr("island.animation.caption") }
+        public static var light: String { tr("island.light") }
+        public static var lightEnabled: String { tr("island.light.enabled") }
+        public static var lightStyle: String { tr("island.light.style") }
+        public static var lightSplit: String { tr("island.light.split") }
+        public static var lightOrbit: String { tr("island.light.orbit") }
+        public static var lightBottom: String { tr("island.light.bottom") }
+        public static var lightShimmer: String { tr("island.light.shimmer") }
+        public static var lightColor: String { tr("island.light.color") }
+        public static var colorWhite: String { tr("island.light.white") }
+        public static var colorRainbow: String { tr("island.light.rainbow") }
+        public static var colorCustom: String { tr("island.light.custom") }
+        public static var lightWidth: String { tr("island.light.width") }
+        public static var tabs: String { tr("island.tabs") }
+        public static var tabsCaption: String { tr("island.tabs.caption") }
+        public static var tabTerminal: String { tr("island.tab.terminal") }
+        public static var tabShelf: String { tr("island.tab.shelf") }
+        public static var tabClipboard: String { tr("island.tab.clipboard") }
+        public static var tabNote: String { tr("island.tab.note") }
+        public static var moveUp: String { tr("island.moveUp") }
+        public static var moveDown: String { tr("island.moveDown") }
+        public static var terminal: String { tr("island.terminal") }
+        public static var fontSize: String { tr("island.terminal.fontSize") }
+        public static var scrollback: String { tr("island.terminal.scrollback") }
+        public static var scrollbackCaption: String { tr("island.terminal.scrollback.caption") }
+        public static var opening: String { tr("island.opening") }
+        public static var hoverDelay: String { tr("island.hoverDelay") }
+        public static var closeOnFocusLoss: String { tr("island.closeOnFocusLoss") }
+        public static var hotkey: String { tr("island.hotkey") }
+        public static var hotkeyCaption: String { tr("island.hotkey.caption") }
+        public static var startAtLoginCaption: String { tr("island.startAtLogin.caption") }
+        public static var noNotch: String { tr("island.noNotch") }
+        public static var triggerClick: String { tr("island.trigger.click") }
+        public static var triggerHover: String { tr("island.trigger.hover") }
+        public static var trigger: String { tr("island.trigger") }
+        public static var enabled: String { tr("island.enabled") }
+        public static var enabledCaption: String { tr("island.enabled.caption") }
+        public static var hoverHint: String { tr("island.hoverHint") }
+        public static var hoverHintCaption: String { tr("island.hoverHint.caption") }
+        public static var permissionCalendar: String { tr("island.permission.calendar") }
+        public static var permissionReminders: String { tr("island.permission.reminders") }
+        public static var permissionAutomation: String { tr("island.permission.automation") }
+        public static var permissionDesktop: String { tr("island.permission.desktop") }
+        public static var buttons: String { tr("island.buttons") }
+        public static var buttonsCaption: String { tr("island.buttons.caption") }
+        public static var buttonKeepAwake: String { tr("island.button.keepAwake") }
+        public static var buttonTimer: String { tr("island.button.timer") }
+        public static var buttonStopwatch: String { tr("island.button.stopwatch") }
+        public static var buttonClock: String { tr("island.button.clock") }
+        public static var buttonKeepAwakeCaption: String { tr("island.button.keepAwake.caption") }
+        public static var buttonTimerCaption: String { tr("island.button.timer.caption") }
+        public static var buttonStopwatchCaption: String { tr("island.button.stopwatch.caption") }
+        public static var buttonClockCaption: String { tr("island.button.clock.caption") }
+        public static var tabLauncher: String { tr("island.tab.launcher") }
+        public static var tabSnippets: String { tr("island.tab.snippets") }
+        public static var tabScreenshots: String { tr("island.tab.screenshots") }
+        public static var tabAgenda: String { tr("island.tab.agenda") }
+        public static var tabReminders: String { tr("island.tab.reminders") }
+        public static var tabNowPlaying: String { tr("island.tab.nowPlaying") }
+        public static var tabTerminalCaption: String { tr("island.tab.terminal.caption") }
+        public static var tabShelfCaption: String { tr("island.tab.shelf.caption") }
+        public static var tabNoteCaption: String { tr("island.tab.note.caption") }
+        public static var tabClipboardCaption: String { tr("island.tab.clipboard.caption") }
+        public static var tabLauncherCaption: String { tr("island.tab.launcher.caption") }
+        public static var tabSnippetsCaption: String { tr("island.tab.snippets.caption") }
+        public static var tabScreenshotsCaption: String { tr("island.tab.screenshots.caption") }
+        public static var tabAgendaCaption: String { tr("island.tab.agenda.caption") }
+        public static var tabRemindersCaption: String { tr("island.tab.reminders.caption") }
+        public static var tabNowPlayingCaption: String { tr("island.tab.nowPlaying.caption") }
+        public static var openingTab: String { tr("island.openingTab") }
+        public static var openingLast: String { tr("island.openingTab.last") }
+        public static var noTabs: String { tr("island.noTabs") }
+        public static var shelfEmpty: String { tr("island.shelf.empty") }
+        public static var clear: String { tr("island.clear") }
+        public static var showInFinder: String { tr("island.showInFinder") }
+        public static var previous: String { tr("island.previous") }
+        public static var next: String { tr("island.next") }
+        public static var playPause: String { tr("island.playPause") }
+        public static var custom: String { tr("island.custom") }
+        public static var remove: String { tr("island.remove") }
+        public static var notePlaceholder: String { tr("island.note.placeholder") }
+        public static var clipboardEmpty: String { tr("island.clipboard.empty") }
+        public static var launcherEmpty: String { tr("island.launcher.empty") }
+        public static var snippetsEmpty: String { tr("island.snippets.empty") }
+        public static var snippetsAdd: String { tr("island.snippets.add") }
+        public static var copied: String { tr("island.copied") }
+        public static var screenshotsEmpty: String { tr("island.screenshots.empty") }
+        public static var agendaEmpty: String { tr("island.agenda.empty") }
+        public static var join: String { tr("island.join") }
+        public static var allDay: String { tr("island.allDay") }
+        public static var remindersEmpty: String { tr("island.reminders.empty") }
+        public static var nowPlayingNothing: String { tr("island.nowPlaying.nothing") }
+        public static var allowAccess: String { tr("island.allowAccess") }
+        public static var accessDenied: String { tr("island.accessDenied") }
+        public static var openSettings: String { tr("island.openSettings") }
+        public static var timerPause: String { tr("island.timer.pause") }
+        public static var timerResume: String { tr("island.timer.resume") }
+        public static var timerCancel: String { tr("island.timer.cancel") }
+        public static var stopwatchReset: String { tr("island.stopwatch.reset") }
+        public static var on: String { tr("island.on") }
+        public static var off: String { tr("island.off") }
+        public static func minutes(_ value: Int) -> String { tr("island.minutes", value) }
+        public static func needsPermission(_ what: String) -> String { tr("island.needsPermission", what) }
+        public static func seconds(_ value: Double) -> String { tr("island.seconds", value) }
+        public static func points(_ value: Double) -> String { tr("island.points", value) }
+        public static func pointsFine(_ value: Double) -> String { tr("island.pointsFine", value) }
+    }
+
     public enum Home {
         public static var title: String { tr("home.title") }
         public static var features: String { tr("home.features") }

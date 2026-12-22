@@ -13,7 +13,7 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for Lookout Scroll only |
 | Disk wear | Planned    | SSD health, per-app disk activity and daily swap writes               |
-| Island   | Planned     | Quick tools that open from the notch                                  |
+| Island   | Available   | Quick tools that grow out of the notch: keep awake, timer, stopwatch, and tabs for a terminal, file shelf, note, launcher, snippets and more |
 
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
@@ -73,6 +73,41 @@ pane. Run it from `/Applications` (`make install`): macOS does not keep the
 permission for apps run from `build/`, and an ad-hoc signed build needs access
 again after every rebuild.
 
+### Island
+
+Lookout Island grows out of the notch. It opens on a click on the notch (or, as a
+setting, when the pointer rests on it) and with ⌃`, and closes when you click
+elsewhere. With the click trigger, the edge of the notch lights while the pointer is
+on it, and only then does the notch take clicks; otherwise clicks reach the menu bar.
+
+Inside, round buttons run along the top and tabs fill the rest:
+
+- **Buttons**: keep awake (15 min to indefinitely), a timer and a stopwatch, and a
+  button that opens Clock. A running timer or stopwatch shows beside the notch while
+  the island is closed. Clock's own alarms and timers can't be read by other apps.
+- **Tabs**: terminal (your login shell, kept running while closed; [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), MIT),
+  file shelf (drop files on the notch), quick note, launcher and snippets are on by
+  default. Clipboard history is off by default, as are the tabs that need a
+  permission, which they ask for only when you press their button: Today (Calendar),
+  Reminders, Now playing (control of Music or Spotify) and Screenshots.
+
+The Island page has three tabs:
+
+- **Appearance**: the closed shape (width, height and bottom radius, matched to this
+  Mac's notch by default), the island's colour, the open and close animation (grow
+  from the notch, slide down, or fade; closing plays it in reverse), and the light
+  along the edge (spread from the camera, run around the notch, bottom edge or
+  shimmer; white, rainbow or a colour of your own; thickness).
+- **Content**: which buttons and tabs show and in what order, the tab it opens on
+  (the last used, or a fixed one), and the terminal's font size and scrollback.
+- **Behaviour**: start at login, the island on or off (off: the notch does nothing),
+  the trigger, the light hint and its delay, closing when focus moves, and ⌃`.
+
+"Try in the notch" on the page opens the real island with the current settings.
+Only the clipping shape and the light animate; the content keeps its size, so
+opening costs a brief 1–9% of one core. Measured on an M-series Mac: about 10 MB
+before the first opening, about 28 MB with the terminal open.
+
 ## Processes
 
 Lookout is not one long-running app. Each feature that has to keep running is its
@@ -83,6 +118,7 @@ own small process, and the dashboard runs only while you use it:
 | `Lookout.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
 | `Lookout Menu Bar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
 | `Lookout Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
+| `Lookout Island.app` (notch island: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
 
 Opening Lookout starts the helpers of the installed features. Closing the dashboard quits it
 entirely; the menu bar item keeps running. Quit in the menu bar panel quits
@@ -100,6 +136,7 @@ you use. Every feature cask depends on the dashboard cask:
 | `lookout` | `Lookout.app` | Dashboard: Home, System, Settings, and the settings page of each installed feature |
 | `lookout-menubar` | `Lookout Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
 | `lookout-scroll` | `Lookout Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
+| `lookout-island` | `Lookout Island.app` | Notch island with buttons and tabs (permissions only for the tabs that need them) |
 
 ```bash
 brew install --cask mfirmansyahidris/lookout/lookout-menubar
@@ -147,13 +184,16 @@ Sources/
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings
   LookoutBar/             Menu bar helper: status item and AppKit panel
+  LookoutScroll/          Scroll helper: event tap that flips scrolling per device
+  LookoutIsland/          Island helper: notch windows, animation, light, buttons, tabs
   Lookout/                Dashboard app (SwiftUI)
     App/                  Entry point, composition root, dashboard window, installed features
     Navigation/           Sidebar, sections, root split view
     Features/             One folder per page (Home, System, MenuBar, Settings, Installed, ...)
     Components/           Reusable views: MetricCard, RingGauge, Sparkline, BarMeter, CoreGrid
     Core/                 SwiftUI design tokens and layout
-Tests/LookoutCoreTests/   Swift Testing unit tests
+Tests/LookoutCoreTests/   Swift Testing unit tests for readers and calculations
+Tests/LookoutKitTests/    Swift Testing unit tests for shared settings
 Scripts/bundle-app.sh     Builds one app and one zip per cask into build/
 Packaging/Casks/          Homebrew cask templates
 Support/Info.plist        App bundle Info.plist template
