@@ -151,7 +151,8 @@ The terminal tab is the terminal alone.
   permission, which they ask for only when you press their button: Today (Calendar),
   Reminders, Now playing (control of Music or Spotify) and Screenshots.
 - **Features**: round buttons spread across the panel: keep awake (15 min to
-  indefinitely), a timer, a stopwatch, and a button that opens Clock. A button's
+  indefinitely, and with the lid closed too while the charger is connected: that asks for
+  an administrator's password), a timer, a stopwatch, and a button that opens Clock. A button's
   controls open in a circle that grows out of it. A running timer or stopwatch shows
   beside the notch while the panel is closed, and keep awake's icon blinks there in its
   last minute (adjustable), with an alert when it ends. Clock's own alarms and timers can't be

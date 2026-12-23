@@ -170,6 +170,61 @@ class IslandRow: NSView {
     }
 }
 
+/// A question mark that shows a short text beside it while the pointer is on it. Not on a
+/// click: a popover that takes the focus would close the island.
+@MainActor
+final class HelpMark: NSView {
+    private let text: String
+    private var popover: NSPopover?
+
+    init(_ text: String) {
+        self.text = text
+        super.init(frame: .zero)
+        let icon = IslandUI.symbol("questionmark.circle", size: 13, weight: .regular, color: IslandUI.secondary)
+        addSubview(icon)
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: 18),
+            heightAnchor.constraint(equalToConstant: 18),
+            icon.centerXAnchor.constraint(equalTo: centerXAnchor),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        setAccessibilityLabel(text)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func mouseEntered(with event: NSEvent) { show() }
+    override func mouseExited(with event: NSEvent) { hide() }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { hide() }
+    }
+
+    func show() {
+        guard popover == nil, window != nil else { return }
+        let label = IslandUI.label(text, size: 12, lines: 0)
+        label.preferredMaxLayoutWidth = 220
+        let content = NSViewController()
+        content.view = NSView()
+        IslandUI.pin(label, in: content.view, inset: 12)
+        let popover = NSPopover()
+        popover.behavior = .applicationDefined
+        popover.appearance = NSAppearance(named: .darkAqua)
+        popover.contentViewController = content
+        popover.show(relativeTo: bounds, of: self, preferredEdge: .maxX)
+        self.popover = popover
+    }
+
+    private func hide() {
+        popover?.close()
+        popover = nil
+    }
+}
+
 /// A menu item that runs a closure.
 final class ClosureMenuItem: NSMenuItem {
     private let handler: () -> Void

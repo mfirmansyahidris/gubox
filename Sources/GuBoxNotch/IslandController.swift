@@ -91,6 +91,8 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     func start() {
         actions.onChange = { [weak self] in self?.actionsChanged() }
+        actions.lid.onChange = { [weak self] in self?.lidChanged() }
+        actions.lid.recover()
         actions.onTimerFinished = { [weak self] in
             self?.noteActivity(in: .timer)
             self?.timerFinished()
@@ -1152,6 +1154,12 @@ final class IslandController: NSObject, NSWindowDelegate {
         updatePill()
     }
 
+    private func lidChanged() {
+        actionsChanged()
+        // Back from the password dialog.
+        if isOpen, actions.lid.state != .asking { panel?.makeKey() }
+    }
+
     /// The timer, the stopwatch or a keep awake about to end, beside the notch while the
     /// island is closed.
     private func updatePill() {
@@ -1321,7 +1329,8 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     nonisolated func windowDidResignKey(_ notification: Notification) {
         MainActor.assumeIsolated {
-            if isOpen, settings.closeOnFocusLoss { close(restoreFocus: false) }
+            // The password dialog for the lid takes the focus only for a moment.
+            if isOpen, settings.closeOnFocusLoss, actions.lid.state != .asking { close(restoreFocus: false) }
         }
     }
 }

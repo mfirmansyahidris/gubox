@@ -7,6 +7,7 @@ import GuBoxKit
 @MainActor
 enum GuBoxNotchApp {
     static func main() {
+        if let code = LidPermission.runIfAsked() { exit(code) }
         LookoutImport.run()
         let app = NSApplication.shared
         let delegate = IslandAppDelegate()

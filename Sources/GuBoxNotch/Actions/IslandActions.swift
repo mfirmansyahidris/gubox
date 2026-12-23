@@ -15,6 +15,8 @@ final class IslandActions {
 
     // MARK: Keep awake
 
+    /// Keeps the Mac awake with its lid closed too, while keep awake is on.
+    let lid = LidAwake()
     private var assertion: IOPMAssertionID = 0
     private(set) var keepAwakeUntil: Date?
     private(set) var keepsAwake = false
@@ -44,6 +46,7 @@ final class IslandActions {
                                           IOPMAssertionLevel(kIOPMAssertionLevelOn), reason, &assertion) == kIOReturnSuccess
         else { return }
         keepsAwake = true
+        lid.isNeeded = true
         keepAwakeUntil = minutes.map { Date().addingTimeInterval(TimeInterval($0 * 60)) }
         keepAwakeLength = (minutes ?? 0) * 60
         updateKeepAwakeEnding()
@@ -54,6 +57,7 @@ final class IslandActions {
     func stopKeepingAwake() {
         if keepsAwake { IOPMAssertionRelease(assertion) }
         keepsAwake = false
+        lid.isNeeded = false
         keepAwakeUntil = nil
         keepAwakeEnding = false
         updateTicker()

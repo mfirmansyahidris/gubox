@@ -198,6 +198,7 @@ final class FeaturesContent: NSObject, IslandContent {
                 controls.stack.centerXAnchor.constraint(equalTo: panel.centerXAnchor),
                 controls.stack.centerYAnchor.constraint(equalTo: panel.centerYAnchor)
             ])
+            controls.rebuild()
             self.controls = controls
         } else {
             // A whole tab: its view fills the panel beside the Back button.
@@ -271,6 +272,7 @@ final class ActionControls {
     private static let awakeKey = "island.keepAwake.last"
     private static let timerKey = "island.timer.last"
     private var bigTime: NSTextField?
+    private var lidSwitch: NSSwitch?
     /// Redraws the stopwatch's milliseconds while it runs and shows.
     private var fastTimer: Timer?
 
@@ -320,12 +322,20 @@ final class ActionControls {
     func rebuild() {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         bigTime = nil
+        lidSwitch = nil
         switch kind {
         case .keepAwake:
-            stack.addArrangedSubview(IslandUI.label(L10n.Island.buttonKeepAwake, size: 15, weight: .medium))
+            // The lid's switch needs more room than the panel has at its lowest settings.
+            let room = stack.superview?.bounds.height ?? 0
+            let isTight = LidAwake.isAvailable && room > 0 && room < 150
+            stack.spacing = isTight ? 5 : 14
+            if !isTight {
+                stack.addArrangedSubview(IslandUI.label(L10n.Island.buttonKeepAwake, size: 15, weight: .medium))
+            }
             if actions.keepsAwake {
                 bigTime = time(Self.status(for: .keepAwake, actions: actions))
                 stack.addArrangedSubview(bigTime!)
+                addLidChoice()
                 stack.addArrangedSubview(action(L10n.Island.turnOff) { [weak self] in
                     self?.actions.stopKeepingAwake()
                     self?.rebuild()
@@ -338,6 +348,7 @@ final class ActionControls {
                 stack.addArrangedSubview(options(choices.map(\.0), selected: choices.firstIndex { $0.1 == awakeChoice } ?? 0) { [weak self] index in
                     self?.awakeChoice = choices[index].1
                 })
+                addLidChoice()
                 stack.addArrangedSubview(action(L10n.Island.turnOn) { [weak self] in
                     guard let self else { return }
                     self.actions.keepAwake(minutes: self.awakeChoice)
@@ -428,6 +439,7 @@ final class ActionControls {
 
     /// Keeps the big time current.
     func refresh() {
+        showLidState()
         guard let bigTime else { return }
         switch kind {
         case .keepAwake where actions.keepsAwake: bigTime.stringValue = Self.status(for: .keepAwake, actions: actions)
@@ -437,6 +449,29 @@ final class ActionControls {
         default: break
         }
         runFastTimer()
+    }
+
+    // MARK: Lid
+
+    /// A switch to stay awake with the lid closed too, with a warning behind its question mark.
+    private func addLidChoice() {
+        guard LidAwake.isAvailable else { return }
+        let toggle = ClosureSwitch { [weak self] isOn in
+            guard let lid = self?.actions.lid else { return }
+            if isOn { lid.turnOn() } else { lid.turnOff() }
+        }
+        toggle.controlSize = .mini
+        toggle.setAccessibilityLabel(L10n.Island.awakeLid)
+        lidSwitch = toggle
+        showLidState()
+        let row = hstack([IslandUI.label(L10n.Island.awakeLid, size: 13), HelpMark(L10n.Island.awakeLidWarning), toggle])
+        row.spacing = 8
+        stack.addArrangedSubview(row)
+    }
+
+    private func showLidState() {
+        lidSwitch?.state = actions.lid.state == .off ? .off : .on
+        lidSwitch?.isEnabled = actions.lid.state != .asking
     }
 
     // MARK: Plain controls
@@ -576,6 +611,23 @@ final class FeatureButton: NSView {
         circle.layer?.opacity = 1
         if bounds.contains(convert(event.locationInWindow, from: nil)) { onPress?(self) }
     }
+}
+
+/// A switch that runs a closure with its new state.
+final class ClosureSwitch: NSSwitch {
+    private let handler: (Bool) -> Void
+
+    init(handler: @escaping (Bool) -> Void) {
+        self.handler = handler
+        super.init(frame: .zero)
+        appearance = NSAppearance(named: .darkAqua)
+        target = self
+        action = #selector(run)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    @objc private func run() { handler(state == .on) }
 }
 
 /// A button that runs a closure.
