@@ -7,8 +7,9 @@
 
 **General Utility Box.** A lightweight, native macOS app for quick system information and controls.
 
-guBOX is built with Swift, SwiftUI and AppKit, with no third-party dependencies.
-System data comes straight from Mach, `sysctl` and IOKit.
+guBOX is built with Swift, SwiftUI and AppKit. System data comes straight from Mach,
+`sysctl` and IOKit. Its one third-party dependency is
+[SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), for the terminal in the notch.
 
 ## Install
 
