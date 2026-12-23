@@ -1330,6 +1330,28 @@ final class IslandController: NSObject, NSWindowDelegate {
 final class IslandPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    /// This helper has no menu bar, where macOS looks these keys up, so the panel does it.
+    private static let editKeys: [String: Selector] = [
+        "c": #selector(NSText.copy(_:)),
+        "v": #selector(NSText.paste(_:)),
+        "x": #selector(NSText.cut(_:)),
+        "a": #selector(NSText.selectAll(_:))
+    ]
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if super.performKeyEquivalent(with: event) { return true }
+        let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        guard modifiers == .command,
+              let action = event.charactersIgnoringModifiers.flatMap({ Self.editKeys[$0.lowercased()] }),
+              let responder = firstResponder, responder.responds(to: action) else { return false }
+        // Without a selection, copying in the terminal would empty the clipboard.
+        let item = NSMenuItem(title: "", action: action, keyEquivalent: "")
+        if (responder as? NSUserInterfaceValidations)?.validateUserInterfaceItem(item) != false {
+            responder.tryToPerform(action, with: self)
+        }
+        return true
+    }
 }
 
 /// The notch area: toggles the island on click, opens it (or shows the hint) when the
