@@ -474,7 +474,7 @@ private struct IslandBehaviorForm: View {
                 Toggle(L10n.Island.closeOnFocusLoss, isOn: $settings.island.closeOnFocusLoss)
                 Toggle(isOn: $settings.island.hotkeyEnabled) {
                     Text(L10n.Island.hotkey)
-                    Text(L10n.Island.hotkeyCaption)
+                    if settings.island.trigger == .click { Text(L10n.Island.hotkeyCaption) }
                 }
             }
             .disabled(!settings.island.isEnabled)

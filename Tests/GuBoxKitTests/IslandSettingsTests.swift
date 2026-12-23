@@ -10,10 +10,12 @@ struct IslandSettingsTests {
         let settings = IslandSettings.load(from: freshDefaults())
         #expect(settings == IslandSettings())
         #expect(settings.notchWidth == nil)
-        #expect(settings.openAnimation == .grow)
+        #expect(settings.openAnimation == .zoom)
+        #expect(settings.lightEnabled)
+        #expect(!settings.alerts.lightEdge)
         #expect(settings.lightStyle == .split)
         #expect(settings.items.map(\.kind) == IslandTabKind.allCases)
-        #expect(settings.trigger == .click)
+        #expect(settings.trigger == .hover)
         #expect(settings.isEnabled)
         // Clipboard and the tabs that need a permission start off.
         #expect(settings.visibleTabs == [.terminal, .note, .shelf, .snippets, .features])
@@ -80,7 +82,7 @@ struct IslandSettingsTests {
         settings.notchHeight = 36
         settings.bottomRadius = 12
         settings.color = HexColor(hex: "#8C1214")!
-        settings.openAnimation = .zoom
+        settings.openAnimation = .grow
         settings.zoomStart = .dot
         settings.lightEnabled = false
         settings.curvedTop = false
@@ -88,7 +90,7 @@ struct IslandSettingsTests {
         settings.lightColor = .custom
         settings.lightWidth = 2
         settings.isEnabled = false
-        settings.trigger = .hover
+        settings.trigger = .click
         settings.hoverHint = false
         settings.hoverDelay = 0.4
         settings.closeOnFocusLoss = false
@@ -106,7 +108,7 @@ struct IslandSettingsTests {
         settings.timerSeconds = [10, 90, 7200]
         settings.mirrorCamera = "camera-id"
         settings.alerts.style = .card
-        settings.alerts.lightEdge = false
+        settings.alerts.lightEdge = true
         settings.alerts.seconds = 7
         settings.alerts.batteryLevels = [30, 15]
         settings.alerts.charged = true

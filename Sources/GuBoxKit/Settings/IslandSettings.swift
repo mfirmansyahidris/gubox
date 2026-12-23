@@ -373,7 +373,7 @@ public struct IslandSettings: Equatable, Sendable {
     public var windowHeight: Double = 270
 
     // Animation and light.
-    public var openAnimation: IslandAnimation = .grow
+    public var openAnimation: IslandAnimation = .zoom
     public var zoomStart: IslandZoomStart = .notch
     /// How long opening, closing and the light take, against the default: 0.5 twice as
     /// fast, 2 twice as slow.
@@ -389,7 +389,7 @@ public struct IslandSettings: Equatable, Sendable {
     // Behaviour.
     /// Off: the notch does nothing at all; nothing opens the island.
     public var isEnabled = true
-    public var trigger: IslandTrigger = .click
+    public var trigger: IslandTrigger = .hover
     public var screen: IslandScreen = .notched
     public var noNotch: IslandNoNotch = .mark
     /// With the click trigger, a short light along the notch when the pointer rests on it.

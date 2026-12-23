@@ -79,10 +79,10 @@ again after every rebuild.
 
 ### Notch
 
-guBOX Notch grows out of the notch. It opens on a click on the notch (or, as a
-setting, when the pointer rests on it) and with ⌃`, and closes when you click
-elsewhere. With the click trigger, the edge of the notch lights while the pointer is
-on it, and only then does the notch take clicks; otherwise clicks reach the menu bar.
+guBOX Notch grows out of the notch. It opens when the pointer rests on the notch (or,
+as a setting, on a click on it) and with ⌃`, and closes when you click elsewhere. With
+the click trigger, the edge of the notch lights while the pointer is on it. Only that
+trigger makes the notch take clicks; otherwise clicks reach the menu bar.
 
 Tabs show as icons beside the camera, packed against the panel's left and right
 edges; the chosen tab fills the panel below the notch, and ⌘1 to ⌘9 switch tabs.

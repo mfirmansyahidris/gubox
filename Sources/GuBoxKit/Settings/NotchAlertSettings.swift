@@ -27,7 +27,7 @@ public enum NotchAlertKind: String, CaseIterable, Identifiable, Sendable {
 public struct NotchAlertSettings: Equatable, Codable, Sendable {
     public var style: NotchAlertStyle = .pill
     /// A coloured line round the alert, by how urgent it is.
-    public var lightEdge = true
+    public var lightEdge = false
     /// How long an alert shows. Critical ones stay until clicked.
     public var seconds = 4
 
