@@ -1,4 +1,5 @@
 import AppKit
+import LookoutCore
 import LookoutKit
 
 /// Menu bar helper. Runs without a Dock icon and without SwiftUI, so the part of
@@ -39,11 +40,22 @@ final class BarAppDelegate: NSObject, NSApplicationDelegate {
         collapser.install()
 
         FeatureLoginItem.apply(for: .menuBar)
+        startDiskLog()
 
         observers = [
             LookoutMessage.settingsChanged.observe { [weak self] _ in self?.settings.reload() },
             LookoutMessage.startAtLoginChanged.observe { _ in FeatureLoginItem.apply(for: .menuBar) },
             LookoutMessage.quitAll.observe { _ in NSApp.terminate(nil) }
         ]
+    }
+
+    /// Notes what was written to the SSD, for the dashboard's graph per day: macOS keeps
+    /// no such history. Twice an hour is enough to tell the days apart.
+    private func startDiskLog() {
+        let record: @Sendable () -> Void = { DispatchQueue.global(qos: .utility).async { DiskLogStore.record() } }
+        record()
+        let timer = Timer(timeInterval: 30 * 60, repeats: true) { _ in record() }
+        timer.tolerance = 5 * 60
+        RunLoop.main.add(timer, forMode: .common)
     }
 }

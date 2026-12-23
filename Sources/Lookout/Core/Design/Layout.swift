@@ -10,5 +10,4 @@ enum Layout {
     static let cardCornerRadius: CGFloat = 12
     static let cardMinHeight: CGFloat = 196
     static let cardMinWidth: CGFloat = 300
-    static let tileMinWidth: CGFloat = 160
 }

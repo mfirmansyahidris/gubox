@@ -9,10 +9,9 @@ System data comes straight from Mach, `sysctl` and IOKit.
 
 | Feature  | Status      | What it does                                                         |
 | -------- | ----------- | -------------------------------------------------------------------- |
-| System   | Available   | Live CPU, memory, network and disk, with hardware info               |
+| Overview | Available   | Live CPU, memory, network and disk, with hardware info, SSD health, data written per day and the apps that use the disk most |
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for Lookout Scroll only |
-| Disk wear | Planned    | SSD health, per-app disk activity and daily swap writes               |
 | Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch) |
 
 Each metric card can switch between display styles: number, number and ring,
@@ -150,7 +149,7 @@ you use. Every feature cask depends on the dashboard cask:
 
 | Cask | App | Contains |
 |---|---|---|
-| `lookout` | `Lookout.app` | Dashboard: Home, System, Settings, and the settings page of each installed feature |
+| `lookout` | `Lookout.app` | Dashboard: Overview (this Mac at a glance), Settings, and the settings page of each installed feature |
 | `lookout-menubar` | `Lookout Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
 | `lookout-scroll` | `Lookout Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
 | `lookout-notch` | `Lookout Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
@@ -206,7 +205,7 @@ Sources/
   Lookout/                Dashboard app (SwiftUI)
     App/                  Entry point, composition root, dashboard window, installed features
     Navigation/           Sidebar, sections, root split view
-    Features/             One folder per page (Home, System, MenuBar, Settings, Installed, ...)
+    Features/             One folder per page (Home, MenuBar, Settings, Installed, ...)
     Components/           Reusable views: MetricCard, RingGauge, Sparkline, BarMeter, CoreGrid
     Core/                 SwiftUI design tokens and layout
 Tests/LookoutCoreTests/   Swift Testing unit tests for readers and calculations

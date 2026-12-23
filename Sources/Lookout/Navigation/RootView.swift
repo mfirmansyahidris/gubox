@@ -19,7 +19,7 @@ struct RootView: View {
 
     @ViewBuilder
     private func detail(for section: AppSection) -> some View {
-        if let feature = section.feature, section.isAvailable, !catalog.isInstalled(feature) {
+        if let feature = section.feature, !catalog.isInstalled(feature) {
             NotInstalledView(section: section, feature: feature)
         } else {
             page(for: section)
@@ -30,9 +30,7 @@ struct RootView: View {
     private func page(for section: AppSection) -> some View {
         switch section {
         case .home:
-            HomeView { navigator.selection = $0 }
-        case .system:
-            SystemView()
+            HomeView()
         case .settings:
             SettingsView()
         case .menuBar:
@@ -41,8 +39,6 @@ struct RootView: View {
             ScrollFeatureView()
         case .island:
             IslandFeatureView()
-        case .diskUsage:
-            ComingSoonView(section: section)
         }
     }
 }

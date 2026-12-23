@@ -11,9 +11,7 @@
 
 /* Sidebar */
 "sidebar.features" = "Features";
-"sidebar.soon" = "Soon";
 "sidebar.notInstalled" = "Not installed";
-"sidebar.notInstalled.badge" = "Not installed";
 
 /* Install */
 "install.title" = "%@ isn't installed";
@@ -23,29 +21,20 @@
 "install.checkAgain" = "Check again";
 
 /* Sections */
-"section.home" = "Home";
-"section.system" = "System";
+"section.home" = "Overview";
 "section.scroll" = "Scroll";
 "section.menuBar" = "Menu bar";
 "section.island" = "Notch";
-"section.diskUsage" = "Disk wear";
 "section.settings" = "Settings";
 
 /* Section descriptions */
-"section.system.description" = "CPU, memory, network and disk at a glance.";
 "section.scroll.description" = "Reverse the scroll direction for mice while keeping natural scrolling on the trackpad.";
 "section.menuBar.description" = "System indicators in the menu bar, and collapsing other apps' icons to keep it tidy.";
-"section.diskUsage.description" = "SSD health and wear, which apps read and write the most, and how much swap writes each day.";
 "section.island.description" = "Quick tools that open from the notch at the top of the screen.";
 
 /* Common */
 "common.comingSoon" = "Coming soon";
 "common.open" = "Open";
-
-/* Home */
-"home.title" = "Overview";
-"home.subtitle" = "%@ · macOS %@";
-"home.features" = "Features";
 
 /* Metric display styles */
 "style.label" = "Display style";
@@ -550,3 +539,22 @@
 "present.clear" = "Clear all";
 "present.done" = "Done";
 "present.zoomPermission" = "Zoom needs Screen Recording. Allow Lookout Notch in System Settings, then open it again.";
+
+"diskWear.health" = "SSD health";
+"diskWear.worn" = "%d%% of its rated life used";
+"diskWear.written" = "Written, all time";
+"diskWear.read" = "Read, all time";
+"diskWear.spare" = "Spare blocks";
+"diskWear.errors" = "Media errors";
+"diskWear.temperature" = "Temperature";
+"diskWear.noHealth" = "This disk does not report its health.";
+"diskWear.perDay" = "Written per day (GB)";
+"diskWear.rest" = "Apps and system";
+"diskWear.estimate" = "Pale days are averages, for times Lookout was not counting. Lookout Menu Bar counts while it runs.";
+"diskWear.noHistory" = "Counting starts now. The first day shows here soon.";
+"diskWear.dayDetail" = "%@ written, %@ of it swap";
+"diskWear.topApps" = "Top disk apps";
+"diskWear.sortWritten" = "Written";
+"diskWear.sortRead" = "Read";
+"diskWear.appsCaption" = "Since each app was opened. macOS hides most of its own services.";
+"diskWear.noApps" = "Nothing to show yet.";

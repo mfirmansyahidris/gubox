@@ -15,9 +15,7 @@ public enum L10n {
 
     public enum Sidebar {
         public static var features: String { tr("sidebar.features") }
-        public static var soon: String { tr("sidebar.soon") }
         public static var notInstalled: String { tr("sidebar.notInstalled") }
-        public static var notInstalledBadge: String { tr("sidebar.notInstalled.badge") }
     }
 
     public enum Common {
@@ -353,14 +351,6 @@ public enum L10n {
         public static func pointsFine(_ value: Double) -> String { tr("island.pointsFine", value) }
     }
 
-    public enum Home {
-        public static var title: String { tr("home.title") }
-        public static var features: String { tr("home.features") }
-        public static func subtitle(chip: String, osVersion: String) -> String {
-            tr("home.subtitle", chip, osVersion)
-        }
-    }
-
     public enum Style {
         public static var label: String { tr("style.label") }
         public static var number: String { tr("style.number") }
@@ -409,6 +399,27 @@ public enum L10n {
         public static func totalSinceBoot(down: String, up: String) -> String {
             tr("network.totalSinceBoot", down, up)
         }
+    }
+
+    public enum DiskWear {
+        public static var health: String { tr("diskWear.health") }
+        public static func worn(_ percent: Int) -> String { tr("diskWear.worn", percent) }
+        public static var written: String { tr("diskWear.written") }
+        public static var read: String { tr("diskWear.read") }
+        public static var spare: String { tr("diskWear.spare") }
+        public static var errors: String { tr("diskWear.errors") }
+        public static var temperature: String { tr("diskWear.temperature") }
+        public static var noHealth: String { tr("diskWear.noHealth") }
+        public static var perDay: String { tr("diskWear.perDay") }
+        public static var rest: String { tr("diskWear.rest") }
+        public static var estimate: String { tr("diskWear.estimate") }
+        public static var noHistory: String { tr("diskWear.noHistory") }
+        public static func dayDetail(_ written: String, _ swap: String) -> String { tr("diskWear.dayDetail", written, swap) }
+        public static var topApps: String { tr("diskWear.topApps") }
+        public static var sortWritten: String { tr("diskWear.sortWritten") }
+        public static var sortRead: String { tr("diskWear.sortRead") }
+        public static var appsCaption: String { tr("diskWear.appsCaption") }
+        public static var noApps: String { tr("diskWear.noApps") }
     }
 
     public enum Disk {
@@ -576,17 +587,13 @@ public enum L10n {
 
     public enum Section {
         public static var home: String { tr("section.home") }
-        public static var system: String { tr("section.system") }
         public static var scroll: String { tr("section.scroll") }
         public static var menuBar: String { tr("section.menuBar") }
         public static var island: String { tr("section.island") }
-        public static var diskUsage: String { tr("section.diskUsage") }
         public static var settings: String { tr("section.settings") }
-        public static var systemDescription: String { tr("section.system.description") }
         public static var scrollDescription: String { tr("section.scroll.description") }
         public static var menuBarDescription: String { tr("section.menuBar.description") }
         public static var islandDescription: String { tr("section.island.description") }
-        public static var diskUsageDescription: String { tr("section.diskUsage.description") }
     }
 }
 
