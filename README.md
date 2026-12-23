@@ -1,8 +1,13 @@
-# Lookout
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="Support/Logo/gubox-logo-dark.svg">
+  <img src="Support/Logo/gubox-logo-light.svg" alt="guBOX" width="380">
+</picture>
 
-A lightweight, native macOS app for quick system information and controls.
+# guBOX
 
-Lookout is built with Swift, SwiftUI and AppKit, with no third-party dependencies.
+**General Utility Box.** A lightweight, native macOS app for quick system information and controls.
+
+guBOX is built with Swift, SwiftUI and AppKit, with no third-party dependencies.
 System data comes straight from Mach, `sysctl` and IOKit.
 
 ## Features
@@ -11,7 +16,7 @@ System data comes straight from Mach, `sysctl` and IOKit.
 | -------- | ----------- | -------------------------------------------------------------------- |
 | Overview | Available   | Live CPU, memory, network and disk, with hardware info, SSD health, data written per day and the apps that use the disk most |
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
-| Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for Lookout Scroll only |
+| Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for guBOX Scroll only |
 | Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch) |
 
 Each metric card can switch between display styles: number, number and ring,
@@ -62,11 +67,11 @@ Clicking any item opens a mini dashboard.
 
 ### Scroll
 
-Lookout Scroll gives mice and trackpads each their own direction, Natural or
+guBOX Scroll gives mice and trackpads each their own direction, Natural or
 Standard, at the same time. Trackpads and the Magic Mouse send continuous scroll
 events and count as trackpads; mouse wheels count as mice. It reads every scroll
 event through an event tap, which needs Accessibility access. macOS grants that to
-Lookout Scroll alone, never to the dashboard or the menu bar. The Scroll page shows
+guBOX Scroll alone, never to the dashboard or the menu bar. The Scroll page shows
 whether access is granted, asks macOS for it, and opens the right System Settings
 pane. Run it from `/Applications` (`make install`): macOS does not keep the
 permission for apps run from `build/`, and an ad-hoc signed build needs access
@@ -74,7 +79,7 @@ again after every rebuild.
 
 ### Notch
 
-Lookout Notch grows out of the notch. It opens on a click on the notch (or, as a
+guBOX Notch grows out of the notch. It opens on a click on the notch (or, as a
 setting, when the pointer rests on it) and with ⌃`, and closes when you click
 elsewhere. With the click trigger, the edge of the notch lights while the pointer is
 on it, and only then does the notch take clicks; otherwise clicks reach the menu bar.
@@ -126,17 +131,17 @@ before the first opening, about 28 MB with the terminal open.
 
 ## Processes
 
-Lookout is not one long-running app. Each feature that has to keep running is its
+guBOX is not one long-running app. Each feature that has to keep running is its
 own small process, and the dashboard runs only while you use it:
 
 | Process | Built with | Runs | Memory |
 |---|---|---|---|
-| `Lookout.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
-| `Lookout Menu Bar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
-| `Lookout Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
-| `Lookout Notch.app` (notch panel: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
+| `guBOX.app` (dashboard, settings) | SwiftUI | only while its window is open | ~90 MB while open, 0 when closed |
+| `guBOX Menu Bar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
+| `guBOX Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
+| `guBOX Notch.app` (notch panel: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
 
-Opening Lookout starts the helpers of the installed features. Closing the dashboard quits it
+Opening guBOX starts the helpers of the installed features. Closing the dashboard quits it
 entirely; the menu bar item keeps running. Quit in the menu bar panel quits
 everything. Settings are stored in the dashboard's defaults domain, and the
 dashboard tells the helpers when they change (a distributed notification), so the
@@ -149,16 +154,16 @@ you use. Every feature cask depends on the dashboard cask:
 
 | Cask | App | Contains |
 |---|---|---|
-| `lookout` | `Lookout.app` | Dashboard: Overview (this Mac at a glance), Settings, and the settings page of each installed feature |
-| `lookout-menubar` | `Lookout Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
-| `lookout-scroll` | `Lookout Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
-| `lookout-notch` | `Lookout Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
+| `gubox` | `guBOX.app` | Dashboard: Overview (this Mac at a glance), Settings, and the settings page of each installed feature |
+| `gubox-menubar` | `guBOX Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
+| `gubox-scroll` | `guBOX Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
+| `gubox-notch` | `guBOX Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
 
 ```bash
-brew install --cask mfirmansyahidris/lookout/lookout-menubar
+brew install --cask mfirmansyahidris/gubox/gubox-menubar
 ```
 
-The dashboard finds installed features by bundle ID (`LookoutFeature`) and lists
+The dashboard finds installed features by bundle ID (`GuBoxFeature`) and lists
 the rest under "Not installed", with the command that installs them. Each feature
 app registers itself to start at login; its switch is at the top of the feature's
 page. Cask templates are in `Packaging/Casks/`; they need a GitHub release with the
@@ -167,11 +172,17 @@ Developer ID signature and notarization, Gatekeeper blocks the apps on first lau
 
 Light and dark appearance are supported, following the system or set in Settings.
 
+## Coming from Lookout
+
+guBOX was called Lookout. Each app copies Lookout's settings and files the first time it
+starts and leaves the old ones in place. macOS treats guBOX as a new app, so it asks for
+Accessibility and Screen Recording again. Quit and remove the Lookout apps, or both run.
+
 ## Updates
 
 The dashboard looks for a new release on GitHub each time it opens; nothing checks in the
 background. When there is one, a card at the bottom of the sidebar offers it. Update
-downloads the new version of every Lookout app in the same folder, verifies them, quits
+downloads the new version of every guBOX app in the same folder, verifies them, quits
 the helpers, swaps the apps and opens the dashboard again. If one app can't be replaced,
 all of them go back to the version they had. Settings → Updates has the version and
 "Check now".
@@ -186,8 +197,8 @@ Once, make the release key and keep a backup of it. Without it, installed copies
 updated anymore:
 
 ```bash
-mkdir -p ~/.lookout
-swift Scripts/release-key.swift create ~/.lookout/release.key > Support/update-key.pub
+mkdir -p ~/.gubox
+swift Scripts/release-key.swift create ~/.gubox/release.key > Support/update-key.pub
 ```
 
 Then, for each release, write what's new in a text file (one line per change) and run:
@@ -214,63 +225,65 @@ make test     # run unit tests
 make build    # debug build only
 ```
 
-You can also open `Package.swift` in Xcode and run the `Lookout` scheme.
+You can also open `Package.swift` in Xcode and run the `GuBox` scheme.
 
 ## Project structure
 
 ```
 Sources/
-  LookoutCore/            Platform layer, no UI
+  GuBoxCore/              Platform layer, no UI
     Models/               CPUUsage, MemoryUsage, NetworkThroughput, DiskUsage, SystemInfo
     Readers/              Mach, sysctl and IOKit readers
     Calculations/         Pure math (CPU load, rates), unit tested
     Support/              History buffer, sysctl helpers
-  LookoutKit/             Shared by every process, AppKit only (never SwiftUI)
+  GuBoxKit/               Shared by every process, AppKit only (never SwiftUI)
     Settings/             AppSettings, synced between processes
     Monitoring/           SystemMonitor, the shared sampler
     Processes/            Process identities and inter-process messages
     StatusItem/           Menu bar item config, snapshot and renderer
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings
-  LookoutUpdate/          Finds, verifies and installs new releases; only the dashboard links it
-  LookoutBar/             Menu bar helper: status item and AppKit panel
-  LookoutScroll/          Scroll helper: event tap that flips scrolling per device
-  LookoutNotch/           Notch helper: notch windows, animation, light, buttons, tabs
-  Lookout/                Dashboard app (SwiftUI)
+  GuBoxUpdate/            Finds, verifies and installs new releases; only the dashboard links it
+  GuBoxBar/               Menu bar helper: status item and AppKit panel
+  GuBoxScroll/            Scroll helper: event tap that flips scrolling per device
+  GuBoxNotch/             Notch helper: notch windows, animation, light, buttons, tabs
+  GuBox/                  Dashboard app (SwiftUI)
     App/                  Entry point, composition root, dashboard window, installed features
     Navigation/           Sidebar, sections, root split view
     Features/             One folder per page (Home, MenuBar, Settings, Installed, ...)
     Components/           Reusable views: MetricCard, RingGauge, Sparkline, BarMeter, CoreGrid
     Core/                 SwiftUI design tokens and layout
-Tests/LookoutCoreTests/   Swift Testing unit tests for readers and calculations
-Tests/LookoutKitTests/    Swift Testing unit tests for shared settings
-Tests/LookoutUpdateTests/ Swift Testing tests that update made-up apps in a temporary folder
+Tests/GuBoxCoreTests/     Swift Testing unit tests for readers and calculations
+Tests/GuBoxKitTests/      Swift Testing unit tests for shared settings
+Tests/GuBoxUpdateTests/   Swift Testing tests that update made-up apps in a temporary folder
 Scripts/bundle-app.sh     Builds one app and one zip per cask into build/
 Scripts/release.sh        Builds a signed release for the dashboard to update to
 Scripts/release-key.swift Makes the release key and signs with it
 Packaging/Casks/          Homebrew cask templates
 Support/Info.plist        App bundle Info.plist template
+Support/AppIcon.icns      Icon of every app, drawn from Support/Logo/gubox-icon.svg. No 16 or 32 px
+                          pictures: macOS 26 would put those on a grey tile
 ```
 
 ### Adding a feature
 
 1. Add a case to `AppSection` (title, symbol, availability).
-2. Create `Sources/Lookout/Features/<Name>/` with its view.
+2. Create `Sources/GuBox/Features/<Name>/` with its view.
 3. Route the case in `RootView.page(for:)`.
 4. If it keeps running in the background, give it its own executable target and
-   app: add a case to `LookoutFeature` (bundle ID, app name, cask), return it from
+   app: add a case to `GuBoxFeature` (bundle ID, app name, cask), return it from
    `AppSection.feature`, add it to `Scripts/bundle-app.sh`, and add a cask.
 
 ## Localization
 
-All UI text is in `Sources/LookoutKit/Resources/en.lproj/Localizable.strings` and is
+All UI text is in `Sources/GuBoxKit/Resources/en.lproj/Localizable.strings` and is
 read through the typed `L10n` namespaces. Code never contains user-facing strings.
 
 To add a language:
 
 1. Copy `en.lproj` to `<code>.lproj`, for example `id.lproj` or `ja.lproj`.
 2. Translate the values (right side). Keep the keys (left side) unchanged.
-3. Rebuild. Lookout follows the language set in System Settings.
+3. Rebuild. guBOX follows the language set in System Settings.
 
 ## Efficiency
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Builds Lookout in release mode and assembles one signed app per installable part,
+# Builds guBOX in release mode and assembles one signed app per installable part,
 # side by side, plus a zip of each for its Homebrew cask:
 #
-#   Lookout.app            dashboard (cask lookout; runs only while open)
-#   Lookout Menu Bar.app   menu bar feature (cask lookout-menubar; always running)
-#   Lookout Scroll.app     scroll direction feature (cask lookout-scroll; always running)
-#   Lookout Notch.app      notch panel with a terminal (cask lookout-notch; always running)
+#   guBOX.app            dashboard (cask gubox; runs only while open)
+#   guBOX Menu Bar.app   menu bar feature (cask gubox-menubar; always running)
+#   guBOX Scroll.app     scroll direction feature (cask gubox-scroll; always running)
+#   guBOX Notch.app      notch panel with a terminal (cask gubox-notch; always running)
 #
 # Each feature is installed on its own; the dashboard shows only the ones it finds.
 #
@@ -18,7 +18,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT_DIR="${1:-$ROOT/build}"
-BUNDLE_ID="${BUNDLE_ID:-io.github.mfirmansyahidris.lookout}"
+BUNDLE_ID="${BUNDLE_ID:-io.github.mfirmansyahidris.gubox}"
 VERSION="${VERSION:-0.1.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
@@ -36,9 +36,10 @@ make_app() {
     local app="$1" executable="$2" id="$3" name="$4" ui_element="$5"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp "$BIN_DIR/$executable" "$app/Contents/MacOS/$executable"
+    cp "$ROOT/Support/AppIcon.icns" "$app/Contents/Resources/"
 
     # SwiftPM resource bundles (localized strings), looked up from Contents/Resources.
-    for bundle in "$BIN_DIR"/*.bundle; do
+    for bundle in "$BIN_DIR"/GuBox_*.bundle; do
         [ -e "$bundle" ] && cp -R "$bundle" "$app/Contents/Resources/"
     done
 
@@ -69,15 +70,15 @@ bundle() {
     echo "Built $app ($cask)"
 }
 
-# The old layout kept the menu bar helper inside Lookout.app; remove it if present.
-rm -rf "$OUT_DIR/Lookout.app"
+# guBOX was called Lookout: remove those builds, or `make install` would copy them too.
+rm -rf "$OUT_DIR"/Lookout*.app
 
-bundle "Lookout" Lookout "$BUNDLE_ID" false lookout
+bundle "guBOX" GuBox "$BUNDLE_ID" false gubox
 for feature in $FEATURES; do
     case "$feature" in
-        menubar) bundle "Lookout Menu Bar" LookoutBar "$BUNDLE_ID.bar" true lookout-menubar ;;
-        scroll) bundle "Lookout Scroll" LookoutScroll "$BUNDLE_ID.scroll" true lookout-scroll ;;
-        notch) bundle "Lookout Notch" LookoutNotch "$BUNDLE_ID.notch" true lookout-notch ;;
+        menubar) bundle "guBOX Menu Bar" GuBoxBar "$BUNDLE_ID.bar" true gubox-menubar ;;
+        scroll) bundle "guBOX Scroll" GuBoxScroll "$BUNDLE_ID.scroll" true gubox-scroll ;;
+        notch) bundle "guBOX Notch" GuBoxNotch "$BUNDLE_ID.notch" true gubox-notch ;;
         *) echo "Unknown feature: $feature" >&2; exit 1 ;;
     esac
 done

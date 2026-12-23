@@ -7,14 +7,14 @@ app:
 	Scripts/bundle-app.sh
 
 run: app
-	open build/Lookout.app
+	open build/guBOX.app
 
 # Copies the apps into /Applications. Features that need a permission (Scroll) must
 # run from there: macOS does not keep the permission for apps run from build/.
 install: app
-	-pkill -x Lookout; pkill -x LookoutBar; pkill -x LookoutScroll; pkill -x LookoutIsland
+	-pkill -x GuBox; pkill -x GuBoxBar; pkill -x GuBoxScroll; pkill -x GuBoxNotch
 	for app in build/*.app; do ditto "$$app" "/Applications/$$(basename "$$app")"; done
-	open /Applications/Lookout.app
+	open /Applications/guBOX.app
 
 test:
 	swift test

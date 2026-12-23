@@ -4,7 +4,7 @@
 #
 # Usage: Scripts/release.sh <version> <notes file>
 #   <notes file>          what's new, one line per change; shown in the dashboard
-#   RELEASE_KEY=<file>    private key from Scripts/release-key.swift (default: ~/.lookout/release.key)
+#   RELEASE_KEY=<file>    private key from Scripts/release-key.swift (default: ~/.gubox/release.key)
 #   SIGN_IDENTITY="name"  code signing certificate, the same one for every release
 #   OUT_DIR=<folder>      default: build
 #
@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -eq 2 ] || { echo "Usage: Scripts/release.sh <version> <notes file>" >&2; exit 1; }
 export VERSION="$1"
 NOTES="$2"
-RELEASE_KEY="${RELEASE_KEY:-$HOME/.lookout/release.key}"
+RELEASE_KEY="${RELEASE_KEY:-$HOME/.gubox/release.key}"
 OUT_DIR="${OUT_DIR:-$ROOT/build}"
 [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "Not a version: $VERSION" >&2; exit 1; }
 [ -r "$NOTES" ] || { echo "Cannot read $NOTES" >&2; exit 1; }
@@ -34,7 +34,7 @@ plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Contents/Info.plist"; }
 json() { /usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.stdin.read()), end="")'; }
 
 apps=""
-for cask in lookout:Lookout "lookout-menubar:Lookout Menu Bar" "lookout-scroll:Lookout Scroll" "lookout-notch:Lookout Notch"; do
+for cask in gubox:guBOX "gubox-menubar:guBOX Menu Bar" "gubox-scroll:guBOX Scroll" "gubox-notch:guBOX Notch"; do
     zip="${cask%%:*}-$VERSION.zip"
     app="${cask#*:}.app"
     [ -f "$RELEASE/$zip" ] || { echo "Missing $zip" >&2; exit 1; }
@@ -50,7 +50,7 @@ done < "$NOTES"
 cat > "$RELEASE/update.json" <<JSON
 {
   "version": "$VERSION",
-  "minimumSystem": "$(plist "$OUT_DIR/Lookout.app" LSMinimumSystemVersion)",
+  "minimumSystem": "$(plist "$OUT_DIR/guBOX.app" LSMinimumSystemVersion)",
   "notes": [$notes],
   "apps": [$apps
   ]

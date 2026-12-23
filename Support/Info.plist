@@ -8,6 +8,8 @@
 	<true/>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE)</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(BUNDLE_ID)</string>
 	<key>CFBundleName</key>
@@ -29,18 +31,18 @@
 	<key>LSUIElement</key>
 	<$(UI_ELEMENT)/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Lookout Notch's Today tab lists today's events.</string>
+	<string>guBOX Notch's Today tab lists today's events.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>Lookout Notch's Reminders tab lists reminders that are not done yet.</string>
+	<string>guBOX Notch's Reminders tab lists reminders that are not done yet.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Lookout Notch's Now playing tab shows and controls what Music or Spotify is playing.</string>
+	<string>guBOX Notch's Now playing tab shows and controls what Music or Spotify is playing.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Lookout Notch's Mirror shows your camera, only while it is open.</string>
+	<string>guBOX Notch's Mirror shows your camera, only while it is open.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Lookout Notch's Screenshots tab shows your latest screenshots.</string>
-	<key>LookoutUpdateFeed</key>
+	<string>guBOX Notch's Screenshots tab shows your latest screenshots.</string>
+	<key>GuBoxUpdateFeed</key>
 	<string>$(UPDATE_FEED)</string>
-	<key>LookoutUpdateKey</key>
+	<key>GuBoxUpdateKey</key>
 	<string>$(UPDATE_KEY)</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>

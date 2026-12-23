@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "Lookout",
+    name: "GuBox",
     defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [
-        .executable(name: "Lookout", targets: ["Lookout"]),
-        .executable(name: "LookoutBar", targets: ["LookoutBar"]),
-        .executable(name: "LookoutScroll", targets: ["LookoutScroll"]),
-        .executable(name: "LookoutNotch", targets: ["LookoutNotch"])
+        .executable(name: "GuBox", targets: ["GuBox"]),
+        .executable(name: "GuBoxBar", targets: ["GuBoxBar"]),
+        .executable(name: "GuBoxScroll", targets: ["GuBoxScroll"]),
+        .executable(name: "GuBoxNotch", targets: ["GuBoxNotch"])
     ],
     dependencies: [
         // Terminal emulator for the notch panel (MIT). Only the Notch helper links it.
@@ -18,61 +18,61 @@ let package = Package(
     targets: [
         // Platform-level readers and pure models. No UI, no resources.
         .target(
-            name: "LookoutCore",
-            path: "Sources/LookoutCore"
+            name: "GuBoxCore",
+            path: "Sources/GuBoxCore"
         ),
-        // Shared by every Lookout process: settings, sampling, formatting, colors,
+        // Shared by every guBOX process: settings, sampling, formatting, colors,
         // localized strings and the menu bar renderer. AppKit only, never SwiftUI.
         .target(
-            name: "LookoutKit",
-            dependencies: ["LookoutCore"],
-            path: "Sources/LookoutKit",
+            name: "GuBoxKit",
+            dependencies: ["GuBoxCore"],
+            path: "Sources/GuBoxKit",
             resources: [.process("Resources")]
         ),
         // Checks for a new release, verifies it and swaps the installed apps. Only the
         // dashboard links it, so the helpers never load it.
         .target(
-            name: "LookoutUpdate",
-            path: "Sources/LookoutUpdate"
+            name: "GuBoxUpdate",
+            path: "Sources/GuBoxUpdate"
         ),
         // The dashboard and settings window (SwiftUI). Runs only while its window is open.
         .executableTarget(
-            name: "Lookout",
-            dependencies: ["LookoutCore", "LookoutKit", "LookoutUpdate"],
-            path: "Sources/Lookout"
+            name: "GuBox",
+            dependencies: ["GuBoxCore", "GuBoxKit", "GuBoxUpdate"],
+            path: "Sources/GuBox"
         ),
         // Menu bar helper: a small AppKit-only agent that keeps running in the background.
         .executableTarget(
-            name: "LookoutBar",
-            dependencies: ["LookoutCore", "LookoutKit"],
-            path: "Sources/LookoutBar"
+            name: "GuBoxBar",
+            dependencies: ["GuBoxCore", "GuBoxKit"],
+            path: "Sources/GuBoxBar"
         ),
         // Scroll helper: reverses the scroll direction per device. Needs Accessibility.
         .executableTarget(
-            name: "LookoutScroll",
-            dependencies: ["LookoutKit"],
-            path: "Sources/LookoutScroll"
+            name: "GuBoxScroll",
+            dependencies: ["GuBoxKit"],
+            path: "Sources/GuBoxScroll"
         ),
         // Notch helper: a terminal and feature icons that grow out of the notch.
         .executableTarget(
-            name: "LookoutNotch",
-            dependencies: ["LookoutCore", "LookoutKit", .product(name: "SwiftTerm", package: "SwiftTerm")],
-            path: "Sources/LookoutNotch"
+            name: "GuBoxNotch",
+            dependencies: ["GuBoxCore", "GuBoxKit", .product(name: "SwiftTerm", package: "SwiftTerm")],
+            path: "Sources/GuBoxNotch"
         ),
         .testTarget(
-            name: "LookoutKitTests",
-            dependencies: ["LookoutKit"],
-            path: "Tests/LookoutKitTests"
+            name: "GuBoxKitTests",
+            dependencies: ["GuBoxKit"],
+            path: "Tests/GuBoxKitTests"
         ),
         .testTarget(
-            name: "LookoutCoreTests",
-            dependencies: ["LookoutCore"],
-            path: "Tests/LookoutCoreTests"
+            name: "GuBoxCoreTests",
+            dependencies: ["GuBoxCore"],
+            path: "Tests/GuBoxCoreTests"
         ),
         .testTarget(
-            name: "LookoutUpdateTests",
-            dependencies: ["LookoutUpdate"],
-            path: "Tests/LookoutUpdateTests"
+            name: "GuBoxUpdateTests",
+            dependencies: ["GuBoxUpdate"],
+            path: "Tests/GuBoxUpdateTests"
         )
     ]
 )
