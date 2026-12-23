@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Builds a release the dashboard can update to: every app's zip, plus update.json (the
-# version, what's new and each zip's SHA-256) and its signature.
+# Builds a release: the DMG to download, and what the dashboard updates from, which is
+# every app's zip plus update.json (the version, what's new and each zip's SHA-256) and its
+# signature.
 #
 # Usage: Scripts/release.sh <version> <notes file>
 #   <notes file>          what's new, one line per change; shown in the dashboard
@@ -8,7 +9,8 @@
 #   SIGN_IDENTITY="name"  code signing certificate, the same one for every release
 #   OUT_DIR=<folder>      default: build
 #
-# Then publish every file in <OUT_DIR>/release as assets of a GitHub release tagged v<version>.
+# Then publish every file in <OUT_DIR>/release as assets of a GitHub release tagged v<version>,
+# and put <OUT_DIR>/dist/gubox.rb in the Homebrew tap as Casks/gubox.rb.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,15 +30,15 @@ export UPDATE_KEY
 RELEASE="$OUT_DIR/release"
 rm -rf "$RELEASE"
 mkdir -p "$RELEASE"
-cp "$OUT_DIR"/dist/*-"$VERSION".zip "$RELEASE/"
+cp "$OUT_DIR"/dist/*-"$VERSION".{zip,dmg} "$RELEASE/"
 
 plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Contents/Info.plist"; }
 json() { /usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.stdin.read()), end="")'; }
 
 apps=""
-for cask in gubox:guBOX "gubox-menubar:guBOX Menu Bar" "gubox-scroll:guBOX Scroll" "gubox-notch:guBOX Notch"; do
-    zip="${cask%%:*}-$VERSION.zip"
-    app="${cask#*:}.app"
+for part in gubox:guBOX "gubox-menubar:guBOX Menu Bar" "gubox-scroll:guBOX Scroll" "gubox-notch:guBOX Notch"; do
+    zip="${part%%:*}-$VERSION.zip"
+    app="${part#*:}.app"
     [ -f "$RELEASE/$zip" ] || { echo "Missing $zip" >&2; exit 1; }
     apps+="${apps:+,}
     {\"bundleID\": \"$(plist "$OUT_DIR/$app" CFBundleIdentifier)\", \"name\": \"$app\", \"file\": \"$zip\", \"size\": $(stat -f %z "$RELEASE/$zip"), \"sha256\": \"$(shasum -a 256 "$RELEASE/$zip" | cut -d' ' -f1)\"}"
@@ -60,4 +62,4 @@ JSON
 # The key must be the one built into the apps, or no installed copy would accept this release.
 signed_with="$(swift "$ROOT/Scripts/release-key.swift" sign "$RELEASE_KEY" "$RELEASE/update.json")"
 [ "$signed_with" = "$UPDATE_KEY" ] || { echo "$RELEASE_KEY does not match the public key in the apps" >&2; exit 1; }
-echo "Ready to publish as v$VERSION: $RELEASE"
+echo "Ready to publish as v$VERSION: $RELEASE (cask for the tap: $OUT_DIR/dist/gubox.rb)"

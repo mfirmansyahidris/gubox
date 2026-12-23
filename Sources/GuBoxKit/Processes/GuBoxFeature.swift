@@ -1,9 +1,9 @@
 import AppKit
 import ServiceManagement
 
-/// A feature that is installed on its own: a small helper app with its own Homebrew cask.
-/// The dashboard (`guBOX.app`, cask `gubox`) finds the installed ones by bundle ID
-/// and only shows those. Add a case here when a feature gets its own helper app.
+/// A feature that is added on its own: a small helper app that the dashboard (`guBOX.app`)
+/// carries and installs next to itself. The dashboard finds the installed ones by bundle ID.
+/// Add a case here when a feature gets its own helper app.
 public enum GuBoxFeature: String, CaseIterable, Sendable {
     case menuBar
     case scroll
@@ -26,17 +26,22 @@ public enum GuBoxFeature: String, CaseIterable, Sendable {
         }
     }
 
-    /// The Homebrew cask that installs this feature.
-    public var cask: String {
+    /// The same symbol as in the dashboard's sidebar.
+    public var symbol: String {
         switch self {
-        case .menuBar: "gubox-menubar"
-        case .scroll: "gubox-scroll"
-        case .island: "gubox-notch"
+        case .menuBar: "menubar.rectangle"
+        case .scroll: "computermouse"
+        case .island: "capsule"
         }
     }
 
-    public var installCommand: String {
-        "brew install --cask \(GuBoxProcess.homebrewTap)/\(cask)"
+    /// The zip inside the dashboard that holds this feature (see `Scripts/bundle-app.sh`).
+    public var package: String {
+        switch self {
+        case .menuBar: "gubox-menubar.zip"
+        case .scroll: "gubox-scroll.zip"
+        case .island: "gubox-notch.zip"
+        }
     }
 
     /// Where the feature is installed, or nil when it is not.

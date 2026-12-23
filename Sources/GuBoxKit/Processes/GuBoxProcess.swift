@@ -2,9 +2,8 @@ import AppKit
 
 /// The separate processes that make up guBOX, and how they find each other.
 ///
-/// Each one is its own app, installed on its own (one Homebrew cask each): the
-/// dashboard `guBOX.app`, which runs only while its window is open, and one small
-/// helper app per feature that keeps running (`GuBoxFeature`).
+/// Each one is its own app: the dashboard `guBOX.app`, which runs only while its window
+/// is open, and one small helper app per feature that keeps running (`GuBoxFeature`).
 public enum GuBoxProcess {
     /// The dashboard and settings app. Its defaults domain holds every setting.
     public static let dashboardID = "io.github.mfirmansyahidris.gubox"
@@ -14,8 +13,6 @@ public enum GuBoxProcess {
     public static let scrollID = "io.github.mfirmansyahidris.gubox.scroll"
     /// The Notch helper (named island in the code).
     public static let islandID = "io.github.mfirmansyahidris.gubox.notch"
-    /// The Homebrew tap that holds every guBOX cask.
-    public static let homebrewTap = "mfirmansyahidris/gubox"
 
     /// Settings shared by every process: the dashboard's own defaults domain.
     /// UserDefaults is documented as thread-safe.
@@ -26,24 +23,23 @@ public enum GuBoxProcess {
         return UserDefaults(suiteName: dashboardID) ?? .standard
     }()
 
-    /// The installed app with this bundle ID. The folder this app runs from is checked
-    /// first (`/Applications`, or `build/` during development), then Launch Services.
-    /// Copies in the Trash do not count.
+    /// The installed app with this bundle ID: in the folder this app runs from
+    /// (`/Applications`, or `build/` during development), else in an Applications folder.
+    /// Launch Services is not asked: it also knows copies elsewhere, such as a build, and a
+    /// removed feature would still look installed.
     @MainActor
     public static func appURL(bundleID: String, name: String) -> URL? {
-        let sibling = Bundle.main.bundleURL
-            .deletingLastPathComponent()
-            .appendingPathComponent("\(name).app", isDirectory: true)
-        if Bundle(url: sibling)?.bundleIdentifier == bundleID {
-            return sibling
-        }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
-              !url.path.contains("/.Trash/"),
-              FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return url
+        let applications = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
+        return ([Bundle.main.bundleURL.deletingLastPathComponent()] + applications)
+            .map { $0.appendingPathComponent("\(name).app", isDirectory: true) }
+            // Read from disk: `Bundle` remembers apps that are gone.
+            .first { app in
+                let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+                return info?["CFBundleIdentifier"] as? String == bundleID
+            }
     }
 
-    /// The dashboard app, wherever it is installed.
+    /// The dashboard app.
     @MainActor
     public static var dashboardURL: URL? {
         appURL(bundleID: dashboardID, name: "guBOX")

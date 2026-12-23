@@ -30,7 +30,11 @@ struct RootView: View {
     private func page(for section: AppSection) -> some View {
         switch section {
         case .home:
-            HomeView()
+            if catalog.showsWelcome {
+                WelcomeView()
+            } else {
+                HomeView()
+            }
         case .settings:
             SettingsView()
         case .menuBar:

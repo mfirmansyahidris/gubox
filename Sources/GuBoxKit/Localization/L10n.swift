@@ -25,10 +25,21 @@ public enum L10n {
 
     public enum Install {
         public static func title(_ feature: String) -> String { tr("install.title", feature) }
-        public static var body: String { tr("install.body") }
-        public static var copy: String { tr("install.copy") }
-        public static var copied: String { tr("install.copied") }
-        public static var checkAgain: String { tr("install.checkAgain") }
+        public static func add(_ feature: String) -> String { tr("install.add", feature) }
+        public static var adding: String { tr("install.adding") }
+        public static var errorNotWritable: String { tr("install.error.notWritable") }
+        public static func errorFailed(_ app: String) -> String { tr("install.error.failed", app) }
+    }
+
+    public enum Welcome {
+        public static var title: String { tr("welcome.title") }
+        public static var body: String { tr("welcome.body") }
+        public static func detail(_ feature: GuBoxFeature) -> String { tr("welcome.\(feature.rawValue)") }
+        public static func add(_ count: Int) -> String {
+            count == 1 ? tr("welcome.addOne") : tr("welcome.addMany", count)
+        }
+        public static var next: String { tr("welcome.continue") }
+        public static var notNow: String { tr("welcome.notNow") }
     }
 
     public enum Updates {

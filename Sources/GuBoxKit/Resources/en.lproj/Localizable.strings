@@ -15,10 +15,21 @@
 
 /* Install */
 "install.title" = "%@ isn't installed";
-"install.body" = "Each guBOX feature is its own small app. Install this one with Homebrew, then come back here.";
-"install.copy" = "Copy command";
-"install.copied" = "Copied";
-"install.checkAgain" = "Check again";
+"install.add" = "Add %@";
+"install.adding" = "Adding…";
+"install.error.notWritable" = "guBOX can't add features where it is. Move it to the Applications folder and open it from there.";
+"install.error.failed" = "%@ could not be added. Download guBOX again, then try once more.";
+
+/* Welcome */
+"welcome.title" = "Welcome to guBOX";
+"welcome.body" = "Choose what to add. You can add the rest later.";
+"welcome.menuBar" = "Live stats, and hiding other apps' icons";
+"welcome.scroll" = "Separate directions for mouse and trackpad. Needs Accessibility";
+"welcome.island" = "Terminal, notes, file shelf and timers";
+"welcome.addOne" = "Add 1 feature";
+"welcome.addMany" = "Add %d features";
+"welcome.continue" = "Continue";
+"welcome.notNow" = "Not now";
 
 /* Updates */
 "updates.title" = "Updates";

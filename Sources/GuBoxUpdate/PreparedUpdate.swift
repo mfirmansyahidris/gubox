@@ -1,7 +1,6 @@
 import AppKit
 import CryptoKit
 import Foundation
-import Security
 
 /// Downloaded, verified and unpacked, ready to swap in. Nothing installed has changed yet.
 public struct PreparedUpdate: Sendable {
@@ -58,9 +57,11 @@ extension AvailableUpdate {
                 let unpacked = folder.appendingPathComponent("new", isDirectory: true)
                 try files.createDirectory(at: unpacked, withIntermediateDirectories: true)
                 try Self.verify(download, against: target.app)
-                try await Self.unzip(download, into: unpacked)
+                try await AppArchive.unpack(download, into: unpacked)
                 let replacement = unpacked.appendingPathComponent(target.app.name, isDirectory: true)
-                try verifyApp(at: replacement, for: target.app)
+                try AppArchive.verify(
+                    replacement, bundleID: target.app.bundleID, version: AppVersion(manifest.version)
+                )
                 items.append(.init(
                     installed: target.installed,
                     replacement: replacement,
@@ -80,34 +81,6 @@ extension AvailableUpdate {
         guard Int64(data.count) == app.size, digest == app.sha256.lowercased() else {
             throw UpdateError.notAuthentic
         }
-    }
-
-    private static func unzip(_ file: URL, into folder: URL) async throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        process.arguments = ["-x", "-k", file.path, folder.path]
-        let status: Int32 = try await withCheckedThrowingContinuation { continuation in
-            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
-            do {
-                try process.run()
-            } catch {
-                process.terminationHandler = nil
-                continuation.resume(throwing: error)
-            }
-        }
-        guard status == 0 else { throw UpdateError.notAuthentic }
-    }
-
-    /// The unpacked app is the one the manifest names, and its code signature is intact.
-    private func verifyApp(at url: URL, for app: UpdateManifest.App) throws {
-        var code: SecStaticCode?
-        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
-        guard let found = InstalledApp(url: url),
-              found.bundleID == app.bundleID,
-              found.version == AppVersion(manifest.version),
-              SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess,
-              let code, SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess
-        else { throw UpdateError.notAuthentic }
     }
 }
 

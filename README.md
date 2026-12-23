@@ -10,6 +10,27 @@
 guBOX is built with Swift, SwiftUI and AppKit, with no third-party dependencies.
 System data comes straight from Mach, `sysctl` and IOKit.
 
+## Install
+
+guBOX needs macOS 14 Sonoma or later and Apple silicon. Install it in one of two ways:
+
+- **Homebrew**
+
+  ```bash
+  brew install --cask mfirmansyahidris/tap/gubox
+  ```
+
+- **DMG**: download `gubox-<version>.dmg` from the
+  [latest release](https://github.com/mfirmansyahidris/gubox/releases/latest), open it and
+  drag guBOX to Applications.
+
+guBOX is not notarized by Apple, so macOS blocks it the first time, whichever way you
+installed it. Open it once and close the message, then go to System Settings → Privacy &
+Security and click **Open Anyway**.
+
+The first time it opens, guBOX asks which features to add: Menu bar, Scroll or Notch. The
+ones you leave out stay in the sidebar under "Not installed", each with an Add button.
+
 ## Features
 
 | Feature  | Status      | What it does                                                         |
@@ -147,28 +168,29 @@ everything. Settings are stored in the dashboard's defaults domain, and the
 dashboard tells the helpers when they change (a distributed notification), so the
 menu bar item updates immediately.
 
-## Installing features separately
+## Packaging
 
-Each feature is its own app with its own Homebrew cask, so you install only what
-you use. Every feature cask depends on the dashboard cask:
+People install one app, `guBOX.app`. The other features are apps of their own, and the
+dashboard carries a zip of each in `Contents/Resources/Features`:
 
-| Cask | App | Contains |
-|---|---|---|
-| `gubox` | `guBOX.app` | Dashboard: Overview (this Mac at a glance), Settings, and the settings page of each installed feature |
-| `gubox-menubar` | `guBOX Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
-| `gubox-scroll` | `guBOX Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
-| `gubox-notch` | `guBOX Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
+| App | Contains |
+|---|---|
+| `guBOX.app` | Dashboard: Overview (this Mac at a glance), Settings, and the settings page of each installed feature |
+| `guBOX Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
+| `guBOX Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
+| `guBOX Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
 
-```bash
-brew install --cask mfirmansyahidris/gubox/gubox-menubar
-```
+The dashboard finds installed features by bundle ID (`GuBoxFeature`) and lists the rest
+under "Not installed". Adding one checks the dashboard's signature, unpacks the zip next to
+the dashboard and starts it, without a download or another Open Anyway. A Homebrew upgrade
+replaces only the dashboard, so when it opens it brings older features up to its own version.
 
-The dashboard finds installed features by bundle ID (`GuBoxFeature`) and lists
-the rest under "Not installed", with the command that installs them. Each feature
-app registers itself to start at login; its switch is at the top of the feature's
-page. Cask templates are in `Packaging/Casks/`; they need a GitHub release with the
-zips from `build/dist/` and the SHA-256 sums from `build/dist/SHA256SUMS`. Without a
-Developer ID signature and notarization, Gatekeeper blocks the apps on first launch.
+Each feature app registers itself to start at login; its switch is at
+the top of the feature's page.
+
+`Scripts/bundle-app.sh` writes the DMG and its Homebrew cask, `gubox.rb`, to `build/dist/`.
+The cask comes from `Packaging/gubox.rb` and lives in a tap of its own, the public GitHub
+repository `homebrew-tap`, as `Casks/gubox.rb`.
 
 Light and dark appearance are supported, following the system or set in Settings.
 
@@ -207,7 +229,9 @@ Then, for each release, write what's new in a text file (one line per change) an
 SIGN_IDENTITY="certificate name" Scripts/release.sh 0.2.0 notes.txt
 ```
 
-Publish everything in `build/release/` as assets of a GitHub release tagged `v0.2.0`.
+Publish everything in `build/release/` as assets of a GitHub release tagged `v0.2.0`, then
+replace `Casks/gubox.rb` in the tap with `build/dist/gubox.rb`.
+
 Sign every release with the same certificate: macOS ties Accessibility and Screen
 Recording access to it. With the default ad-hoc signature, every update loses them.
 
@@ -243,7 +267,8 @@ Sources/
     StatusItem/           Menu bar item config, snapshot and renderer
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings
-  GuBoxUpdate/            Finds, verifies and installs new releases; only the dashboard links it
+  GuBoxUpdate/            Adds features from the dashboard's zips, and finds, verifies and installs
+                          new releases; only the dashboard links it
   GuBoxBar/               Menu bar helper: status item and AppKit panel
   GuBoxScroll/            Scroll helper: event tap that flips scrolling per device
   GuBoxNotch/             Notch helper: notch windows, animation, light, buttons, tabs
@@ -255,11 +280,11 @@ Sources/
     Core/                 SwiftUI design tokens and layout
 Tests/GuBoxCoreTests/     Swift Testing unit tests for readers and calculations
 Tests/GuBoxKitTests/      Swift Testing unit tests for shared settings
-Tests/GuBoxUpdateTests/   Swift Testing tests that update made-up apps in a temporary folder
-Scripts/bundle-app.sh     Builds one app and one zip per cask into build/
-Scripts/release.sh        Builds a signed release for the dashboard to update to
+Tests/GuBoxUpdateTests/   Swift Testing tests that add and update made-up apps in a temporary folder
+Scripts/bundle-app.sh     Builds the apps into build/, and the DMG, cask and zips into build/dist/
+Scripts/release.sh        Builds a release: the DMG, and the signed files the dashboard updates from
 Scripts/release-key.swift Makes the release key and signs with it
-Packaging/Casks/          Homebrew cask templates
+Packaging/gubox.rb        Homebrew cask template
 Support/Info.plist        App bundle Info.plist template
 Support/AppIcon.icns      Icon of every app, drawn from Support/Logo/gubox-icon.svg. No 16 or 32 px
                           pictures: macOS 26 would put those on a grey tile
@@ -271,8 +296,9 @@ Support/AppIcon.icns      Icon of every app, drawn from Support/Logo/gubox-icon.
 2. Create `Sources/GuBox/Features/<Name>/` with its view.
 3. Route the case in `RootView.page(for:)`.
 4. If it keeps running in the background, give it its own executable target and
-   app: add a case to `GuBoxFeature` (bundle ID, app name, cask), return it from
-   `AppSection.feature`, add it to `Scripts/bundle-app.sh`, and add a cask.
+   app: add a case to `GuBoxFeature` (bundle ID, app name, package), return it from
+   `AppSection.feature`, and add it to `Scripts/bundle-app.sh` and to the `quit` and
+   `zap` lists in `Packaging/gubox.rb`.
 
 ## Localization
 
