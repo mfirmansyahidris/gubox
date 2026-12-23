@@ -28,6 +28,7 @@ final class DashboardWindowController: NSObject, NSToolbarDelegate {
         let root = RootView()
             .environment(environment.settings)
             .environment(environment.monitor)
+            .environment(environment.battery)
             .environment(environment.navigator)
             .environment(environment.features)
             .environment(environment.updates)

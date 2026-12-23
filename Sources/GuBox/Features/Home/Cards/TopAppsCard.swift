@@ -5,7 +5,7 @@ import SwiftUI
 /// The apps that use the most of one thing.
 struct TopAppsCard: View {
     enum Kind {
-        case cpu, memory, network, disk
+        case cpu, memory, network, disk, battery
     }
 
     let kind: Kind
@@ -63,6 +63,7 @@ struct TopAppsCard: View {
         case .memory: L10n.TopApps.memory
         case .network: L10n.TopApps.network
         case .disk: L10n.TopApps.disk
+        case .battery: L10n.TopApps.battery
         }
     }
 
@@ -72,6 +73,7 @@ struct TopAppsCard: View {
         case .memory: Palette.memory
         case .network: Palette.download
         case .disk: Palette.disk
+        case .battery: Palette.battery
         }
     }
 
@@ -80,6 +82,7 @@ struct TopAppsCard: View {
         case .cpu, .network: nil
         case .memory: L10n.TopApps.memoryCaption
         case .disk: L10n.TopApps.diskCaption
+        case .battery: L10n.TopApps.batteryCaption
         }
     }
 
@@ -89,6 +92,7 @@ struct TopAppsCard: View {
         case .memory: Double(app.memory)
         case .network: app.network
         case .disk: Double(app.written)
+        case .battery: app.watts
         }
     }
 
@@ -98,6 +102,7 @@ struct TopAppsCard: View {
         case .cpu: 0.0005
         case .memory, .disk: 1_000_000
         case .network: 1
+        case .battery: 0.005
         }
     }
 
@@ -107,6 +112,7 @@ struct TopAppsCard: View {
         case .memory: Formatters.memory(app.memory)
         case .network: Formatters.rate(app.network)
         case .disk: Formatters.storage(app.written)
+        case .battery: L10n.TopApps.watts(app.watts.formatted(.number.precision(.fractionLength(2))))
         }
     }
 }

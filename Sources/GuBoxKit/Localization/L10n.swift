@@ -511,14 +511,30 @@ public enum L10n {
         public static func dayDetail(_ written: String, _ swap: String) -> String { tr("diskWear.dayDetail", written, swap) }
     }
 
+    public enum Battery {
+        public static var title: String { tr("battery.title") }
+        public static var last24Hours: String { tr("battery.last24Hours") }
+        public static var onBattery: String { tr("battery.onBattery") }
+        public static var pluggedIn: String { tr("battery.pluggedIn") }
+        public static var charging: String { tr("battery.charging") }
+        public static var health: String { tr("battery.health") }
+        public static var cycles: String { tr("battery.cycles") }
+        public static var condition: String { tr("battery.condition") }
+        public static var normal: String { tr("battery.normal") }
+        public static var service: String { tr("battery.service") }
+    }
+
     public enum TopApps {
         public static var cpu: String { tr("topApps.cpu") }
         public static var memory: String { tr("topApps.memory") }
         public static var network: String { tr("topApps.network") }
         public static var disk: String { tr("topApps.disk") }
+        public static var battery: String { tr("topApps.battery") }
         public static var none: String { tr("topApps.none") }
         public static var memoryCaption: String { tr("topApps.memory.caption") }
         public static var diskCaption: String { tr("topApps.disk.caption") }
+        public static var batteryCaption: String { tr("topApps.battery.caption") }
+        public static func watts(_ amount: String) -> String { tr("topApps.watts", amount) }
     }
 
     public enum Disk {

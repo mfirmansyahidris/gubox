@@ -12,6 +12,7 @@ enum Palette {
     static let upload = Color(nsColor: PaletteColor.upload)
     static let disk = Color(nsColor: PaletteColor.disk)
     static let diskWrite = Color(nsColor: PaletteColor.diskWrite)
+    static let battery = Color(nsColor: PaletteColor.battery)
     static let neutral = Color(nsColor: PaletteColor.neutral)
 
     /// Background of an empty meter or ring track.

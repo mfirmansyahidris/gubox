@@ -33,4 +33,28 @@ public enum BatteryReader {
         }
         return nil
     }
+
+    /// How worn the battery is, with the same figures as System Settings.
+    public struct Health: Equatable, Sendable {
+        /// What it holds now compared with when it was new, 0...1.
+        public var capacity: Double
+        public var cycles: Int
+        /// macOS sees nothing to repair.
+        public var isNormal: Bool
+    }
+
+    /// Runs `system_profiler`, so not on the main thread. Takes about 0.1 seconds.
+    public static func readHealth() -> Health? {
+        Command.output("/usr/sbin/system_profiler", ["SPPowerDataType", "-json"]).flatMap(health(in:))
+    }
+
+    static func health(in report: Data) -> Health? {
+        guard let report = try? JSONSerialization.jsonObject(with: report) as? [String: Any],
+              let sections = report["SPPowerDataType"] as? [[String: Any]],
+              let info = sections.lazy.compactMap({ $0["sppower_battery_health_info"] as? [String: Any] }).first,
+              let capacity = (info["sppower_battery_health_maximum_capacity"] as? String).flatMap({ Int($0.dropLast()) }),
+              let cycles = info["sppower_battery_cycle_count"] as? Int else { return nil }
+        return Health(capacity: Double(capacity) / 100, cycles: cycles,
+                      isNormal: info["sppower_battery_health"] as? String == "Good")
+    }
 }

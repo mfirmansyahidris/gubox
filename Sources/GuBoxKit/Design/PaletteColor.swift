@@ -17,6 +17,7 @@ public enum PaletteColor {
     public static let upload = NSColor(light: 0x993C1D, dark: 0xF0997B)
     public static let disk = NSColor(light: 0x854F0B, dark: 0xFAC775)
     public static let diskWrite = NSColor(light: 0x993556, dark: 0xED93B1)
+    public static let battery = NSColor(light: 0x3B6D11, dark: 0x97C459)
     public static let temperature = NSColor(light: 0x712B13, dark: 0xF5C4B3)
     public static let neutral = NSColor(light: 0x5F5E5A, dark: 0xB4B2A9)
 }

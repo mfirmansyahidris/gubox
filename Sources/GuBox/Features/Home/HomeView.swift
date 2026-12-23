@@ -2,12 +2,13 @@ import GuBoxKit
 import SwiftUI
 
 /// The first page: this Mac and how it is doing. The order fills four columns: the Mac and
-/// its live metrics, the disk and the top apps, then how the disk wears.
+/// its live metrics, the disk and the top apps, how the disk wears, then the battery.
 struct HomeView: View {
     private enum Card {
         case mac, cpu, memory, network
         case disk, topCPU, topMemory, topNetwork
         case topDisk, health, writes
+        case battery, topBattery
     }
 
     private struct Cell: Hashable {
@@ -15,6 +16,7 @@ struct HomeView: View {
         var span = 1
     }
 
+    @Environment(BatteryHistory.self) private var battery
     @State private var wear = DiskWear()
     @State private var top = TopApps()
     @State private var columns = 4
@@ -35,13 +37,17 @@ struct HomeView: View {
         }
         .navigationTitle(L10n.Section.home)
         .task { await wear.run() }
+        .task { await battery.run() }
         .task { await top.run() }
     }
 
-    /// Fills every row.
+    /// Fills every row, with or without a battery.
     private var cells: [Cell] {
         let first: [Card] = [.mac, .cpu, .memory, .network, .disk, .topCPU, .topMemory, .topNetwork, .topDisk, .health]
-        return first.map { Cell(card: $0) } + [Cell(card: .writes, span: 2)]
+        let rest = battery.status == nil
+            ? [Cell(card: .writes, span: 2)]
+            : [Cell(card: .writes, span: 2), Cell(card: .battery, span: 2), Cell(card: .topBattery, span: 2)]
+        return first.map { Cell(card: $0) } + rest
     }
 
     private var rows: [[Cell]] {
@@ -78,6 +84,8 @@ struct HomeView: View {
         case .topDisk: TopAppsCard(kind: .disk, top: top)
         case .health: SSDHealthCard(wear: wear)
         case .writes: DiskWritesCard(wear: wear)
+        case .battery: BatteryCard(isWide: columns > 1)
+        case .topBattery: TopAppsCard(kind: .battery, top: top)
         }
     }
 }

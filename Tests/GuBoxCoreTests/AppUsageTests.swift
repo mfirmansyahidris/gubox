@@ -26,4 +26,10 @@ struct AppUsageTests {
         #expect(apps.contains { $0.memory > 1_000_000 })
         #expect(apps.allSatisfy { $0.cpu >= 0 && $0.cpu < 1.5 && $0.watts >= 0 && $0.network >= 0 })
     }
+
+    @Test func readsBatteryHealth() {
+        let report = #"{"SPPowerDataType":[{"_name":"x","sppower_battery_health_info":{"sppower_battery_cycle_count":281,"sppower_battery_health":"Good","sppower_battery_health_maximum_capacity":"92%"}}]}"#
+        #expect(BatteryReader.health(in: Data(report.utf8)) == BatteryReader.Health(capacity: 0.92, cycles: 281, isNormal: true))
+        #expect(BatteryReader.health(in: Data(#"{"SPPowerDataType":[]}"#.utf8)) == nil)
+    }
 }

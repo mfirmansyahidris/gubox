@@ -639,11 +639,26 @@
 "diskWear.noHistory" = "Counting starts now. The first day shows here soon.";
 "diskWear.dayDetail" = "%@ written, %@ of it swap";
 
+/* Battery */
+"battery.title" = "Battery";
+"battery.last24Hours" = "Last 24 hours";
+"battery.onBattery" = "On battery";
+"battery.pluggedIn" = "Plugged in";
+"battery.charging" = "Charging";
+"battery.health" = "Health";
+"battery.cycles" = "Charge cycles";
+"battery.condition" = "Condition";
+"battery.normal" = "Normal";
+"battery.service" = "Service recommended";
+
 /* Top apps */
 "topApps.cpu" = "Top CPU apps";
 "topApps.memory" = "Top memory apps";
 "topApps.network" = "Top network apps";
 "topApps.disk" = "Top disk apps";
+"topApps.battery" = "Top battery apps";
 "topApps.none" = "Nothing right now.";
 "topApps.memory.caption" = "macOS hides most of its own services.";
 "topApps.disk.caption" = "Written since each app was opened. macOS hides most of its own services.";
+"topApps.battery.caption" = "Power for their work on the processor. macOS hides most of its own services.";
+"topApps.watts" = "%@ W";

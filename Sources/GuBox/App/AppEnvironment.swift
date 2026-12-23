@@ -8,6 +8,7 @@ import GuBoxKit
 final class AppEnvironment {
     let settings = AppSettings()
     let monitor = SystemMonitor()
+    let battery = BatteryHistory()
     let navigator = Navigator()
     let features = FeatureCatalog()
     private(set) lazy var updates = UpdateCenter(features: features)
