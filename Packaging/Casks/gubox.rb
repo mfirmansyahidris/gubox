@@ -4,10 +4,10 @@ cask "gubox" do
   version "0.1.0"
   sha256 "REPLACE_WITH_SHA256_FROM_build/dist/SHA256SUMS"
 
-  url "https://github.com/mfirmansyahidris/lookout/releases/download/v#{version}/gubox-#{version}.zip"
+  url "https://github.com/mfirmansyahidris/gubox/releases/download/v#{version}/gubox-#{version}.zip"
   name "guBOX"
   desc "Dashboard and settings for the guBOX macOS utilities"
-  homepage "https://github.com/mfirmansyahidris/lookout"
+  homepage "https://github.com/mfirmansyahidris/gubox"
 
   depends_on macos: ">= :sonoma"
   depends_on arch: :arm64

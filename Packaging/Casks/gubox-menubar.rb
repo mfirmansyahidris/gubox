@@ -4,10 +4,10 @@ cask "gubox-menubar" do
   version "0.1.0"
   sha256 "REPLACE_WITH_SHA256_FROM_build/dist/SHA256SUMS"
 
-  url "https://github.com/mfirmansyahidris/lookout/releases/download/v#{version}/gubox-menubar-#{version}.zip"
+  url "https://github.com/mfirmansyahidris/gubox/releases/download/v#{version}/gubox-menubar-#{version}.zip"
   name "guBOX Menu Bar"
   desc "System indicators in the menu bar, and collapsing other apps' icons"
-  homepage "https://github.com/mfirmansyahidris/lookout"
+  homepage "https://github.com/mfirmansyahidris/gubox"
 
   depends_on macos: ">= :sonoma"
   depends_on arch: :arm64

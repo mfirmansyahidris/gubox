@@ -24,7 +24,7 @@ BUILD_NUMBER="${BUILD_NUMBER:-1}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 # Where the dashboard looks for new releases, and the public key they are signed with
 # (made by Scripts/release-key.swift). Without the key the build never updates itself.
-UPDATE_FEED="${UPDATE_FEED:-https://github.com/mfirmansyahidris/lookout/releases/latest/download/update.json}"
+UPDATE_FEED="${UPDATE_FEED:-https://github.com/mfirmansyahidris/gubox/releases/latest/download/update.json}"
 UPDATE_KEY="${UPDATE_KEY:-$(cat "$ROOT/Support/update-key.pub" 2>/dev/null || true)}"
 
 cd "$ROOT"

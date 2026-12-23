@@ -4,10 +4,10 @@ cask "gubox-scroll" do
   version "0.1.0"
   sha256 "REPLACE_WITH_SHA256_FROM_build/dist/SHA256SUMS"
 
-  url "https://github.com/mfirmansyahidris/lookout/releases/download/v#{version}/gubox-scroll-#{version}.zip"
+  url "https://github.com/mfirmansyahidris/gubox/releases/download/v#{version}/gubox-scroll-#{version}.zip"
   name "guBOX Scroll"
   desc "Separate scroll directions for mice and trackpads"
-  homepage "https://github.com/mfirmansyahidris/lookout"
+  homepage "https://github.com/mfirmansyahidris/gubox"
 
   depends_on macos: ">= :sonoma"
   depends_on arch: :arm64
