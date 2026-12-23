@@ -5,7 +5,7 @@ import SwiftUI
 /// Creates the dashboard window. Closing it quits the dashboard process, which is
 /// how its SwiftUI views and buffers leave memory.
 @MainActor
-final class DashboardWindowController: NSObject {
+final class DashboardWindowController: NSObject, NSToolbarDelegate {
     private unowned let environment: AppEnvironment
     private var window: NSWindow?
 
@@ -34,18 +34,37 @@ final class DashboardWindowController: NSObject {
             .frame(minWidth: 760, minHeight: 520)
 
         let controller = NSHostingController(rootView: root)
-        controller.sceneBridgingOptions = [.toolbars, .title]
+        controller.sceneBridgingOptions = .title
 
         let window = NSWindow(contentViewController: controller)
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         window.title = L10n.App.name
         window.isReleasedWhenClosed = false
+        let toolbar = NSToolbar(identifier: "Dashboard")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
         window.setContentSize(NSSize(width: 1000, height: 680))
         if !window.setFrameUsingName(Self.frameName) {
             window.center()
         }
         window.setFrameAutosaveName(Self.frameName)
         return window
+    }
+
+    // The system's own button that hides and shows the sidebar.
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.toggleSidebar, .sidebarTrackingSeparator]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(
+        _ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar: Bool
+    ) -> NSToolbarItem? {
+        NSToolbarItem(itemIdentifier: identifier)
     }
 
     private static let frameName = "Dashboard"
