@@ -31,6 +31,29 @@ public enum L10n {
         public static var checkAgain: String { tr("install.checkAgain") }
     }
 
+    public enum Updates {
+        public static var title: String { tr("updates.title") }
+        public static func available(_ version: String) -> String { tr("updates.available", version) }
+        public static func availableShort(_ version: String) -> String { tr("updates.availableShort", version) }
+        public static var whatsNew: String { tr("updates.whatsNew") }
+        public static var update: String { tr("updates.update") }
+        public static var downloading: String { tr("updates.downloading") }
+        public static var restarting: String { tr("updates.restarting") }
+        public static func updated(_ version: String) -> String { tr("updates.updated", version) }
+        public static var failed: String { tr("updates.failed") }
+        public static var tryAgain: String { tr("updates.tryAgain") }
+        public static var errorNotAuthentic: String { tr("updates.error.notAuthentic") }
+        public static var errorDownload: String { tr("updates.error.download") }
+        public static var errorNotWritable: String { tr("updates.error.notWritable") }
+        public static func errorStillRunning(_ app: String) -> String { tr("updates.error.stillRunning", app) }
+        public static var errorInstall: String { tr("updates.error.install") }
+        public static func version(_ version: String) -> String { tr("updates.version", version) }
+        public static var checkNow: String { tr("updates.checkNow") }
+        public static var checking: String { tr("updates.checking") }
+        public static var upToDate: String { tr("updates.upToDate") }
+        public static var checkFailed: String { tr("updates.checkFailed") }
+    }
+
     public enum Scroll {
         public static var natural: String { tr("scroll.natural") }
         public static var standard: String { tr("scroll.standard") }

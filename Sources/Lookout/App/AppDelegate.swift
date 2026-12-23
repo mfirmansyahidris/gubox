@@ -10,8 +10,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Closing the dashboard quits this process entirely; the menu bar helper keeps running.
+    /// During an update it stays until the new version is open.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        !environment.updates.isRestarting
     }
 
     /// Opening Lookout again (Finder, Spotlight) brings the dashboard back.

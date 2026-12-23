@@ -11,6 +11,9 @@
 #
 # Usage: Scripts/bundle-app.sh [output-dir]
 #   FEATURES="menubar scroll notch"  which feature apps to build (default: all)
+#   SIGN_IDENTITY="name"             code signing certificate (default: ad-hoc). Releases
+#                                    must all use the same one: macOS ties Accessibility
+#                                    and Screen Recording access to it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,6 +21,11 @@ OUT_DIR="${1:-$ROOT/build}"
 BUNDLE_ID="${BUNDLE_ID:-io.github.mfirmansyahidris.lookout}"
 VERSION="${VERSION:-0.1.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
+SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+# Where the dashboard looks for new releases, and the public key they are signed with
+# (made by Scripts/release-key.swift). Without the key the build never updates itself.
+UPDATE_FEED="${UPDATE_FEED:-https://github.com/mfirmansyahidris/lookout/releases/latest/download/update.json}"
+UPDATE_KEY="${UPDATE_KEY:-$(cat "$ROOT/Support/update-key.pub" 2>/dev/null || true)}"
 
 cd "$ROOT"
 swift build -c release --arch arm64
@@ -40,6 +48,8 @@ make_app() {
         -e "s/\$(UI_ELEMENT)/$ui_element/" \
         -e "s/\$(VERSION)/$VERSION/" \
         -e "s/\$(BUILD_NUMBER)/$BUILD_NUMBER/" \
+        -e "s|\$(UPDATE_FEED)|$UPDATE_FEED|" \
+        -e "s|\$(UPDATE_KEY)|$UPDATE_KEY|" \
         "$ROOT/Support/Info.plist" > "$app/Contents/Info.plist"
 }
 
@@ -53,8 +63,7 @@ bundle() {
     local app="$OUT_DIR/$name.app"
     rm -rf "$app"
     make_app "$app" "$executable" "$id" "$name" "$ui_element"
-    # Ad-hoc signature so macOS runs it locally. Use a Developer ID for distribution.
-    codesign --force --sign - "$app" >/dev/null
+    codesign --force --sign "$SIGN_IDENTITY" "$app" >/dev/null
     rm -f "$DIST/$cask-$VERSION.zip"
     ditto -c -k --keepParent "$app" "$DIST/$cask-$VERSION.zip"
     echo "Built $app ($cask)"

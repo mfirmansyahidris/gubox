@@ -10,6 +10,7 @@ final class AppEnvironment {
     let monitor = SystemMonitor()
     let navigator = Navigator()
     let features = FeatureCatalog()
+    private(set) lazy var updates = UpdateCenter(features: features)
 
     private(set) lazy var dashboard = DashboardWindowController(environment: self)
     private var observers: [NSObjectProtocol] = []
@@ -33,6 +34,7 @@ final class AppEnvironment {
 
         features.startHelpers()
         dashboard.show(section: Self.requestedSection)
+        updates.start()
     }
 
     /// `--section <name>`, passed by a helper that launched the dashboard.

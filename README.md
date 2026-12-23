@@ -167,6 +167,39 @@ Developer ID signature and notarization, Gatekeeper blocks the apps on first lau
 
 Light and dark appearance are supported, following the system or set in Settings.
 
+## Updates
+
+The dashboard looks for a new release on GitHub each time it opens; nothing checks in the
+background. When there is one, a card at the bottom of the sidebar offers it. Update
+downloads the new version of every Lookout app in the same folder, verifies them, quits
+the helpers, swaps the apps and opens the dashboard again. If one app can't be replaced,
+all of them go back to the version they had. Settings → Updates has the version and
+"Check now".
+
+The dashboard only accepts a release whose `update.json` is signed with the release key
+(Ed25519); that file holds the SHA-256 of every zip. Builds without
+`Support/update-key.pub` never update themselves.
+
+### Publishing a release
+
+Once, make the release key and keep a backup of it. Without it, installed copies can't be
+updated anymore:
+
+```bash
+mkdir -p ~/.lookout
+swift Scripts/release-key.swift create ~/.lookout/release.key > Support/update-key.pub
+```
+
+Then, for each release, write what's new in a text file (one line per change) and run:
+
+```bash
+SIGN_IDENTITY="certificate name" Scripts/release.sh 0.2.0 notes.txt
+```
+
+Publish everything in `build/release/` as assets of a GitHub release tagged `v0.2.0`.
+Sign every release with the same certificate: macOS ties Accessibility and Screen
+Recording access to it. With the default ad-hoc signature, every update loses them.
+
 ## Requirements
 
 - macOS 14 Sonoma or later, Apple silicon
@@ -199,6 +232,7 @@ Sources/
     StatusItem/           Menu bar item config, snapshot and renderer
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings
+  LookoutUpdate/          Finds, verifies and installs new releases; only the dashboard links it
   LookoutBar/             Menu bar helper: status item and AppKit panel
   LookoutScroll/          Scroll helper: event tap that flips scrolling per device
   LookoutNotch/           Notch helper: notch windows, animation, light, buttons, tabs
@@ -210,7 +244,10 @@ Sources/
     Core/                 SwiftUI design tokens and layout
 Tests/LookoutCoreTests/   Swift Testing unit tests for readers and calculations
 Tests/LookoutKitTests/    Swift Testing unit tests for shared settings
+Tests/LookoutUpdateTests/ Swift Testing tests that update made-up apps in a temporary folder
 Scripts/bundle-app.sh     Builds one app and one zip per cask into build/
+Scripts/release.sh        Builds a signed release for the dashboard to update to
+Scripts/release-key.swift Makes the release key and signs with it
 Packaging/Casks/          Homebrew cask templates
 Support/Info.plist        App bundle Info.plist template
 ```

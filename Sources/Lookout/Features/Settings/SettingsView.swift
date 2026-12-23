@@ -13,6 +13,7 @@ struct SettingsView: View {
 
 struct GeneralSettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(UpdateCenter.self) private var updates
 
     var body: some View {
         @Bindable var settings = settings
@@ -53,10 +54,33 @@ struct GeneralSettingsView: View {
                 Text(L10n.Settings.languageFooter)
                     .foregroundStyle(.secondary)
             }
+
+            Section(L10n.Updates.title) {
+                LabeledContent(L10n.Updates.version(updates.version)) {
+                    HStack {
+                        if let updateStatus {
+                            Text(updateStatus)
+                                .foregroundStyle(.secondary)
+                        }
+                        if updates.isEnabled {
+                            Button(L10n.Updates.checkNow) { Task { await updates.check() } }
+                        }
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
+    }
+
+    private var updateStatus: String? {
+        switch updates.checkResult {
+        case .checking: L10n.Updates.checking
+        case .upToDate: L10n.Updates.upToDate
+        case .failed: L10n.Updates.checkFailed
+        case nil: updates.availableVersion.map(L10n.Updates.availableShort)
+        }
     }
 
     private var currentLanguageName: String {

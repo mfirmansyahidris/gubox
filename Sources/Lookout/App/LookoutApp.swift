@@ -13,6 +13,7 @@ struct LookoutApp: App {
             SettingsView()
                 .environment(appDelegate.environment.settings)
                 .environment(appDelegate.environment.monitor)
+                .environment(appDelegate.environment.updates)
                 .frame(width: 760, height: 640)
         }
     }

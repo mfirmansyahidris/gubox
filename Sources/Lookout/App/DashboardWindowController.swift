@@ -30,6 +30,7 @@ final class DashboardWindowController: NSObject {
             .environment(environment.monitor)
             .environment(environment.navigator)
             .environment(environment.features)
+            .environment(environment.updates)
             .frame(minWidth: 760, minHeight: 520)
 
         let controller = NSHostingController(rootView: root)

@@ -20,6 +20,28 @@
 "install.copied" = "Copied";
 "install.checkAgain" = "Check again";
 
+/* Updates */
+"updates.title" = "Updates";
+"updates.available" = "Lookout %@ is available";
+"updates.availableShort" = "%@ is available";
+"updates.whatsNew" = "What's new";
+"updates.update" = "Update";
+"updates.downloading" = "Downloading…";
+"updates.restarting" = "Restarting Lookout…";
+"updates.updated" = "Updated to %@";
+"updates.failed" = "The update didn't finish";
+"updates.tryAgain" = "Try again";
+"updates.error.notAuthentic" = "The download could not be verified. Nothing was changed.";
+"updates.error.download" = "The download failed. Check your internet connection.";
+"updates.error.notWritable" = "Lookout can't be replaced where it is. Move it to the Applications folder and open it from there.";
+"updates.error.stillRunning" = "%@ didn't quit. Quit it, then try again.";
+"updates.error.install" = "The apps could not be replaced. The previous version is still in place.";
+"updates.version" = "Version %@";
+"updates.checkNow" = "Check now";
+"updates.checking" = "Checking…";
+"updates.upToDate" = "Up to date";
+"updates.checkFailed" = "Couldn't check for updates";
+
 /* Sections */
 "section.home" = "Overview";
 "section.scroll" = "Scroll";

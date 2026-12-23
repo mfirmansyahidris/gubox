@@ -38,6 +38,10 @@
 	<string>Lookout Notch's Mirror shows your camera, only while it is open.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>Lookout Notch's Screenshots tab shows your latest screenshots.</string>
+	<key>LookoutUpdateFeed</key>
+	<string>$(UPDATE_FEED)</string>
+	<key>LookoutUpdateKey</key>
+	<string>$(UPDATE_KEY)</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

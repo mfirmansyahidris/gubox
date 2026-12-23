@@ -29,10 +29,16 @@ let package = Package(
             path: "Sources/LookoutKit",
             resources: [.process("Resources")]
         ),
+        // Checks for a new release, verifies it and swaps the installed apps. Only the
+        // dashboard links it, so the helpers never load it.
+        .target(
+            name: "LookoutUpdate",
+            path: "Sources/LookoutUpdate"
+        ),
         // The dashboard and settings window (SwiftUI). Runs only while its window is open.
         .executableTarget(
             name: "Lookout",
-            dependencies: ["LookoutCore", "LookoutKit"],
+            dependencies: ["LookoutCore", "LookoutKit", "LookoutUpdate"],
             path: "Sources/Lookout"
         ),
         // Menu bar helper: a small AppKit-only agent that keeps running in the background.
@@ -62,6 +68,11 @@ let package = Package(
             name: "LookoutCoreTests",
             dependencies: ["LookoutCore"],
             path: "Tests/LookoutCoreTests"
+        ),
+        .testTarget(
+            name: "LookoutUpdateTests",
+            dependencies: ["LookoutUpdate"],
+            path: "Tests/LookoutUpdateTests"
         )
     ]
 )

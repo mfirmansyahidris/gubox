@@ -30,6 +30,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) { UpdateCard() }
     }
 
     private func row(for section: AppSection) -> some View {
