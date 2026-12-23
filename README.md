@@ -29,7 +29,8 @@ guBOX is not notarized by Apple, so macOS blocks it the first time, whichever wa
 installed it. [Allow it once](#if-macos-blocks-gubox) and it opens normally from then on.
 
 The first time it opens, guBOX asks which features to add: Menu bar, Scroll or Notch. The
-ones you leave out stay in the sidebar under "Not installed", each with an Add button.
+ones you leave out stay in the sidebar under "Not installed", each with an Add button. To
+remove one again, right-click it in the sidebar; its settings are kept.
 
 ### If macOS blocks guBOX
 

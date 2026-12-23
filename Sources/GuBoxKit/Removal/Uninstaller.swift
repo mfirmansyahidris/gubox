@@ -24,6 +24,14 @@ public enum Uninstaller {
         if withData { trashData() }
     }
 
+    /// Turns one feature off: out of Start at login and quit. Its settings stay, for when it
+    /// is added again.
+    public static func remove(_ feature: GuBoxFeature) async throws {
+        await leaveLogin(feature, app: feature.appURL)
+        try await quit(feature.bundleID, name: feature.appName)
+        feature.isAdded = false
+    }
+
     /// Takes away what guBOX 0.1.0 installed next to itself; the same feature is inside guBOX
     /// now. Its settings and Start at login stay.
     public static func removeOldCopy(of feature: GuBoxFeature) async throws {

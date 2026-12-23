@@ -2,7 +2,7 @@ import AppKit
 import GuBoxKit
 import Observation
 
-/// Which features the user added, and adds the others. Their apps are all inside the
+/// Which features the user added, and adds or removes them. Their apps are all inside the
 /// dashboard, so adding one only turns it on.
 @MainActor
 @Observable
@@ -72,6 +72,12 @@ final class FeatureCatalog {
         features.forEach { $0.isAdded = true }
         refresh()
         closeWelcome()
+    }
+
+    /// Turns a feature off. It is listed under "Not installed" then; when it does not quit, it stays.
+    func remove(_ feature: GuBoxFeature) async {
+        try? await Uninstaller.remove(feature)
+        refresh()
     }
 
     func closeWelcome() {

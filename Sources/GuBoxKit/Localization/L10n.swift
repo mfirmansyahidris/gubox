@@ -26,6 +26,10 @@ public enum L10n {
     public enum Install {
         public static func title(_ feature: String) -> String { tr("install.title", feature) }
         public static func add(_ feature: String) -> String { tr("install.add", feature) }
+        public static func remove(_ feature: String) -> String { tr("install.remove", feature) }
+        public static func removeTitle(_ feature: String) -> String { tr("install.remove.title", feature) }
+        public static var removeDetail: String { tr("install.remove.detail") }
+        public static var removeConfirm: String { tr("install.remove.confirm") }
         public static var errorNotWritable: String { tr("install.error.notWritable") }
     }
 

@@ -16,6 +16,10 @@
 /* Install */
 "install.title" = "%@ isn't installed";
 "install.add" = "Add %@";
+"install.remove" = "Remove %@…";
+"install.remove.title" = "Remove %@?";
+"install.remove.detail" = "It stops now. Its settings are kept for when you add it again.";
+"install.remove.confirm" = "Remove";
 "install.error.notWritable" = "guBOX can't add features where it is. Move it to the Applications folder and open it from there.";
 
 /* Welcome */

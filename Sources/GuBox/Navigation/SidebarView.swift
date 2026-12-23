@@ -2,10 +2,12 @@ import GuBoxKit
 import SwiftUI
 
 /// Installed features first; features that are not installed below
-/// them, so they can still be found and installed.
+/// them, so they can still be found and installed. A right-click removes one.
 struct SidebarView: View {
     @Environment(FeatureCatalog.self) private var catalog
     @Binding var selection: AppSection?
+    /// The feature whose removal waits for an answer.
+    @State private var removing: AppSection?
 
     var body: some View {
         let installed = AppSection.features.filter { $0.isInstalled(in: catalog) }
@@ -15,6 +17,11 @@ struct SidebarView: View {
             Section(L10n.Sidebar.features) {
                 ForEach(installed) { section in
                     row(for: section)
+                        .contextMenu {
+                            if section.feature != nil {
+                                Button(L10n.Install.remove(section.title)) { removing = section }
+                            }
+                        }
                 }
             }
             if !missing.isEmpty {
@@ -31,6 +38,16 @@ struct SidebarView: View {
         }
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) { UpdateCard() }
+        .alert(
+            L10n.Install.removeTitle(removing?.title ?? ""),
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            presenting: removing?.feature
+        ) { feature in
+            Button(L10n.Install.removeConfirm, role: .destructive) { Task { await catalog.remove(feature) } }
+            Button(L10n.Removal.cancel, role: .cancel) {}
+        } message: { _ in
+            Text(L10n.Install.removeDetail)
+        }
     }
 
     private func row(for section: AppSection) -> some View {
