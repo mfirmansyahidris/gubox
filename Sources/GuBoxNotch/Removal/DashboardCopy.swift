@@ -37,11 +37,11 @@ enum DashboardCopy {
         }
     }
 
-    /// The app's own signature lists every file in it.
+    /// The app's own signature lists every file in it, and each feature inside has its own.
     private static func isComplete(_ app: URL) -> Bool {
         var code: SecStaticCode?
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess, let code else { return false }
-        return SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures), nil) == errSecSuccess
+        return SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSCheckNestedCode), nil) == errSecSuccess
     }
 
     /// Puts the copy in the app's place, complete from the start.

@@ -22,10 +22,12 @@ enum GuBoxScrollApp {
 final class ScrollAppDelegate: NSObject, NSApplicationDelegate {
     private let reverser = ScrollReverser()
     private var observers: [NSObjectProtocol] = []
+    private var removal: QuitWhenTrashed?
     private var permissionTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         FeatureLoginItem.apply(for: .scroll)
+        removal = QuitWhenTrashed(.scroll)
         reverser.settings = ScrollSettings.load()
         checkPermission()
 

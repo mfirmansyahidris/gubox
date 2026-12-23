@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# Builds guBOX in release mode and assembles its signed apps side by side:
+# Builds guBOX in release mode and assembles one signed app, with a small app per feature
+# inside it:
 #
-#   guBOX.app            dashboard (runs only while open)
-#   guBOX Menu Bar.app   menu bar feature (always running)
-#   guBOX Scroll.app     scroll direction feature (always running)
-#   guBOX Notch.app      notch panel with a terminal (always running)
-#
-# People install guBOX.app only. It carries a zip of every feature in
-# Contents/Resources/Features, to add them from inside the dashboard.
+#   guBOX.app                 dashboard (runs only while open)
+#     Contents/Library/LoginItems/
+#       guBOX Menu Bar.app    menu bar feature (keeps running)
+#       guBOX Scroll.app      scroll direction feature (keeps running)
+#       guBOX Notch.app       notch panel with a terminal (keeps running)
 #
 # In <output-dir>/dist: gubox-<version>.dmg to download, gubox.rb (the Homebrew cask for
-# that DMG) and a zip of each app for the dashboard's updates.
+# that DMG) and gubox-<version>.zip for the dashboard's updates.
 #
 # Usage: Scripts/bundle-app.sh [output-dir]
-#   FEATURES="menubar scroll notch"  which feature apps to build (default: all)
+#   FEATURES="menubar scroll notch"  which features to put in (default: all)
 #   SIGN_IDENTITY="name"             code signing certificate (default: ad-hoc). Releases
 #                                    must all use the same one: macOS ties Accessibility
 #                                    and Screen Recording access to it.
@@ -55,47 +54,45 @@ make_app() {
         -e "s|\$(UPDATE_FEED)|$UPDATE_FEED|" \
         -e "s|\$(UPDATE_KEY)|$UPDATE_KEY|" \
         "$ROOT/Support/Info.plist" > "$app/Contents/Info.plist"
+    # macOS's mark on downloads can't be taken off a read-only file.
+    chmod -R u+w "$app"
 }
 
 FEATURES="${FEATURES:-menubar scroll notch}"
 DIST="$OUT_DIR/dist"
+APP="$OUT_DIR/guBOX.app"
 mkdir -p "$OUT_DIR" "$DIST"
 
-# bundle <app name> <executable> <bundle id> <true|false: no Dock icon> <file name>
-bundle() {
-    local name="$1" executable="$2" id="$3" ui_element="$4" file="$5"
-    local app="$OUT_DIR/$name.app"
-    rm -rf "$app"
-    make_app "$app" "$executable" "$id" "$name" "$ui_element"
-    if [ "$file" = gubox ]; then
-        mkdir "$app/Contents/Resources/Features"
-        for feature in $FEATURES; do
-            cp "$DIST/gubox-$feature-$VERSION.zip" "$app/Contents/Resources/Features/gubox-$feature.zip"
-        done
-    fi
+# add_feature <app name> <executable> <bundle id>: signed first, as part of guBOX around it
+add_feature() {
+    local app="$APP/Contents/Library/LoginItems/$1.app"
+    make_app "$app" "$2" "$3" "$1" true
     codesign --force --sign "$SIGN_IDENTITY" "$app" >/dev/null
-    rm -f "$DIST/$file-$VERSION.zip"
-    ditto -c -k --keepParent "$app" "$DIST/$file-$VERSION.zip"
-    echo "Built $app"
 }
 
 # guBOX was called Lookout: remove those builds, or `make install` would copy them too.
 rm -rf "$OUT_DIR"/Lookout*.app
 
+rm -rf "$APP"
+make_app "$APP" GuBox "$BUNDLE_ID" guBOX false
 for feature in $FEATURES; do
     case "$feature" in
-        menubar) bundle "guBOX Menu Bar" GuBoxBar "$BUNDLE_ID.bar" true gubox-menubar ;;
-        scroll) bundle "guBOX Scroll" GuBoxScroll "$BUNDLE_ID.scroll" true gubox-scroll ;;
-        notch) bundle "guBOX Notch" GuBoxNotch "$BUNDLE_ID.notch" true gubox-notch ;;
+        menubar) add_feature "guBOX Menu Bar" GuBoxBar "$BUNDLE_ID.bar" ;;
+        scroll) add_feature "guBOX Scroll" GuBoxScroll "$BUNDLE_ID.scroll" ;;
+        notch) add_feature "guBOX Notch" GuBoxNotch "$BUNDLE_ID.notch" ;;
         *) echo "Unknown feature: $feature" >&2; exit 1 ;;
     esac
 done
-bundle "guBOX" GuBox "$BUNDLE_ID" false gubox
+codesign --force --sign "$SIGN_IDENTITY" "$APP" >/dev/null
+codesign --verify --strict --deep "$APP"
+rm -f "$DIST/gubox-$VERSION.zip"
+ditto -c -k --keepParent "$APP" "$DIST/gubox-$VERSION.zip"
+echo "Built $APP"
 
 DMG="$DIST/gubox-$VERSION.dmg"
 CONTENTS="$(mktemp -d)"
 trap 'rm -rf "$CONTENTS"' EXIT
-ditto "$OUT_DIR/guBOX.app" "$CONTENTS/guBOX.app"
+ditto "$APP" "$CONTENTS/guBOX.app"
 ln -s /Applications "$CONTENTS/Applications"
 hdiutil create -quiet -ov -volname guBOX -srcfolder "$CONTENTS" -fs HFS+ -format ULFO "$DMG"
 sed -e "s/VERSION_HERE/$VERSION/" -e "s/SHA256_HERE/$(shasum -a 256 "$DMG" | cut -d' ' -f1)/" \

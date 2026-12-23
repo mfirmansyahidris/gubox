@@ -118,7 +118,7 @@ final class UpdateCenter {
             NSApp.terminate(nil)
         } catch {
             prepared?.cleanUp()
-            features.startHelpers()
+            await features.startHelpers()
             phase = .failed(message: Self.message(for: error))
         }
     }

@@ -1,8 +1,8 @@
 import AppKit
 import GuBoxKit
 
-/// When the user moves the dashboard to the Trash, the notch asks what to do with the
-/// features, which are apps of their own and would stay. It says nothing before that.
+/// When the user moves guBOX to the Trash, the notch, which still runs from there, offers to
+/// finish uninstalling or to put it back. It says nothing before that.
 @MainActor
 final class RemovalNotice {
     /// Where the card grows from; nil without a screen.
@@ -18,8 +18,7 @@ final class RemovalNotice {
         case message(symbol: String, tone: NotchAlert.Tone, title: String, detail: String)
     }
 
-    private let dashboard = Bundle.main.bundleURL.deletingLastPathComponent()
-        .appendingPathComponent("guBOX.app", isDirectory: true)
+    private let dashboard = GuBoxProcess.dashboardPlace
     private lazy var watcher = AppTrashWatcher(app: dashboard)
     private var card: NotchCard?
     private var step: Step?
@@ -30,6 +29,7 @@ final class RemovalNotice {
         watcher.onPresent = { [weak self] in self?.dashboardIsThere() }
         watcher.onTrashed = { [weak self] in
             guard let self, !self.isRemoving else { return }
+            FeatureLoginItem.leave(for: .island)
             self.onShow?()
             self.show(.ask)
         }
@@ -48,9 +48,20 @@ final class RemovalNotice {
         let dashboard = dashboard
         Task.detached(priority: .utility) { await DashboardCopy.save(dashboard) }
         // Put back in the Finder: the question answered itself.
+        guard !isRemoving else { return }
         switch step {
-        case .ask, .confirm: if !isRemoving { hide() }
+        case .ask, .confirm:
+            hide()
+            startAgain()
         default: break
+        }
+    }
+
+    /// guBOX is back: so are Start at login and the other features.
+    private func startAgain() {
+        FeatureLoginItem.apply(for: .island)
+        Task {
+            for feature in features where feature != .island { await feature.start() }
         }
     }
 
@@ -78,18 +89,17 @@ final class RemovalNotice {
         if card === shown, case .message = step { hide() }
     }
 
-    private var features: [GuBoxFeature] { GuBoxFeature.allCases.filter(\.isInstalled) }
+    private var features: [GuBoxFeature] { GuBoxFeature.allCases.filter(\.isAdded) }
 
     private func content(for step: Step) -> NotchCard.Content {
         switch step {
         case .ask:
             return .init(
                 symbol: "trash", tone: .warning, title: L10n.Removal.trashedTitle,
-                detail: L10n.Removal.stillInstalled(features.map(\.shortName)),
+                detail: L10n.Removal.takesAlong(features.map(\.shortName)),
                 buttons: [
                     .init(L10n.Removal.uninstallAll, isDestructive: true) { [weak self] in self?.show(.confirm) },
-                    .init(L10n.Removal.putBack) { [weak self] in self?.putBack() },
-                    .init(L10n.Removal.keep) { [weak self] in self?.keep() }
+                    .init(L10n.Removal.putBack) { [weak self] in self?.putBack() }
                 ])
         case .confirm:
             return .init(
@@ -108,14 +118,11 @@ final class RemovalNotice {
 
     // MARK: Answers
 
-    private func keep() {
-        Task { await finish("checkmark", .good, L10n.Removal.kept, L10n.Removal.keptDetail, seconds: 7) }
-    }
-
     private func putBack() {
         Task {
             do {
                 try DashboardCopy.restore(to: dashboard)
+                startAgain()
                 await finish("checkmark", .good, L10n.Removal.back, L10n.Removal.backDetail)
             } catch {
                 await finish("exclamationmark.triangle", .warning, L10n.Removal.notBack, L10n.Removal.notBackDetail, seconds: 10)

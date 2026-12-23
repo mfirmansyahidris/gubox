@@ -26,9 +26,7 @@ public enum L10n {
     public enum Install {
         public static func title(_ feature: String) -> String { tr("install.title", feature) }
         public static func add(_ feature: String) -> String { tr("install.add", feature) }
-        public static var adding: String { tr("install.adding") }
         public static var errorNotWritable: String { tr("install.error.notWritable") }
-        public static func errorFailed(_ app: String) -> String { tr("install.error.failed", app) }
     }
 
     public enum Welcome {
@@ -44,8 +42,8 @@ public enum L10n {
 
     public enum Removal {
         public static var trashedTitle: String { tr("removal.trashed.title") }
-        /// "Menu Bar, Scroll and Notch are separate apps and are still installed."
-        public static func stillInstalled(_ names: [String]) -> String {
+        /// "Menu Bar, Scroll and Notch are part of it and stop too."
+        public static func takesAlong(_ names: [String]) -> String {
             names.count > 1 ? tr("removal.trashed.detail", list(names)) : tr("removal.trashed.detail.one", list(names))
         }
         /// "Menu Bar, Scroll and Notch"
@@ -55,7 +53,6 @@ public enum L10n {
         }
         public static var uninstallAll: String { tr("removal.uninstallAll") }
         public static var putBack: String { tr("removal.putBack") }
-        public static var keep: String { tr("removal.keep") }
         public static var confirmTitle: String { tr("removal.confirm.title") }
         public static var confirmDetail: String { tr("removal.confirm.detail") }
         public static var alsoData: String { tr("removal.alsoData") }
@@ -71,8 +68,6 @@ public enum L10n {
         public static var backDetail: String { tr("removal.back.detail") }
         public static var notBack: String { tr("removal.notBack") }
         public static var notBackDetail: String { tr("removal.notBack.detail") }
-        public static var kept: String { tr("removal.kept") }
-        public static var keptDetail: String { tr("removal.kept.detail") }
         public static var section: String { tr("removal.section") }
         public static func sectionDetail(_ names: [String]) -> String { tr("removal.section.detail", list(names)) }
         public static var openConfirm: String { tr("removal.openConfirm") }

@@ -42,7 +42,7 @@ therefore says that it could not check guBOX for malicious software. To allow it
    hour; if it is gone, open guBOX again.
 4. Confirm that you want to open it, with your password if macOS asks.
 
-The features you add from inside guBOX open without asking again. These are the steps
+The features you add in guBOX open without asking again. These are the steps
 [Apple gives](https://support.apple.com/102445) for apps it has not checked.
 
 Or do it in Terminal. This removes the mark macOS puts on downloaded apps:
@@ -54,13 +54,11 @@ chmod -R u+w /Applications/guBOX.app && xattr -dr com.apple.quarantine /Applicat
 Either way, only do this for a copy that came from this repository's
 [releases](https://github.com/mfirmansyahidris/gubox/releases) or the Homebrew command above.
 
-To remove guBOX, open its Settings and click **Uninstall**. It takes the features along, and the
-settings too if you tick that. If you installed it with Homebrew, run
+To remove guBOX, open its Settings and click **Uninstall**, or move it to the Trash: its features
+are inside it and go along. Uninstall can delete the settings too. If you installed it with Homebrew, run
 `brew uninstall --force --cask gubox` afterwards to clear its record.
 
-With Homebrew alone: `brew uninstall --zap --cask gubox` removes guBOX, its features and settings.
-If you move guBOX to the Trash yourself, the notch asks what to do with its features (when guBOX Notch is running).
-Without `--zap`, the features stay in Applications.
+With Homebrew alone: `brew uninstall --cask gubox`, with `--zap` to delete the settings too.
 
 ## Features
 
@@ -193,7 +191,8 @@ own small process, and the dashboard runs only while you use it:
 | `guBOX Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
 | `guBOX Notch.app` (notch panel: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
 
-Opening guBOX starts the helpers of the installed features. Closing the dashboard quits it
+The helpers are inside `guBOX.app`, so Applications shows one app. Opening guBOX starts the
+helpers of the features you added. Closing the dashboard quits it
 entirely; the menu bar item keeps running. Quit in the menu bar panel quits
 everything. Settings are stored in the dashboard's defaults domain, and the
 dashboard tells the helpers when they change (a distributed notification), so the
@@ -201,8 +200,8 @@ menu bar item updates immediately.
 
 ## Packaging
 
-People install one app, `guBOX.app`. The other features are apps of their own, and the
-dashboard carries a zip of each in `Contents/Resources/Features`:
+People install one app, `guBOX.app`. The features that keep running are small apps inside it,
+in `Contents/Library/LoginItems`:
 
 | App | Contains |
 |---|---|
@@ -211,10 +210,14 @@ dashboard carries a zip of each in `Contents/Resources/Features`:
 | `guBOX Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
 | `guBOX Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
 
-The dashboard finds installed features by bundle ID (`GuBoxFeature`) and lists the rest
-under "Not installed". Adding one checks the dashboard's signature, unpacks the zip next to
-the dashboard and starts it, without a download or another Open Anyway. A Homebrew upgrade
-replaces only the dashboard, so when it opens it brings older features up to its own version.
+Adding a feature turns it on (a setting) and starts its app, without a download or another
+Open Anyway; the ones you haven't added are listed under "Not installed". Each time it opens,
+the dashboard restarts features still running from before guBOX was replaced, by Homebrew for
+example. guBOX 0.1.0 installed the features next to itself; a newer version moves those to the
+Trash and keeps them added.
+
+In the Trash, guBOX takes its features along: they leave Start at login and quit. If the
+Notch is on, it first offers to put guBOX back or to delete its settings too.
 
 Each feature app registers itself to start at login; its switch is at
 the top of the feature's page.
@@ -235,13 +238,12 @@ Accessibility and Screen Recording again. Quit and remove the Lookout apps, or b
 
 The dashboard looks for a new release on GitHub each time it opens; nothing checks in the
 background. When there is one, a card at the bottom of the sidebar offers it. Update
-downloads the new version of every guBOX app in the same folder, verifies them, quits
-the helpers, swaps the apps and opens the dashboard again. If one app can't be replaced,
-all of them go back to the version they had. Settings → Updates has the version and
+downloads the new guBOX with its features, verifies it, quits the helpers, swaps the app and
+opens the dashboard again. If it can't be replaced, the version it had stays. Settings → Updates has the version and
 "Check now".
 
 The dashboard only accepts a release whose `update.json` is signed with the release key
-(Ed25519); that file holds the SHA-256 of every zip. Builds without
+(Ed25519); that file holds the SHA-256 of the zip. Builds without
 `Support/update-key.pub` never update themselves.
 
 ### Publishing a release
@@ -274,8 +276,8 @@ Recording access to it. With the default ad-hoc signature, every update loses th
 ## Build and run
 
 ```bash
-make run      # build the release apps into build/ and open the dashboard
-make install  # build, copy the apps to /Applications and open them there
+make run      # build guBOX into build/ and open it
+make install  # build, copy guBOX to /Applications and open it there
 make test     # run unit tests
 make build    # debug build only
 ```
@@ -299,8 +301,7 @@ Sources/
     StatusItem/           Menu bar item config, snapshot and renderer
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings
-  GuBoxUpdate/            Adds features from the dashboard's zips, and finds, verifies and installs
-                          new releases; only the dashboard links it
+  GuBoxUpdate/            Finds, verifies and installs new releases; only the dashboard links it
   GuBoxBar/               Menu bar helper: status item and AppKit panel
   GuBoxScroll/            Scroll helper: event tap that flips scrolling per device
   GuBoxNotch/             Notch helper: notch windows, animation, light, buttons, tabs
@@ -312,8 +313,8 @@ Sources/
     Core/                 SwiftUI design tokens and layout
 Tests/GuBoxCoreTests/     Swift Testing unit tests for readers and calculations
 Tests/GuBoxKitTests/      Swift Testing unit tests for shared settings
-Tests/GuBoxUpdateTests/   Swift Testing tests that add and update made-up apps in a temporary folder
-Scripts/bundle-app.sh     Builds the apps into build/, and the DMG, cask and zips into build/dist/
+Tests/GuBoxUpdateTests/   Swift Testing tests that update made-up apps in a temporary folder
+Scripts/bundle-app.sh     Builds guBOX into build/, and the DMG, cask and zip into build/dist/
 Scripts/release.sh        Builds a release: the DMG, and the signed files the dashboard updates from
 Scripts/release-key.swift Makes the release key and signs with it
 Packaging/gubox.rb        Homebrew cask template
@@ -328,9 +329,9 @@ Support/AppIcon.icns      Icon of every app, drawn from Support/Logo/gubox-icon.
 2. Create `Sources/GuBox/Features/<Name>/` with its view.
 3. Route the case in `RootView.page(for:)`.
 4. If it keeps running in the background, give it its own executable target and
-   app: add a case to `GuBoxFeature` (bundle ID, app name, package), return it from
-   `AppSection.feature`, and add it to `Scripts/bundle-app.sh` and to the `quit` and
-   `zap` lists in `Packaging/gubox.rb`.
+   app: add a case to `GuBoxFeature` (bundle ID, app name), return it from
+   `AppSection.feature`, and add it to `Scripts/bundle-app.sh`, and to the `quit` list
+   and the settings under `zap` in `Packaging/gubox.rb`.
 
 ## Localization
 

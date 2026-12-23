@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// What a release contains: `update.json`, published with the zips of every app and
+/// What a release contains: `update.json`, published with guBOX's zip and
 /// signed with the release key (`update.json.sig`). `Scripts/release.sh` writes both.
 public struct UpdateManifest: Codable, Equatable, Sendable {
     public struct App: Codable, Equatable, Sendable {

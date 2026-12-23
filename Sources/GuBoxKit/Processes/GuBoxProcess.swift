@@ -3,7 +3,7 @@ import AppKit
 /// The separate processes that make up guBOX, and how they find each other.
 ///
 /// Each one is its own app: the dashboard `guBOX.app`, which runs only while its window
-/// is open, and one small helper app per feature that keeps running (`GuBoxFeature`).
+/// is open, and inside it one small helper app per feature that keeps running (`GuBoxFeature`).
 public enum GuBoxProcess {
     /// The dashboard and settings app. Its defaults domain holds every setting.
     public static let dashboardID = "io.github.mfirmansyahidris.gubox"
@@ -23,26 +23,25 @@ public enum GuBoxProcess {
         return UserDefaults(suiteName: dashboardID) ?? .standard
     }()
 
-    /// The installed app with this bundle ID: in the folder this app runs from
-    /// (`/Applications`, or `build/` during development), else in an Applications folder.
-    /// Launch Services is not asked: it also knows copies elsewhere, such as a build, and a
-    /// removed feature would still look installed.
-    @MainActor
-    public static func appURL(bundleID: String, name: String) -> URL? {
-        let applications = FileManager.default.urls(for: .applicationDirectory, in: [.localDomainMask, .userDomainMask])
-        return ([Bundle.main.bundleURL.deletingLastPathComponent()] + applications)
-            .map { $0.appendingPathComponent("\(name).app", isDirectory: true) }
-            // Read from disk: `Bundle` remembers apps that are gone.
-            .first { app in
-                let info = NSDictionary(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
-                return info?["CFBundleIdentifier"] as? String == bundleID
-            }
+    /// Where the dashboard was when this process started: this app itself, or the app this
+    /// feature is inside.
+    public static let dashboardPlace: URL = {
+        let own = Bundle.main.bundleURL
+        guard Bundle.main.bundleIdentifier != dashboardID else { return own }
+        // guBOX.app/Contents/Library/LoginItems/<feature>.app
+        return (0..<4).reduce(own) { url, _ in url.deletingLastPathComponent() }
+    }()
+
+    /// The dashboard app, or nil when it is gone from its place.
+    public static var dashboardURL: URL? {
+        app(at: dashboardPlace, bundleID: dashboardID)
     }
 
-    /// The dashboard app.
-    @MainActor
-    public static var dashboardURL: URL? {
-        appURL(bundleID: dashboardID, name: "guBOX")
+    /// `url` when the app there has this bundle ID. Read from disk: `Bundle` remembers apps
+    /// that are gone.
+    static func app(at url: URL, bundleID: String) -> URL? {
+        let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))
+        return info?["CFBundleIdentifier"] as? String == bundleID ? url : nil
     }
 
     public static func isRunning(_ bundleID: String) -> Bool {
@@ -57,6 +56,19 @@ public enum GuBoxProcess {
         configuration.addsToRecentItems = false
         configuration.arguments = arguments
         NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
+
+    /// Asks the apps to quit and waits for it. False when one is still running after 8 seconds.
+    @MainActor
+    static func quit(_ apps: [NSRunningApplication]) async -> Bool {
+        apps.forEach { $0.terminate() }
+        for attempt in 0..<80 {
+            if apps.allSatisfy(\.isTerminated) { return true }
+            // It had 5 seconds to quit by itself.
+            if attempt == 50 { apps.forEach { $0.forceTerminate() } }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return false
     }
 }
 

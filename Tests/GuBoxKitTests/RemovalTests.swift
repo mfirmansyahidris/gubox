@@ -96,9 +96,32 @@ final class RemovalTests {
         #expect(Set(ours) == Set(zapped))
     }
 
-    @Test func namesTheFeaturesThatStay() {
-        #expect(L10n.Removal.stillInstalled(["Notch"]) == "Notch is a separate app and is still installed.")
-        #expect(L10n.Removal.stillInstalled(["Menu Bar", "Scroll", "Notch"])
-            == "Menu Bar, Scroll and Notch are separate apps and are still installed.")
+    @Test func namesTheFeaturesThatGoAlong() {
+        #expect(L10n.Removal.takesAlong(["Notch"]) == "Notch is part of it and stops too.")
+        #expect(L10n.Removal.takesAlong(["Menu Bar", "Scroll", "Notch"])
+            == "Menu Bar, Scroll and Notch are part of it and stop too.")
+    }
+
+    private func makeApp(_ url: URL, id: String) throws {
+        try makeApp(url)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleIdentifier": id], format: .xml, options: 0)
+            .write(to: url.appendingPathComponent("Contents/Info.plist"))
+    }
+
+    @Test func findsAFeatureInsideTheDashboardOnly() throws {
+        let inside = app.appendingPathComponent("Contents/Library/LoginItems/guBOX Scroll.app")
+        let beside = base.appendingPathComponent("Applications/guBOX Scroll.app")
+        try makeApp(beside, id: GuBoxProcess.scrollID)
+        #expect(GuBoxFeature.scroll.app(in: app) == nil)
+        #expect(GuBoxFeature.scroll.oldCopy(besides: app)?.path == beside.path)
+        try files.removeItem(at: beside)
+        try makeApp(inside, id: GuBoxProcess.scrollID)
+        #expect(GuBoxFeature.scroll.app(in: app)?.path == inside.path)
+        #expect(GuBoxFeature.scroll.oldCopy(besides: app) == nil)
+    }
+
+    @Test func leavesAnotherAppWithTheSameNameAlone() throws {
+        try makeApp(base.appendingPathComponent("Applications/guBOX Notch.app"), id: "test.other")
+        #expect(GuBoxFeature.island.oldCopy(besides: app) == nil)
     }
 }

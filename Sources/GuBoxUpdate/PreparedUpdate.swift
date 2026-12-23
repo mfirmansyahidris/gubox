@@ -112,12 +112,14 @@ extension PreparedUpdate {
         }
     }
 
-    /// Only the copy at this path: another build of the same app may be running too.
+    /// The copy at this path and the features inside it: another build of the same app may be
+    /// running too.
     @MainActor
     private static func quit(_ app: InstalledApp) async throws {
         let path = app.url.resolvingSymlinksInPath().path
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).filter {
-            $0.bundleURL?.resolvingSymlinksInPath().path == path && $0 != .current
+        let running = NSWorkspace.shared.runningApplications.filter {
+            guard $0 != .current, let own = $0.bundleURL?.resolvingSymlinksInPath().path else { return false }
+            return own == path || own.hasPrefix(path + "/")
         }
         guard !running.isEmpty else { return }
         running.forEach { $0.terminate() }
@@ -127,7 +129,8 @@ extension PreparedUpdate {
             if attempt == 50 { running.forEach { $0.forceTerminate() } }
             try await Task.sleep(for: .milliseconds(100))
         }
-        throw UpdateError.stillRunning(app.url.deletingPathExtension().lastPathComponent)
+        let left = running.first { !$0.isTerminated }?.bundleURL ?? app.url
+        throw UpdateError.stillRunning(left.deletingPathExtension().lastPathComponent)
     }
 }
 

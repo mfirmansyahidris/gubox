@@ -14,11 +14,8 @@ struct NotInstalledView: View {
             Text(section.summary)
         } actions: {
             if catalog.canAdd(feature) {
-                Button(catalog.adding == feature ? L10n.Install.adding : L10n.Install.add(section.title)) {
-                    Task { await catalog.add([feature]) }
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(catalog.adding != nil)
+                Button(L10n.Install.add(section.title)) { catalog.add([feature]) }
+                    .buttonStyle(.borderedProminent)
             }
             if let error = catalog.addErrors[feature] {
                 Text(error)

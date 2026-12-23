@@ -27,6 +27,7 @@ final class BarAppDelegate: NSObject, NSApplicationDelegate {
         self?.statusItem.ownItemFrames ?? []
     }
     private var observers: [NSObjectProtocol] = []
+    private var removal: QuitWhenTrashed?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         settings.applyAppearance()
@@ -41,6 +42,7 @@ final class BarAppDelegate: NSObject, NSApplicationDelegate {
         collapser.install()
 
         FeatureLoginItem.apply(for: .menuBar)
+        removal = QuitWhenTrashed(.menuBar)
         startDiskLog()
 
         observers = [

@@ -1,8 +1,8 @@
 import AppKit
 import ServiceManagement
 
-/// A feature that is added on its own: a small helper app that the dashboard (`guBOX.app`)
-/// carries and installs next to itself. The dashboard finds the installed ones by bundle ID.
+/// A feature that is added on its own: a small helper app inside the dashboard (`guBOX.app`),
+/// which runs once the user has added the feature.
 /// Add a case here when a feature gets its own helper app.
 public enum GuBoxFeature: String, CaseIterable, Sendable {
     case menuBar
@@ -38,29 +38,74 @@ public enum GuBoxFeature: String, CaseIterable, Sendable {
         }
     }
 
-    /// The zip inside the dashboard that holds this feature (see `Scripts/bundle-app.sh`).
-    public var package: String {
-        switch self {
-        case .menuBar: "gubox-menubar.zip"
-        case .scroll: "gubox-scroll.zip"
-        case .island: "gubox-notch.zip"
+    /// The feature's app, or nil in a dashboard built without it.
+    public var appURL: URL? { app(in: GuBoxProcess.dashboardPlace) }
+
+    func app(in dashboard: URL) -> URL? {
+        GuBoxProcess.app(
+            at: dashboard.appendingPathComponent("Contents/Library/LoginItems/\(appName).app", isDirectory: true),
+            bundleID: bundleID
+        )
+    }
+
+    private var addedKey: String { "feature.\(rawValue).added" }
+
+    /// The user added this feature. Its app is there either way.
+    public var isAdded: Bool {
+        get { GuBoxProcess.sharedDefaults.bool(forKey: addedKey) }
+        nonmutating set { GuBoxProcess.sharedDefaults.set(newValue, forKey: addedKey) }
+    }
+
+    public var isInstalled: Bool { isAdded && appURL != nil }
+
+    /// guBOX 0.1.0 installed the features next to itself, as apps of their own.
+    public var oldCopy: URL? { oldCopy(besides: GuBoxProcess.dashboardPlace) }
+
+    func oldCopy(besides dashboard: URL) -> URL? {
+        GuBoxProcess.app(
+            at: dashboard.deletingLastPathComponent().appendingPathComponent("\(appName).app", isDirectory: true),
+            bundleID: bundleID
+        )
+    }
+
+    /// Starts the feature's app, unless it runs already. A copy that runs from elsewhere, or
+    /// from before guBOX was replaced by a new version, makes way for this one.
+    @MainActor
+    public func start() async {
+        guard let app = appURL else { return }
+        Self.clearQuarantine(of: app)
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        let others = running.filter { !Self.isCurrent($0, at: app) }
+        guard others.count == running.count, await GuBoxProcess.quit(others) else { return }
+        GuBoxProcess.launch(app)
+    }
+
+    @MainActor
+    private static func isCurrent(_ running: NSRunningApplication, at app: URL) -> Bool {
+        guard running.bundleURL?.resolvingSymlinksInPath().path == app.resolvingSymlinksInPath().path else { return false }
+        // When the file came to this Mac, whatever dates it was built with.
+        let arrived = try? app.appendingPathComponent("Contents/Info.plist")
+            .resourceValues(forKeys: [.attributeModificationDateKey]).attributeModificationDate
+        guard let arrived, let launched = running.launchDate else { return true }
+        return launched > arrived
+    }
+
+    /// macOS marks everything in a downloaded guBOX, and would block each feature again. The
+    /// user already allowed guBOX to open, and this app is part of it.
+    private static func clearQuarantine(of app: URL) {
+        let mark = "com.apple.quarantine"
+        guard getxattr(app.path, mark, nil, 0, 0, XATTR_NOFOLLOW) >= 0 else { return }
+        let contents = FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil)
+        for case let url as URL in contents ?? .init() {
+            removexattr(url.path, mark, XATTR_NOFOLLOW)
         }
+        removexattr(app.path, mark, XATTR_NOFOLLOW)
     }
-
-    /// Where the feature is installed, or nil when it is not.
-    @MainActor
-    public var appURL: URL? {
-        GuBoxProcess.appURL(bundleID: bundleID, name: appName)
-    }
-
-    @MainActor
-    public var isInstalled: Bool { appURL != nil }
 }
 
 /// "Start at login" for a feature's helper. Each helper registers itself
-/// (`SMAppService.mainApp`), because it is no longer inside the dashboard's bundle.
-/// The dashboard writes the wanted state and asks the helper to apply it; the helper
-/// writes back what macOS decided.
+/// (`SMAppService.mainApp`). The dashboard writes the wanted state and asks the helper to
+/// apply it; the helper writes back what macOS decided.
 public enum FeatureLoginItem {
     public enum Status: String, Sendable {
         case enabled, requiresApproval, disabled
@@ -95,8 +140,7 @@ public enum FeatureLoginItem {
     @MainActor
     public static func apply(for feature: GuBoxFeature) {
         let service = SMAppService.mainApp
-        let defaults = GuBoxProcess.sharedDefaults
-        if let wanted = defaults.object(forKey: wantedKey(feature)) as? Bool {
+        if let wanted = isWanted(feature) {
             let registered = service.status == .enabled || service.status == .requiresApproval
             if wanted != registered {
                 do {
@@ -106,12 +150,25 @@ public enum FeatureLoginItem {
                 }
             }
         }
-        let status: Status = switch service.status {
+        report(for: feature)
+    }
+
+    /// Called from the helper itself when guBOX goes to the Trash. The wish stays, for when
+    /// guBOX comes back.
+    @MainActor
+    public static func leave(for feature: GuBoxFeature) {
+        try? SMAppService.mainApp.unregister()
+        report(for: feature)
+    }
+
+    @MainActor
+    private static func report(for feature: GuBoxFeature) {
+        let status: Status = switch SMAppService.mainApp.status {
         case .enabled: .enabled
         case .requiresApproval: .requiresApproval
         default: .disabled
         }
-        defaults.set(status.rawValue, forKey: statusKey(feature))
+        GuBoxProcess.sharedDefaults.set(status.rawValue, forKey: statusKey(feature))
         GuBoxMessage.loginItemChanged.post()
     }
 }

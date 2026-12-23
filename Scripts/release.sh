@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a release: the DMG to download, and what the dashboard updates from, which is
-# every app's zip plus update.json (the version, what's new and each zip's SHA-256) and its
+# guBOX's zip plus update.json (the version, what's new and the zip's SHA-256) and its
 # signature.
 #
 # Usage: Scripts/release.sh <version> <notes file>
@@ -30,19 +30,11 @@ export UPDATE_KEY
 RELEASE="$OUT_DIR/release"
 rm -rf "$RELEASE"
 mkdir -p "$RELEASE"
-cp "$OUT_DIR"/dist/*-"$VERSION".{zip,dmg} "$RELEASE/"
+ZIP="gubox-$VERSION.zip"
+cp "$OUT_DIR/dist/$ZIP" "$OUT_DIR/dist/gubox-$VERSION.dmg" "$RELEASE/"
 
 plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Contents/Info.plist"; }
 json() { /usr/bin/python3 -c 'import json, sys; print(json.dumps(sys.stdin.read()), end="")'; }
-
-apps=""
-for part in gubox:guBOX "gubox-menubar:guBOX Menu Bar" "gubox-scroll:guBOX Scroll" "gubox-notch:guBOX Notch"; do
-    zip="${part%%:*}-$VERSION.zip"
-    app="${part#*:}.app"
-    [ -f "$RELEASE/$zip" ] || { echo "Missing $zip" >&2; exit 1; }
-    apps+="${apps:+,}
-    {\"bundleID\": \"$(plist "$OUT_DIR/$app" CFBundleIdentifier)\", \"name\": \"$app\", \"file\": \"$zip\", \"size\": $(stat -f %z "$RELEASE/$zip"), \"sha256\": \"$(shasum -a 256 "$RELEASE/$zip" | cut -d' ' -f1)\"}"
-done
 
 notes=""
 while IFS= read -r line || [ -n "$line" ]; do
@@ -54,7 +46,8 @@ cat > "$RELEASE/update.json" <<JSON
   "version": "$VERSION",
   "minimumSystem": "$(plist "$OUT_DIR/guBOX.app" LSMinimumSystemVersion)",
   "notes": [$notes],
-  "apps": [$apps
+  "apps": [
+    {"bundleID": "$(plist "$OUT_DIR/guBOX.app" CFBundleIdentifier)", "name": "guBOX.app", "file": "$ZIP", "size": $(stat -f %z "$RELEASE/$ZIP"), "sha256": "$(shasum -a 256 "$RELEASE/$ZIP" | cut -d' ' -f1)"}
   ]
 }
 JSON

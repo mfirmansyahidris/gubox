@@ -34,10 +34,7 @@ final class AppEnvironment {
             GuBoxMessage.quitAll.observe { _ in NSApp.terminate(nil) }
         ]
 
-        Task {
-            await features.updateOutdated()
-            features.startHelpers()
-        }
+        Task { await features.startHelpers() }
         dashboard.show(section: Self.requestedSection)
         updates.start()
     }

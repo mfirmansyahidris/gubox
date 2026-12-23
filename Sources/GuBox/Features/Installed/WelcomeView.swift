@@ -29,25 +29,17 @@ struct WelcomeView: View {
                 }
             }
             HStack {
-                Button(title(count: features.count)) {
-                    Task { await catalog.add(features) }
-                }
-                .buttonStyle(.borderedProminent)
+                Button(features.isEmpty ? L10n.Welcome.next : L10n.Welcome.add(features.count)) { catalog.add(features) }
+                    .buttonStyle(.borderedProminent)
                 Button(L10n.Welcome.notNow) { catalog.closeWelcome() }
             }
             .controlSize(.large)
-            .disabled(catalog.adding != nil)
             .padding(.top, 16)
         }
         .frame(maxWidth: 440)
         .padding(Layout.pagePadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle(L10n.Section.home)
-    }
-
-    private func title(count: Int) -> String {
-        if catalog.adding != nil { return L10n.Install.adding }
-        return count == 0 ? L10n.Welcome.next : L10n.Welcome.add(count)
     }
 
     private func row(_ section: AppSection, _ feature: GuBoxFeature) -> some View {
@@ -64,7 +56,6 @@ struct WelcomeView: View {
             .padding(.leading, 6)
         }
         .toggleStyle(.checkbox)
-        .disabled(catalog.adding != nil)
         .padding(.vertical, 10)
     }
 }

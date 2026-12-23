@@ -1,17 +1,13 @@
 import AppKit
 import GuBoxKit
-import GuBoxUpdate
 import Observation
 
-/// Which features are installed, checked when the dashboard starts and each time it
-/// comes to the front (one may have been removed meanwhile), and adds the others from the
-/// zips inside the dashboard.
+/// Which features the user added, and adds the others. Their apps are all inside the
+/// dashboard, so adding one only turns it on.
 @MainActor
 @Observable
 final class FeatureCatalog {
     private(set) var installed: Set<GuBoxFeature> = []
-    /// The feature being added right now.
-    private(set) var adding: GuBoxFeature?
     /// Why adding a feature last failed.
     private(set) var addErrors: [GuBoxFeature: String] = [:]
     /// The first time guBOX opens, Overview offers the features instead.
@@ -24,6 +20,7 @@ final class FeatureCatalog {
     private static let welcomeSeenKey = "welcome.seen"
 
     init() {
+        for feature in GuBoxFeature.allCases where feature.oldCopy != nil { feature.isAdded = true }
         refresh()
         hasChecked = true
         showsWelcome = installed.isEmpty && GuBoxFeature.allCases.contains(where: canAdd)
@@ -54,51 +51,32 @@ final class FeatureCatalog {
         return item
     }
 
-    /// False in a build without the feature's zip.
+    /// False in a build without the feature.
     func canAdd(_ feature: GuBoxFeature) -> Bool {
-        package(for: feature) != nil
+        feature.appURL != nil
     }
 
-    private func package(for feature: GuBoxFeature) -> FeaturePackage? {
-        FeaturePackage(
-            file: feature.package, bundleID: feature.bundleID,
-            name: "\(feature.appName).app", dashboard: Bundle.main.bundleURL
-        )
+    /// The disk image, and the hidden copy macOS runs a download from until it is moved, are
+    /// read-only and go away again, with the features in them.
+    private static var isInPlace: Bool {
+        (try? Bundle.main.bundleURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]))?.volumeIsReadOnly != true
     }
 
-    /// Installs the features next to the dashboard, one by one, and starts them.
-    func add(_ features: [GuBoxFeature]) async {
-        guard adding == nil else { return }
+    /// Turns the features on and starts them.
+    func add(_ features: [GuBoxFeature]) {
+        guard Self.isInPlace else {
+            addErrors = Dictionary(uniqueKeysWithValues: features.map { ($0, L10n.Install.errorNotWritable) })
+            return
+        }
         addErrors = [:]
-        for feature in features {
-            adding = feature
-            do {
-                try await package(for: feature)?.install()
-                refresh()
-            } catch UpdateError.notWritable {
-                addErrors[feature] = L10n.Install.errorNotWritable
-            } catch {
-                addErrors[feature] = L10n.Install.errorFailed(feature.appName)
-            }
-        }
-        adding = nil
-        if addErrors.isEmpty {
-            closeWelcome()
-        }
+        features.forEach { $0.isAdded = true }
+        refresh()
+        closeWelcome()
     }
 
     func closeWelcome() {
         showsWelcome = false
         GuBoxProcess.sharedDefaults.set(true, forKey: Self.welcomeSeenKey)
-    }
-
-    /// Homebrew upgrades replace only the dashboard. The features catch up from the zips
-    /// inside the new one; when that fails, the old version stays.
-    func updateOutdated() async {
-        for feature in GuBoxFeature.allCases {
-            guard let package = package(for: feature), package.isOutdated else { continue }
-            try? await package.install()
-        }
     }
 
     /// Re-reads what is installed. A feature that appeared since the last check (just
@@ -111,7 +89,7 @@ final class FeatureCatalog {
         installed = found
         // At launch, startHelpers() starts everything instead.
         if hasChecked {
-            start(added)
+            Task { await start(added) }
         }
     }
 
@@ -139,16 +117,17 @@ final class FeatureCatalog {
         }
     }
 
-    /// Starts the helper of every installed feature that is not running yet.
-    func startHelpers() {
-        start(installed)
+    /// Starts the helper of every installed feature that is not running yet, after clearing
+    /// away what guBOX 0.1.0 installed next to itself.
+    func startHelpers() async {
+        guard Self.isInPlace else { return }
+        for feature in GuBoxFeature.allCases {
+            try? await Uninstaller.removeOldCopy(of: feature)
+        }
+        await start(installed)
     }
 
-    private func start(_ features: Set<GuBoxFeature>) {
-        for feature in features where !GuBoxProcess.isRunning(feature.bundleID) {
-            if let url = feature.appURL {
-                GuBoxProcess.launch(url)
-            }
-        }
+    private func start(_ features: Set<GuBoxFeature>) async {
+        for feature in features { await feature.start() }
     }
 }

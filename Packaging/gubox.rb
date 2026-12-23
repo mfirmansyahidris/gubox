@@ -22,7 +22,7 @@ cask "gubox" do
     "io.github.mfirmansyahidris.gubox.scroll",
   ]
 
-  # The features the dashboard added. Not in `uninstall`, which also runs on every upgrade.
+  # The three apps are from guBOX 0.1.0, which installed its features next to itself.
   zap trash: [
     "#{appdir}/guBOX Menu Bar.app",
     "#{appdir}/guBOX Notch.app",

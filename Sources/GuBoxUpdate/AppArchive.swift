@@ -27,10 +27,10 @@ enum AppArchive {
         try verifySignature(of: app)
     }
 
-    /// Nothing in the app changed since it was signed.
+    /// Nothing in the app, or in the features inside it, changed since it was signed.
     static func verifySignature(of app: URL) throws {
         var code: SecStaticCode?
-        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate)
+        let flags = SecCSFlags(rawValue: kSecCSCheckAllArchitectures | kSecCSStrictValidate | kSecCSCheckNestedCode)
         guard SecStaticCodeCreateWithPath(app as CFURL, [], &code) == errSecSuccess,
               let code, SecStaticCodeCheckValidity(code, flags, nil) == errSecSuccess
         else { throw UpdateError.notAuthentic }
