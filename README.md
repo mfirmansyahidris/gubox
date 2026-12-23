@@ -21,6 +21,13 @@ guBOX needs macOS 14 Sonoma or later and Apple silicon. Install it in one of two
   brew install --cask mfirmansyahidris/tap/gubox
   ```
 
+  Homebrew asks whether to trust the cask, because it is not one of its own: press `y`. If it
+  says the tap is untrusted instead, run this and install again:
+
+  ```bash
+  brew trust --cask mfirmansyahidris/tap/gubox
+  ```
+
 - **DMG**: download `gubox-<version>.dmg` from the
   [latest release](https://github.com/mfirmansyahidris/gubox/releases/latest), open it and
   drag guBOX to Applications.
