@@ -58,8 +58,8 @@ struct GeneralSettingsView: View {
             Section(L10n.Updates.title) {
                 LabeledContent(L10n.Updates.version(updates.version)) {
                     HStack {
-                        if let updateStatus {
-                            Text(updateStatus)
+                        if let status = updates.statusText {
+                            Text(status)
                                 .foregroundStyle(.secondary)
                         }
                         if updates.isEnabled {
@@ -74,15 +74,6 @@ struct GeneralSettingsView: View {
         .formStyle(.grouped)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
-    }
-
-    private var updateStatus: String? {
-        switch updates.checkResult {
-        case .checking: L10n.Updates.checking
-        case .upToDate: L10n.Updates.upToDate
-        case .failed: L10n.Updates.checkFailed
-        case nil: updates.availableVersion.map(L10n.Updates.availableShort)
-        }
     }
 
     private var currentLanguageName: String {

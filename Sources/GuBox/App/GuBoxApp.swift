@@ -16,5 +16,10 @@ struct GuBoxApp: App {
                 .environment(appDelegate.environment.updates)
                 .frame(width: 760, height: 640)
         }
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button(L10n.About.title) { appDelegate.environment.about.show() }
+            }
+        }
     }
 }

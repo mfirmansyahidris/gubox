@@ -86,6 +86,25 @@
 "updates.upToDate" = "Up to date";
 "updates.checkFailed" = "Couldn't check for updates";
 
+/* About */
+"about.title" = "About guBOX";
+"about.tagline" = "General utility box";
+"about.madeBy" = "Made by fistudio";
+"about.checkForUpdates" = "Check for updates";
+"about.sendFeedback" = "Send feedback…";
+"about.feedbackSubject" = "guBOX feedback";
+"about.releaseNotes" = "Release notes";
+"about.sourceCode" = "Source code";
+"about.license" = "License";
+"about.details" = "Details for a problem report";
+"about.copyDetails" = "Copy details";
+"about.privacy" = "Your data stays on this Mac. guBOX uses the internet only to check for updates and download them.";
+"about.acknowledgements" = "Acknowledgements";
+"about.swiftTerm" = "The terminal in the Notch. MIT License.";
+"about.viewLicense" = "View license";
+"about.copyright" = "© 2026 fistudio";
+"about.done" = "Done";
+
 /* Sections */
 "section.home" = "Overview";
 "section.scroll" = "Scroll";

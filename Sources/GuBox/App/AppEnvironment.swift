@@ -13,6 +13,7 @@ final class AppEnvironment {
     private(set) lazy var updates = UpdateCenter(features: features)
 
     private(set) lazy var dashboard = DashboardWindowController(environment: self)
+    private(set) lazy var about = AboutWindowController(environment: self)
     private var observers: [NSObjectProtocol] = []
 
     func start() {

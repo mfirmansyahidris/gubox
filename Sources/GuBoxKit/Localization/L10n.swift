@@ -82,6 +82,26 @@ public enum L10n {
         public static var close: String { tr("removal.close") }
     }
 
+    public enum About {
+        public static var title: String { tr("about.title") }
+        public static var tagline: String { tr("about.tagline") }
+        public static var madeBy: String { tr("about.madeBy") }
+        public static var checkForUpdates: String { tr("about.checkForUpdates") }
+        public static var sendFeedback: String { tr("about.sendFeedback") }
+        public static var feedbackSubject: String { tr("about.feedbackSubject") }
+        public static var releaseNotes: String { tr("about.releaseNotes") }
+        public static var sourceCode: String { tr("about.sourceCode") }
+        public static var license: String { tr("about.license") }
+        public static var details: String { tr("about.details") }
+        public static var copyDetails: String { tr("about.copyDetails") }
+        public static var privacy: String { tr("about.privacy") }
+        public static var acknowledgements: String { tr("about.acknowledgements") }
+        public static var swiftTerm: String { tr("about.swiftTerm") }
+        public static var viewLicense: String { tr("about.viewLicense") }
+        public static var copyright: String { tr("about.copyright") }
+        public static var done: String { tr("about.done") }
+    }
+
     public enum Updates {
         public static var title: String { tr("updates.title") }
         public static func available(_ version: String) -> String { tr("updates.available", version) }

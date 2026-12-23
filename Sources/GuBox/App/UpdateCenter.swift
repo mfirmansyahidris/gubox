@@ -23,7 +23,7 @@ final class UpdateCenter {
     }
 
     private(set) var phase: Phase = .none
-    /// The outcome of the last check, for the Settings page.
+    /// The outcome of the last check, for Settings and About.
     private(set) var checkResult: CheckResult?
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
@@ -40,6 +40,16 @@ final class UpdateCenter {
 
     var availableVersion: String? {
         if case .available(let update) = phase { update.manifest.version } else { nil }
+    }
+
+    /// The outcome of the last check, in words.
+    var statusText: String? {
+        switch checkResult {
+        case .checking: L10n.Updates.checking
+        case .upToDate: L10n.Updates.upToDate
+        case .failed: L10n.Updates.checkFailed
+        case nil: availableVersion.map(L10n.Updates.availableShort)
+        }
     }
 
     private var isInstalling: Bool {
