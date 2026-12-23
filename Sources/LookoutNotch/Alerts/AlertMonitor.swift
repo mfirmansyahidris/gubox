@@ -119,6 +119,13 @@ final class AlertMonitor {
         return timer
     }
 
+    /// Keep awake's chosen time, in seconds, ran out.
+    static func keepAwakeEnded(length: Int) -> NotchAlert {
+        NotchAlert(symbol: "cup.and.saucer", title: L10n.Alerts.awakeEnded, value: TimeChoice.label(seconds: length),
+                   detail: L10n.Alerts.awakeDetail, tone: .warning, short: L10n.Alerts.awakeEndedShort,
+                   sticky: true, dismissible: true)
+    }
+
     /// What each kind of alert looks like, for the dashboard's preview.
     static func sample(_ kind: NotchAlertKind) -> NotchAlert {
         let battery = BatteryReader.read()
@@ -128,6 +135,8 @@ final class AlertMonitor {
             return NotchAlert(symbol: "timer", title: L10n.Alerts.timerDone, value: TimeChoice.label(seconds: 300),
                               detail: L10n.Alerts.timesUp, tone: .warning, short: L10n.Alerts.timerDone,
                               sticky: true, dismissible: true)
+        case .keepAwake:
+            return keepAwakeEnded(length: 900)
         case .batteryLow:
             return NotchAlert(symbol: "battery.0percent", title: L10n.Alerts.batteryLow, value: L10n.Alerts.percent(10),
                               detail: L10n.Alerts.timeLeft(duration(25)), tone: .critical,

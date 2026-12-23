@@ -294,6 +294,10 @@ private struct IslandAlertsForm: View {
                 Toggle(L10n.Alerts.timerRepeat, isOn: alerts.timerRepeat)
                     .disabled(!settings.island.alerts.timer)
             }
+            Section(L10n.Island.buttonKeepAwake) {
+                AlertToggle(kind: .keepAwake, isOn: alerts.keepAwake, title: L10n.Alerts.awakeEnded,
+                            caption: L10n.Alerts.awakeCaption)
+            }
             Section(L10n.Alerts.battery) {
                 AlertToggle(kind: .batteryLow, isOn: alerts.batteryLow,
                             title: L10n.Alerts.batteryLow, caption: L10n.Alerts.batteryLowCaption)
@@ -1023,6 +1027,20 @@ private struct FeatureSettingsPanel: View {
                 caption: L10n.Island.timesCaption(IslandSettings.maxMinuteChoices),
                 tidy: { IslandSettings.tidyMinutes($0.map { $0 / 60 }).map { $0 * 60 } }
             )
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L10n.Island.awakeWarning).font(.caption).foregroundStyle(.secondary)
+                Picker(L10n.Island.awakeWarning, selection: $island.keepAwakeWarning) {
+                    ForEach(IslandSettings.keepAwakeWarnings, id: \.self) { seconds in
+                        Text(seconds == 0 ? L10n.Island.awakeWarningOff : TimeChoice.label(seconds: seconds)).tag(seconds)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Text(L10n.Island.awakeWarningCaption)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .timer:
             TimeChoicesEditor(
                 seconds: $island.timerSeconds,

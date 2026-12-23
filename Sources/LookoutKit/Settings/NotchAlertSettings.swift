@@ -19,7 +19,7 @@ public enum NotchAlertStyle: String, CaseIterable, Identifiable, Codable, Sendab
 
 /// The kinds of alert, for the dashboard's preview.
 public enum NotchAlertKind: String, CaseIterable, Identifiable, Sendable {
-    case timer, batteryLow, charger, charged, hot, cpu, memory, disk
+    case timer, keepAwake, batteryLow, charger, charged, hot, cpu, memory, disk
     public var id: String { rawValue }
 }
 
@@ -46,6 +46,8 @@ public struct NotchAlertSettings: Equatable, Codable, Sendable {
     public var timer = true
     /// Play the sound again every few seconds, for up to a minute, until dismissed.
     public var timerRepeat = true
+    /// Keep awake ran out: an alert that stays until dismissed.
+    public var keepAwake = true
 
     public static let secondsRange = 2...15
     public static let cpuRange = 50...95
@@ -57,7 +59,7 @@ public struct NotchAlertSettings: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case style, lightEdge, seconds, batteryLow, batteryLevels, charger, charged, hot, cpu, cpuPercent
-        case memory, disk, diskGB, timer, timerRepeat
+        case memory, disk, diskGB, timer, timerRepeat, keepAwake
     }
 
     /// Each value read on its own: one missing (saved by an older version) keeps its default.
@@ -81,6 +83,7 @@ public struct NotchAlertSettings: Equatable, Codable, Sendable {
         read(.diskGB, &diskGB)
         read(.timer, &timer)
         read(.timerRepeat, &timerRepeat)
+        read(.keepAwake, &keepAwake)
     }
 
     /// Levels in range, without repeats, highest first.
@@ -98,6 +101,6 @@ public struct NotchAlertSettings: Equatable, Codable, Sendable {
         return copy
     }
 
-    /// Anything to watch at all. The timer's alert needs no watching: the timer says so.
+    /// Anything to watch at all. The timer's and keep awake's need no watching: they say so.
     public var anyOn: Bool { batteryLow || charger || charged || hot || cpu || memory || disk }
 }

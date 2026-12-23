@@ -198,7 +198,7 @@ public enum IslandSide: String, CaseIterable, Identifiable, Codable, Sendable {
 /// button inside the Features tab, or switched off.
 public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case terminal, note, shelf, snippets, features
-    case keepAwake, timer, stopwatch, clock
+    case keepAwake, timer, stopwatch, clock, present
     case clipboard, screenshots, agenda, reminders, nowPlaying, mirror
 
     public var id: String { rawValue }
@@ -220,6 +220,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .timer: L10n.Island.buttonTimer
         case .stopwatch: L10n.Island.buttonStopwatch
         case .clock: L10n.Island.buttonClock
+        case .present: L10n.Present.title
         }
     }
 
@@ -240,6 +241,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .timer: L10n.Island.buttonTimerCaption
         case .stopwatch: L10n.Island.buttonStopwatchCaption
         case .clock: L10n.Island.buttonClockCaption
+        case .present: L10n.Present.caption
         }
     }
 
@@ -261,6 +263,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .timer: "timer"
         case .stopwatch: "stopwatch"
         case .clock: "alarm"
+        case .present: "pencil.and.outline"
         }
     }
 
@@ -276,8 +279,9 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         }
     }
 
-    /// A quick action with a few controls (or, for the clock, a link to the Clock app).
-    public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock].contains(self) }
+    /// A quick action with a few controls (or one: the clock opens the Clock app, and
+    /// presenting closes the panel and puts its tools beside the notch).
+    public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock, .present].contains(self) }
 
     /// A tab the island opens on when nothing new happened elsewhere: the terminal or
     /// Features, whichever was picked last.
@@ -320,7 +324,7 @@ public struct IslandItem: Equatable, Identifiable, Codable, Sendable {
         let place: IslandPlace = switch kind {
         case .terminal, .note, .shelf: .left
         case .snippets, .features: .right
-        case .keepAwake, .timer, .stopwatch: .features
+        case .keepAwake, .timer, .stopwatch, .present: .features
         default: .off
         }
         return IslandItem(kind: kind, place: place)
@@ -406,6 +410,9 @@ public struct IslandSettings: Equatable, Sendable {
     public var shelfMode: IslandShelfMode = .keep
     /// The times, in minutes, keep awake and the timer offer.
     public var keepAwakeMinutes: [Int] = IslandSettings.defaultKeepAwakeMinutes
+    /// Keep awake's icon blinks beside the notch below this many seconds left; 0 is never.
+    public var keepAwakeWarning = 60
+    public static let keepAwakeWarnings = [0, 60, 120, 300]
     /// Battery, heat, CPU, memory and disk alerts on the notch.
     public var alerts = NotchAlertSettings()
     /// The times, in seconds, the timer offers.
@@ -455,6 +462,7 @@ public struct IslandSettings: Equatable, Sendable {
         static let featuresColumns = "settings.island.features.columns"
         static let shelfMode = "settings.island.shelf.mode"
         static let keepAwakeMinutes = "settings.island.keepAwake.minutes"
+        static let keepAwakeWarning = "settings.island.keepAwake.warning"
         static let alerts = "settings.island.alerts"
         static let timerSeconds = "settings.island.timer.seconds"
         /// Before seconds: the timer's times in minutes.
@@ -551,6 +559,9 @@ public struct IslandSettings: Equatable, Sendable {
         if let value = defaults.array(forKey: Keys.keepAwakeMinutes) as? [Int], !tidyMinutes(value).isEmpty {
             settings.keepAwakeMinutes = tidyMinutes(value)
         }
+        if let value = defaults.object(forKey: Keys.keepAwakeWarning) as? Int, keepAwakeWarnings.contains(value) {
+            settings.keepAwakeWarning = value
+        }
         if let value = defaults.array(forKey: Keys.timerSeconds) as? [Int], !tidySeconds(value).isEmpty {
             settings.timerSeconds = tidySeconds(value)
         } else if let value = defaults.array(forKey: Keys.timerMinutes) as? [Int], !tidyMinutes(value).isEmpty {
@@ -601,6 +612,7 @@ public struct IslandSettings: Equatable, Sendable {
         defaults.set(featuresColumns, forKey: Keys.featuresColumns)
         defaults.set(shelfMode.rawValue, forKey: Keys.shelfMode)
         defaults.set(keepAwakeMinutes, forKey: Keys.keepAwakeMinutes)
+        defaults.set(keepAwakeWarning, forKey: Keys.keepAwakeWarning)
         if let data = try? JSONEncoder().encode(alerts) { defaults.set(data, forKey: Keys.alerts) }
         defaults.set(timerSeconds, forKey: Keys.timerSeconds)
         defaults.set(mirrorCamera, forKey: Keys.mirrorCamera)

@@ -416,6 +416,9 @@
 "island.turnOn" = "Turn on";
 "island.turnOff" = "Turn off";
 "island.untilOff" = "Until off";
+"island.awakeWarning" = "Blink when less than";
+"island.awakeWarning.off" = "Off";
+"island.awakeWarning.caption" = "The icon blinks beside the notch, with the time left, while the panel is closed.";
 "island.back" = "Back";
 "island.dragTabs.caption" = "Drag an icon to reorder it or move it to the other side of the camera.";
 "island.window" = "Window";
@@ -486,6 +489,10 @@
 "alerts.timer.done" = "Timer done";
 "alerts.timer.caption" = "Stays until you dismiss it.";
 "alerts.timer.repeat" = "Repeat the sound until dismissed, for up to a minute";
+"alerts.awake.ended" = "Keep awake ended";
+"alerts.awake.ended.short" = "Awake ended";
+"alerts.awake.detail" = "Your Mac can sleep again";
+"alerts.awake.caption" = "When the chosen time runs out. Stays until you dismiss it.";
 "alerts.dismiss" = "Dismiss";
 "alerts.timesUp" = "Time's up";
 "alerts.batteryLow" = "Battery low";
@@ -525,3 +532,21 @@
 "alerts.minutes" = "%d min";
 "alerts.compactHoursMinutes" = "%dh %dm";
 "alerts.compactMinutes" = "%dm";
+
+"present.title" = "Present";
+"present.caption" = "Draw on the screen, highlight the pointer, spotlight and zoom while presenting. Click the chosen tool again to use the app below. Esc clears the ink, then the effects, then closes the tools. Only zoom needs a permission, Screen Recording.";
+"present.start" = "Start presenting";
+"present.pen" = "Pen";
+"present.highlighter" = "Highlighter";
+"present.arrow" = "Arrow";
+"present.box" = "Box";
+"present.red" = "Red";
+"present.orange" = "Orange";
+"present.blue" = "Blue";
+"present.ring" = "Highlight the pointer";
+"present.spotlight" = "Spotlight";
+"present.zoom" = "Zoom";
+"present.undo" = "Undo";
+"present.clear" = "Clear all";
+"present.done" = "Done";
+"present.zoomPermission" = "Zoom needs Screen Recording. Allow Lookout Notch in System Settings, then open it again.";

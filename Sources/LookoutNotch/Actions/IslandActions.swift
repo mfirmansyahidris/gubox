@@ -10,12 +10,31 @@ final class IslandActions {
     var onChange: (() -> Void)?
     /// The timer ran out.
     var onTimerFinished: (() -> Void)?
+    /// Keep awake's chosen time ran out; not called when it is turned off by hand.
+    var onKeepAwakeFinished: (() -> Void)?
 
     // MARK: Keep awake
 
     private var assertion: IOPMAssertionID = 0
     private(set) var keepAwakeUntil: Date?
     private(set) var keepsAwake = false
+    /// How long keep awake was last turned on for, in seconds, for its alert.
+    private(set) var keepAwakeLength = 0
+    /// Little time is left: the icon blinks beside the notch.
+    private(set) var keepAwakeEnding = false
+    /// Seconds left below which `keepAwakeEnding` is set; 0 is never.
+    var keepAwakeWarning = 0 {
+        didSet {
+            guard keepAwakeWarning != oldValue else { return }
+            updateKeepAwakeEnding()
+            onChange?()
+        }
+    }
+
+    private func updateKeepAwakeEnding() {
+        let left = keepAwakeUntil?.timeIntervalSinceNow ?? 0
+        keepAwakeEnding = left > 0 && left < TimeInterval(keepAwakeWarning)
+    }
 
     /// `minutes` nil: until turned off.
     func keepAwake(minutes: Int?) {
@@ -26,6 +45,8 @@ final class IslandActions {
         else { return }
         keepsAwake = true
         keepAwakeUntil = minutes.map { Date().addingTimeInterval(TimeInterval($0 * 60)) }
+        keepAwakeLength = (minutes ?? 0) * 60
+        updateKeepAwakeEnding()
         updateTicker()
         onChange?()
     }
@@ -34,6 +55,7 @@ final class IslandActions {
         if keepsAwake { IOPMAssertionRelease(assertion) }
         keepsAwake = false
         keepAwakeUntil = nil
+        keepAwakeEnding = false
         updateTicker()
         onChange?()
     }
@@ -151,7 +173,9 @@ final class IslandActions {
     private func tick() {
         if let until = keepAwakeUntil, until <= Date() {
             stopKeepingAwake()
+            onKeepAwakeFinished?()
         }
+        updateKeepAwakeEnding()
         if let end = timerEnd, end <= Date() {
             timerEnd = nil
             timerFinishedAt = Date()
@@ -167,11 +191,23 @@ final class IslandActions {
 
     // MARK: What the pill shows
 
-    /// What shows beside the notch while the island is closed: the timer first.
-    var live: (symbol: String, text: String, alert: Bool)? {
-        if timerFinishedAt != nil { return ("timer", "0:00", true) }
-        if timerIsSet { return ("timer", formatDuration(timerLeft), false) }
-        if stopwatchIsSet { return ("stopwatch", formatDuration(stopwatchElapsed), false) }
+    /// The icon and time beside the notch.
+    struct Live {
+        /// Nil when only keep awake's blinking icon shows.
+        var symbol: String?
+        var text: String
+        var alert = false
+    }
+
+    /// What shows beside the notch while the island is closed: the timer first. Keep
+    /// awake's blinking icon joins it when `keepAwakeEnding`.
+    var live: Live? {
+        if timerFinishedAt != nil { return Live(symbol: "timer", text: "0:00", alert: true) }
+        if timerIsSet { return Live(symbol: "timer", text: formatDuration(timerLeft)) }
+        if stopwatchIsSet { return Live(symbol: "stopwatch", text: formatDuration(stopwatchElapsed)) }
+        if keepAwakeEnding, let until = keepAwakeUntil {
+            return Live(symbol: nil, text: formatDuration(until.timeIntervalSinceNow))
+        }
         return nil
     }
 }

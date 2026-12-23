@@ -23,7 +23,7 @@ struct IslandSettingsTests {
         // Clipboard and the tabs that need a permission start off.
         #expect(settings.visibleTabs == [.terminal, .note, .shelf, .snippets, .features])
         #expect(settings.kinds(in: .left) == [.terminal, .note, .shelf])
-        #expect(settings.featureKinds == [.keepAwake, .timer, .stopwatch])
+        #expect(settings.featureKinds == [.keepAwake, .timer, .stopwatch, .present])
     }
 
     @Test func tabsStayWithinTheLimit() {
@@ -53,7 +53,7 @@ struct IslandSettingsTests {
     @Test func featuresHoldsAnyFeatureButItself() {
         var settings = IslandSettings()
         settings.move(.note, to: .features, before: .timer)
-        #expect(settings.featureKinds == [.keepAwake, .note, .timer, .stopwatch])
+        #expect(settings.featureKinds == [.keepAwake, .note, .timer, .stopwatch, .present])
         #expect(!settings.visibleTabs.contains(.note))
         #expect(settings.isActive(.note))
         #expect(!settings.canMove(.features, to: .features))
@@ -107,6 +107,7 @@ struct IslandSettingsTests {
         settings.featuresColumns = 5
         settings.shelfMode = .move
         settings.keepAwakeMinutes = [5, 90]
+        settings.keepAwakeWarning = 300
         settings.timerSeconds = [10, 90, 7200]
         settings.mirrorCamera = "camera-id"
         settings.alerts.style = .card
@@ -119,6 +120,7 @@ struct IslandSettingsTests {
         settings.alerts.memory = true
         settings.alerts.diskGB = 25
         settings.alerts.timerRepeat = false
+        settings.alerts.keepAwake = false
         settings.save(to: defaults)
 
         #expect(IslandSettings.load(from: defaults) == settings)

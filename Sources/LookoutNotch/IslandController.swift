@@ -93,6 +93,14 @@ final class IslandController: NSObject, NSWindowDelegate {
             self?.noteActivity(in: .timer)
             self?.timerFinished()
         }
+        ActionControls.onPresent = { [weak self] in
+            guard let self, self.isOpen else { return }
+            self.presentsNext = true
+            self.close()
+        }
+        presenter.closedWidth = { [weak self] in self?.closedRect.width ?? 0 }
+        presenter.onEnd = { [weak self] in self?.updatePill() }
+        actions.onKeepAwakeFinished = { [weak self] in self?.keepAwakeFinished() }
         installHitWindow()
         updateHotKey()
         updateClipboard()
@@ -155,6 +163,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func settingsChanged(from old: IslandSettings) {
         if !settings.isEnabled, isOpen { close() }
+        if !settings.isEnabled || !settings.isActive(.present) { presenter.end(animated: false) }
         installHitWindow()
         hits.values.forEach { configure($0.view) }
         updateHotKey()
@@ -190,6 +199,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     }
 
     private func screenChanged() {
+        presenter.end(animated: false)
         installHitWindow()
         dropBanner()
         if !isOpen {
@@ -222,6 +232,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     private func applyTimeChoices() {
         ActionControls.keepAwakeChoices = settings.keepAwakeMinutes
         ActionControls.timerChoices = settings.timerSeconds
+        actions.keepAwakeWarning = settings.keepAwakeWarning
     }
 
     // MARK: Files dragged to the notch
@@ -273,7 +284,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     // MARK: Geometry, in the island's own coordinates (origin bottom left)
 
     /// The island's closed shape on screen: the notch, widened by the live pill's wings
-    /// while a timer or stopwatch shows beside it. The light and the opening start from
+    /// while something shows beside it. The light and the opening start from
     /// it, and the pointer and clicks are taken over all of it.
     private var closedRect: NSRect {
         guard settings.isEnabled, actions.live != nil else { return notch }
@@ -387,10 +398,25 @@ final class IslandController: NSObject, NSWindowDelegate {
         }
     }
 
+    // MARK: Presenting
+
+    private let presenter = PresentController()
+    /// Present was picked: its tools show once the panel has closed.
+    private var presentsNext = false
+
+    private func startPresenting() {
+        guard settings.isEnabled, let screen = activeScreen else { return }
+        dropBanner()
+        presenter.start(on: screen, notch: NotchGeometry.frame(for: settings, on: screen),
+                        color: settings.color.nsColor, radius: notchRadius, ear: ear, pace: pace)
+        updatePill()
+    }
+
     // MARK: Open and close
 
     func open() {
-        guard !isOpen else { return }
+        guard !isOpen, !presenter.isActive else { return }
+        presentsNext = false
         banner?.hide()
         stopChime()
         followPointer()
@@ -512,6 +538,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             light?.lightWholeEdge()
             morph(to: start, radius: startRadius, duration: 0.18, spring: false) { [weak self] in
                 guard let self, !self.isOpen else { return }
+                if self.presentsNext { self.finishClosing(); return }
                 let lightLast = self.settings.lightEnabled && !self.reduceMotion
                 self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.15 : 0) {
                     guard !self.isOpen else { return }
@@ -533,6 +560,7 @@ final class IslandController: NSObject, NSWindowDelegate {
                 self.morph(to: self.notchShape, radius: self.notchRadius, duration: 0.16, spring: false) {
                     guard !self.isOpen else { return }
                     // The colour fades first, then the light goes back in round the notch.
+                    if self.presentsNext { self.finishClosing(); return }
                     let lightLast = self.settings.lightEnabled && !self.reduceMotion
                     self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.18 : 0) {
                         guard !self.isOpen else { return }
@@ -549,6 +577,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             morph(to: seedShape, radius: seedRadius, duration: 0.24, spring: false) { [weak self] in
                 guard let self, !self.isOpen else { return }
                 if self.settings.lightEnabled, !self.reduceMotion { self.light?.lightWholeEdge() }
+                if self.presentsNext { self.finishClosing(); return }
                 let lightLast = self.settings.lightEnabled && !self.reduceMotion
                 self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.18 : 0) {
                     guard !self.isOpen else { return }
@@ -567,6 +596,11 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func finishClosing() {
         guard !isOpen else { return }
+        // The tools grow out of the notch just as the panel is back in it, with no gap.
+        if presentsNext {
+            presentsNext = false
+            startPresenting()
+        }
         light?.hide()
         panel?.orderOut(nil)
         fadeShape(to: 1, duration: 0)
@@ -927,7 +961,7 @@ final class IslandController: NSObject, NSWindowDelegate {
                 self.fitIsland(to: self.size(for: .features), animated: true, completion: done)
             }
             made = features
-        case .keepAwake, .timer, .stopwatch, .clock:
+        case .keepAwake, .timer, .stopwatch, .clock, .present:
             made = ActionContent(kind: kind, actions: actions)
         case .shelf:
             let shelf = ShelfContent()
@@ -1114,11 +1148,12 @@ final class IslandController: NSObject, NSWindowDelegate {
         updatePill()
     }
 
-    /// The timer or stopwatch beside the notch while the island is closed.
+    /// The timer, the stopwatch or a keep awake about to end, beside the notch while the
+    /// island is closed.
     private func updatePill() {
         // A pill alert takes the live pill's spot; a card leaves it beside the camera.
         guard banner?.isShowing != true || settings.alerts.style == .card else { return }
-        guard settings.isEnabled, !isOpen, let live = actions.live, let screen = activeScreen else {
+        guard settings.isEnabled, !isOpen, !presenter.isActive, let live = actions.live, let screen = activeScreen else {
             pill?.orderOut(nil)
             refreshMarks()
             return
@@ -1126,7 +1161,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         let pill = self.pill ?? LivePill(notch: notch, screen: screen, color: settings.color.nsColor, radius: notchRadius)
         pill.onClick = { [weak self] in self?.open() }
         self.pill = pill
-        pill.show(symbol: live.symbol, text: live.text, alert: live.alert)
+        pill.show(live, awakeEnding: actions.keepAwakeEnding)
         refreshMarks()
     }
 
@@ -1162,13 +1197,34 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var chime: Timer?
 
     private func timerFinished() {
-        guard settings.alerts.timer, settings.isEnabled, !isOpen else { return }
+        guard settings.alerts.timer, settings.isEnabled, !isOpen, !presenter.isActive else { return }
         actions.holdsFinish = true
         showTimerAlert(length: actions.timerLength)
     }
 
+    /// Keep awake ran out while the timer's alert was up: its alert comes after that one.
+    private var awakeAlertWaits = false
+
+    private func keepAwakeFinished() {
+        guard settings.alerts.keepAwake, settings.isEnabled, !isOpen, !presenter.isActive else { return }
+        if actions.holdsFinish, banner?.isShowing == true {
+            awakeAlertWaits = true
+            return
+        }
+        NSSound(named: "Glass")?.play()
+        showAlert(AlertMonitor.keepAwakeEnded(length: actions.keepAwakeLength))
+    }
+
+    private func alertHidden() {
+        updatePill()
+        guard awakeAlertWaits else { return }
+        awakeAlertWaits = false
+        // Turned on again meanwhile, or the panel is open: old news.
+        if !actions.keepsAwake { keepAwakeFinished() }
+    }
+
     private func showTimerAlert(length: Int) {
-        guard settings.isEnabled, !isOpen else { return }
+        guard settings.isEnabled, !isOpen, !presenter.isActive else { return }
         let alert = NotchAlert(symbol: "timer", title: L10n.Alerts.timerDone, value: TimeChoice.label(seconds: length),
                                detail: L10n.Alerts.timesUp, tone: .warning, short: L10n.Alerts.timerDone,
                                sticky: true, dismissible: true)
@@ -1201,13 +1257,15 @@ final class IslandController: NSObject, NSWindowDelegate {
     }
 
     private func dropBanner() {
+        awakeAlertWaits = false
         banner?.orderOut(nil)
         banner = nil
     }
 
-    /// Alerts wait while the island is open: it is in the way, and the user is there.
+    /// Alerts are left out while the island is open (it is in the way, and the user is
+    /// there) and while presenting.
     private func showAlert(_ alert: NotchAlert) {
-        guard settings.isEnabled, !isOpen, let screen = activeScreen else { return }
+        guard settings.isEnabled, !isOpen, !presenter.isActive, let screen = activeScreen else { return }
         let notch = NotchGeometry.frame(for: settings, on: screen)
         let banner = self.banner ?? AlertBanner(
             notch: notch, style: settings.alerts.style, color: settings.color.nsColor,
@@ -1234,7 +1292,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             updatePill()
             if pill?.isVisible == true { pill?.orderFrontRegardless() }
         }
-        banner.onHidden = { [weak self] in self?.updatePill() }
+        banner.onHidden = { [weak self] in self?.alertHidden() }
     }
 
     // MARK: NSWindowDelegate
@@ -1349,6 +1407,8 @@ final class NotchHoverView: NSButton {
 final class LivePill: NSPanel {
     var onClick: (() -> Void)?
     private let icon = NSImageView()
+    /// Keep awake is about to end: its icon, blinking.
+    private let cup = NSImageView()
     private let text = NSTextField(labelWithString: "")
     static let wing: CGFloat = 74
 
@@ -1383,6 +1443,13 @@ final class LivePill: NSPanel {
         icon.frame = NSRect(x: 16, y: (frame.height - 18) / 2, width: 18, height: 18)
         icon.imageScaling = .scaleProportionallyUpOrDown
         view.addSubview(icon)
+        cup.image = Self.image("cup.and.saucer")
+        cup.contentTintColor = .systemOrange
+        cup.imageScaling = .scaleProportionallyUpOrDown
+        cup.frame = icon.frame
+        cup.wantsLayer = true
+        cup.isHidden = true
+        view.addSubview(cup)
         text.font = .monospacedDigitSystemFont(ofSize: 13, weight: .semibold)
         text.alignment = .right
         text.frame = NSRect(x: frame.width - Self.wing, y: (frame.height - 18) / 2, width: Self.wing - 14, height: 18)
@@ -1390,14 +1457,39 @@ final class LivePill: NSPanel {
         contentView = view
     }
 
-    func show(symbol: String, text value: String, alert: Bool) {
-        let tint: NSColor = alert ? .systemOrange : .systemOrange.withAlphaComponent(0.95)
-        icon.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+    private static func image(_ symbol: String) -> NSImage? {
+        NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 13, weight: .semibold))
-        icon.contentTintColor = tint
-        text.stringValue = value
-        text.textColor = alert ? .systemOrange : .white
+    }
+
+    func show(_ live: IslandActions.Live, awakeEnding: Bool) {
+        icon.image = live.symbol.flatMap(Self.image)
+        icon.contentTintColor = live.alert ? .systemOrange : .systemOrange.withAlphaComponent(0.95)
+        text.stringValue = live.text
+        text.textColor = live.alert ? .systemOrange : .white
+        // On its own it takes the icon's place; next to a timer or stopwatch it follows it.
+        cup.frame.origin.x = icon.frame.minX + (live.symbol == nil ? 0 : 24)
+        blink(awakeEnding)
         if !isVisible { orderFrontRegardless() }
+    }
+
+    /// Core Animation fades it, so nothing here runs per frame.
+    private func blink(_ on: Bool) {
+        cup.isHidden = !on
+        guard on, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            cup.layer?.removeAnimation(forKey: "blink")
+            return
+        }
+        guard cup.layer?.animation(forKey: "blink") == nil else { return }
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 1
+        fade.toValue = 0.15
+        fade.duration = 0.5
+        fade.autoreverses = true
+        fade.repeatCount = .infinity
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        fade.isRemovedOnCompletion = false
+        cup.layer?.add(fade, forKey: "blink")
     }
 }
 

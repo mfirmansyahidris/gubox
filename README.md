@@ -91,8 +91,14 @@ The terminal tab is the terminal alone.
 - **Features**: round buttons spread across the panel: keep awake (15 min to
   indefinitely), a timer, a stopwatch, and a button that opens Clock. A button's
   controls open in a circle that grows out of it. A running timer or stopwatch shows
-  beside the notch while the panel is closed. Clock's own alarms and timers can't be
+  beside the notch while the panel is closed, and keep awake's icon blinks there in its
+  last minute (adjustable), with an alert when it ends. Clock's own alarms and timers can't be
   read by other apps.
+- **Present**: draw on the screen (pen, highlighter, arrow, box), highlight the pointer,
+  dim all but a spotlight, or zoom in. The tools sit beside the camera; click the chosen
+  one again to work in the app below. Esc clears the ink, then turns the
+  effects off, then closes the tools. Only zoom needs a
+  permission, Screen Recording, and asks the first time.
 - **Which tab opens**: the one where something new happened (a file dropped on the
   notch, a note, a snippet, a timer that ran out) until you pick another; otherwise
   the terminal or Features, whichever you picked last.

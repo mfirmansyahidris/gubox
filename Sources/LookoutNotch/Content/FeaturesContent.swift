@@ -4,7 +4,7 @@ import LookoutKit
 /// The Features tab: round buttons spread evenly across the island, one per feature
 /// placed in it. A button opens its feature in a circle that grows out of it: the
 /// controls of a quick action, or a whole tab's view (the note, the shelf…). Back shrinks
-/// it into the button again. The clock opens the Clock app.
+/// it into the button again. The clock opens the Clock app, and Present its tools.
 @MainActor
 final class FeaturesContent: NSObject, IslandContent {
     private let grid = FeaturesView()
@@ -84,6 +84,10 @@ final class FeaturesContent: NSObject, IslandContent {
     private func press(_ button: FeatureButton) {
         if button.kind == .clock {
             ActionControls.openClock()
+            return
+        }
+        if button.kind == .present {
+            ActionControls.onPresent?()
             return
         }
         openPanel(for: button)
@@ -277,6 +281,9 @@ final class ActionControls {
         rebuild()
     }
 
+    /// Closes the panel and starts the presentation tools.
+    static var onPresent: (() -> Void)?
+
     static func openClock() {
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.clock") {
             NSWorkspace.shared.open(app)
@@ -380,6 +387,9 @@ final class ActionControls {
             bigTime = time(Date().formatted(date: .omitted, time: .shortened))
             stack.addArrangedSubview(bigTime!)
             stack.addArrangedSubview(action(L10n.Island.openClock) { Self.openClock() })
+        case .present:
+            stack.addArrangedSubview(IslandUI.label(L10n.Present.title, size: 15, weight: .medium))
+            stack.addArrangedSubview(action(L10n.Present.start) { Self.onPresent?() })
         default:
             break
         }

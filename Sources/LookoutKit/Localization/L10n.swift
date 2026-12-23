@@ -56,6 +56,26 @@ public enum L10n {
     }
 
     /// Battery, heat, CPU, memory and disk alerts on the notch.
+    public enum Present {
+        public static var title: String { tr("present.title") }
+        public static var caption: String { tr("present.caption") }
+        public static var start: String { tr("present.start") }
+        public static var pen: String { tr("present.pen") }
+        public static var highlighter: String { tr("present.highlighter") }
+        public static var arrow: String { tr("present.arrow") }
+        public static var box: String { tr("present.box") }
+        public static var red: String { tr("present.red") }
+        public static var orange: String { tr("present.orange") }
+        public static var blue: String { tr("present.blue") }
+        public static var ring: String { tr("present.ring") }
+        public static var spotlight: String { tr("present.spotlight") }
+        public static var zoom: String { tr("present.zoom") }
+        public static var undo: String { tr("present.undo") }
+        public static var clear: String { tr("present.clear") }
+        public static var done: String { tr("present.done") }
+        public static var zoomPermission: String { tr("present.zoomPermission") }
+    }
+
     public enum Alerts {
         public static var page: String { tr("alerts.page") }
         public static var display: String { tr("alerts.display") }
@@ -73,6 +93,10 @@ public enum L10n {
         public static var timerDone: String { tr("alerts.timer.done") }
         public static var timerCaption: String { tr("alerts.timer.caption") }
         public static var timerRepeat: String { tr("alerts.timer.repeat") }
+        public static var awakeEnded: String { tr("alerts.awake.ended") }
+        public static var awakeEndedShort: String { tr("alerts.awake.ended.short") }
+        public static var awakeDetail: String { tr("alerts.awake.detail") }
+        public static var awakeCaption: String { tr("alerts.awake.caption") }
         public static var dismiss: String { tr("alerts.dismiss") }
         public static var timesUp: String { tr("alerts.timesUp") }
         public static var batteryLow: String { tr("alerts.batteryLow") }
@@ -235,6 +259,9 @@ public enum L10n {
         public static var timesHeader: String { tr("island.times.header") }
         public static var timesAdd: String { tr("island.times.add") }
         public static var timesField: String { tr("island.times.field") }
+        public static var awakeWarning: String { tr("island.awakeWarning") }
+        public static var awakeWarningOff: String { tr("island.awakeWarning.off") }
+        public static var awakeWarningCaption: String { tr("island.awakeWarning.caption") }
         public static func timesCaption(_ count: Int) -> String { tr("island.times.caption", count) }
         public static func timerTimesCaption(_ count: Int) -> String { tr("island.times.timer.caption", count) }
         public static var timesAmount: String { tr("island.times.amount") }
