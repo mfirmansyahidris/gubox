@@ -57,7 +57,7 @@ struct CardContainer<Content: View>: View {
     var body: some View {
         content()
             .padding(Layout.cardPadding)
-            .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: .infinity, alignment: .topLeading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Layout.cardCornerRadius))
             .overlay {
                 RoundedRectangle(cornerRadius: Layout.cardCornerRadius)
