@@ -103,7 +103,7 @@ final class AlertBanner: NSPanel {
         edge.strokeColor = alert.tone.color.cgColor
         if !isVisible { orderFrontRegardless() }
         isShowing = true
-        morph(to: target, spring: true)
+        Self.morph([fill, edge], to: target, spring: true)
         CATransaction.begin()
         edge.opacity = lightEdge ? 1 : 0
         CATransaction.commit()
@@ -137,7 +137,7 @@ final class AlertBanner: NSPanel {
                 self.onHidden?()
             }
         }
-        morph(to: path(closedRect), spring: false)
+        Self.morph([fill, edge], to: path(closedRect), spring: false)
         CATransaction.commit()
     }
 
@@ -165,9 +165,9 @@ final class AlertBanner: NSPanel {
         return button
     }
 
-    private func morph(to target: CGPath, spring: Bool) {
+    static func morph(_ layers: [CAShapeLayer], to target: CGPath, spring: Bool) {
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        for layer in [fill, edge] {
+        for layer in layers {
             let animation: CABasicAnimation
             if spring, !reduceMotion {
                 let springAnimation = CASpringAnimation(keyPath: "path")

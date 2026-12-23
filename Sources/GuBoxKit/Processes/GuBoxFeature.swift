@@ -26,6 +26,9 @@ public enum GuBoxFeature: String, CaseIterable, Sendable {
         }
     }
 
+    /// "Menu Bar", without "guBOX".
+    public var shortName: String { appName.replacingOccurrences(of: "guBOX ", with: "") }
+
     /// The same symbol as in the dashboard's sidebar.
     public var symbol: String {
         switch self {
@@ -69,6 +72,16 @@ public enum FeatureLoginItem {
     /// What the helper last reported, or nil before it ever ran.
     public static func status(of feature: GuBoxFeature) -> Status? {
         GuBoxProcess.sharedDefaults.string(forKey: statusKey(feature)).flatMap(Status.init(rawValue:))
+    }
+
+    /// Nil when it was never set.
+    static func isWanted(_ feature: GuBoxFeature) -> Bool? {
+        GuBoxProcess.sharedDefaults.object(forKey: wantedKey(feature)) as? Bool
+    }
+
+    /// Saves the wanted state without asking the helper to apply it.
+    static func keepWish(_ wish: Bool?, for feature: GuBoxFeature) {
+        GuBoxProcess.sharedDefaults.set(wish, forKey: wantedKey(feature))
     }
 
     /// Called from the dashboard. The helper applies it the next time it runs `apply`.

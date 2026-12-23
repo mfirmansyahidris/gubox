@@ -31,6 +31,14 @@ Security and click **Open Anyway**.
 The first time it opens, guBOX asks which features to add: Menu bar, Scroll or Notch. The
 ones you leave out stay in the sidebar under "Not installed", each with an Add button.
 
+To remove guBOX, open its Settings and click **Uninstall**. It takes the features along, and the
+settings too if you tick that. If you installed it with Homebrew, run
+`brew uninstall --force --cask gubox` afterwards to clear its record.
+
+With Homebrew alone: `brew uninstall --zap --cask gubox` removes guBOX, its features and settings.
+If you move guBOX to the Trash yourself, the notch asks what to do with its features (when guBOX Notch is running).
+Without `--zap`, the features stay in Applications.
+
 ## Features
 
 | Feature  | Status      | What it does                                                         |
@@ -264,6 +272,7 @@ Sources/
     Settings/             AppSettings, synced between processes
     Monitoring/           SystemMonitor, the shared sampler
     Processes/            Process identities and inter-process messages
+    Removal/              Watches for the dashboard going to the Trash, and uninstalls
     StatusItem/           Menu bar item config, snapshot and renderer
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings

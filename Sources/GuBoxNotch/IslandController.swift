@@ -32,6 +32,8 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// Battery, heat, CPU, memory and disk alerts, and the shape that shows them.
     private var alertMonitor: AlertMonitor?
     private var banner: AlertBanner?
+    /// Asks what to do with the features when the dashboard goes to the Trash.
+    private let removal = RemovalNotice()
     /// Each tab's view, made the first time it shows. Survives rebuilding the panel, so a
     /// settings change keeps the shell session, the note and the shelf.
     private var contents: [IslandTabKind: IslandContent] = [:]
@@ -107,6 +109,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         updateDragWatch()
         applyTimeChoices()
         updateAlerts()
+        startRemovalNotice()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { _ in
@@ -202,6 +205,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         presenter.end(animated: false)
         installHitWindow()
         dropBanner()
+        removal.placeAgain()
         if !isOpen {
             pill?.orderOut(nil)
             pill = nil
@@ -415,7 +419,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     // MARK: Open and close
 
     func open() {
-        guard !isOpen, !presenter.isActive else { return }
+        guard !isOpen, !presenter.isActive, !removal.isShowing else { return }
         presentsNext = false
         banner?.hide()
         stopChime()
@@ -1293,6 +1297,24 @@ final class IslandController: NSObject, NSWindowDelegate {
             if pill?.isVisible == true { pill?.orderFrontRegardless() }
         }
         banner.onHidden = { [weak self] in self?.alertHidden() }
+    }
+
+    // MARK: The dashboard in the Trash
+
+    /// Also with the panel switched off: the question matters more than the setting.
+    private func startRemovalNotice() {
+        removal.place = { [weak self] in
+            guard let self, let screen = self.activeScreen else { return nil }
+            return .init(notch: NotchGeometry.frame(for: self.settings, on: screen), color: self.settings.color.nsColor,
+                         radius: self.notchRadius, ear: self.ear, tallest: self.settings.windowHeight)
+        }
+        removal.onShow = { [weak self] in
+            self?.close(restoreFocus: false)
+            self?.dropBanner()
+            self?.pill?.orderOut(nil)
+        }
+        removal.onHidden = { [weak self] in self?.updatePill() }
+        removal.start()
     }
 
     // MARK: NSWindowDelegate

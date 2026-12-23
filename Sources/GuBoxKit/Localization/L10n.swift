@@ -42,6 +42,46 @@ public enum L10n {
         public static var notNow: String { tr("welcome.notNow") }
     }
 
+    public enum Removal {
+        public static var trashedTitle: String { tr("removal.trashed.title") }
+        /// "Menu Bar, Scroll and Notch are separate apps and are still installed."
+        public static func stillInstalled(_ names: [String]) -> String {
+            names.count > 1 ? tr("removal.trashed.detail", list(names)) : tr("removal.trashed.detail.one", list(names))
+        }
+        /// "Menu Bar, Scroll and Notch"
+        private static func list(_ names: [String]) -> String {
+            guard names.count > 1, let last = names.last else { return names.first ?? "" }
+            return tr("removal.list", names.dropLast().joined(separator: ", "), last)
+        }
+        public static var uninstallAll: String { tr("removal.uninstallAll") }
+        public static var putBack: String { tr("removal.putBack") }
+        public static var keep: String { tr("removal.keep") }
+        public static var confirmTitle: String { tr("removal.confirm.title") }
+        public static var confirmDetail: String { tr("removal.confirm.detail") }
+        public static var alsoData: String { tr("removal.alsoData") }
+        public static var uninstall: String { tr("removal.uninstall") }
+        public static var uninstalling: String { tr("removal.uninstalling") }
+        public static var cancel: String { tr("removal.cancel") }
+        public static var done: String { tr("removal.done") }
+        public static var dataKept: String { tr("removal.done.dataKept") }
+        public static var dataTrashed: String { tr("removal.done.dataTrashed") }
+        public static var notDone: String { tr("removal.notDone") }
+        public static func notDoneDetail(_ app: String) -> String { tr("removal.notDone.detail", app) }
+        public static var back: String { tr("removal.back") }
+        public static var backDetail: String { tr("removal.back.detail") }
+        public static var notBack: String { tr("removal.notBack") }
+        public static var notBackDetail: String { tr("removal.notBack.detail") }
+        public static var kept: String { tr("removal.kept") }
+        public static var keptDetail: String { tr("removal.kept.detail") }
+        public static var section: String { tr("removal.section") }
+        public static func sectionDetail(_ names: [String]) -> String { tr("removal.section.detail", list(names)) }
+        public static var openConfirm: String { tr("removal.openConfirm") }
+        public static var homebrew: String { tr("removal.homebrew") }
+        public static func homebrewDetail(_ command: String) -> String { tr("removal.homebrew.detail", command) }
+        public static var copy: String { tr("removal.copy") }
+        public static var close: String { tr("removal.close") }
+    }
+
     public enum Updates {
         public static var title: String { tr("updates.title") }
         public static func available(_ version: String) -> String { tr("updates.available", version) }

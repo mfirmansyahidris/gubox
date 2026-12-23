@@ -68,6 +68,8 @@ struct GeneralSettingsView: View {
                     }
                 }
             }
+
+            UninstallSection()
         }
         .formStyle(.grouped)
         .frame(maxWidth: 560)

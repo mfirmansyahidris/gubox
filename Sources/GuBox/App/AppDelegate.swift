@@ -16,9 +16,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Closing the dashboard quits this process entirely; the menu bar helper keeps running.
-    /// During an update it stays until the new version is open.
+    /// During an update it stays until the new version is open, and after uninstalling until
+    /// the settings are gone.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !environment.updates.isRestarting
+        !environment.updates.isRestarting && !Uninstaller.isFinishing
     }
 
     /// Opening guBOX again (Finder, Spotlight) brings the dashboard back.

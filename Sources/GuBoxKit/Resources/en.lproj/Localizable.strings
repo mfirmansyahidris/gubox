@@ -31,6 +31,39 @@
 "welcome.continue" = "Continue";
 "welcome.notNow" = "Not now";
 
+/* Removing guBOX */
+"removal.trashed.title" = "guBOX was moved to the Trash";
+"removal.trashed.detail" = "%@ are separate apps and are still installed.";
+"removal.trashed.detail.one" = "%@ is a separate app and is still installed.";
+"removal.list" = "%1$@ and %2$@";
+"removal.uninstallAll" = "Uninstall everything…";
+"removal.putBack" = "Put back";
+"removal.keep" = "Keep features";
+"removal.confirm.title" = "Uninstall guBOX and its features?";
+"removal.confirm.detail" = "These apps will close and move to the Trash.";
+"removal.alsoData" = "Also delete settings and data";
+"removal.uninstall" = "Uninstall";
+"removal.uninstalling" = "Uninstalling…";
+"removal.cancel" = "Cancel";
+"removal.done" = "guBOX was uninstalled";
+"removal.done.dataKept" = "Your settings were kept for next time.";
+"removal.done.dataTrashed" = "Settings and data are in the Trash too.";
+"removal.notDone" = "guBOX wasn't fully uninstalled";
+"removal.notDone.detail" = "%@ could not be removed. Quit it and move it to the Trash yourself.";
+"removal.back" = "guBOX is back in Applications";
+"removal.back.detail" = "Nothing was changed.";
+"removal.notBack" = "guBOX couldn't be put back";
+"removal.notBack.detail" = "In the Trash, right-click guBOX and choose Put Back.";
+"removal.kept" = "Features kept";
+"removal.kept.detail" = "To remove them later, put guBOX back and open Settings, then Uninstall.";
+"removal.section" = "Uninstall guBOX and its features";
+"removal.section.detail" = "%@ will close and move to the Trash. Your settings and data are kept unless you choose to delete them too. Permissions you gave stay in System Settings until you remove them there.";
+"removal.openConfirm" = "Uninstall…";
+"removal.homebrew" = "Installed with Homebrew";
+"removal.homebrew.detail" = "After uninstalling, run this to clear its record:\n%@";
+"removal.copy" = "Copy";
+"removal.close" = "Close";
+
 /* Updates */
 "updates.title" = "Updates";
 "updates.available" = "guBOX %@ is available";
