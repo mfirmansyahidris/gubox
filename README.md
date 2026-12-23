@@ -26,11 +26,33 @@ guBOX needs macOS 14 Sonoma or later and Apple silicon. Install it in one of two
   drag guBOX to Applications.
 
 guBOX is not notarized by Apple, so macOS blocks it the first time, whichever way you
-installed it. Open it once and close the message, then go to System Settings → Privacy &
-Security and click **Open Anyway**.
+installed it. [Allow it once](#if-macos-blocks-gubox) and it opens normally from then on.
 
 The first time it opens, guBOX asks which features to add: Menu bar, Scroll or Notch. The
 ones you leave out stay in the sidebar under "Not installed", each with an Add button.
+
+### If macOS blocks guBOX
+
+Apple only notarizes apps from paid developer accounts, and guBOX doesn't have one. macOS
+therefore says that it could not check guBOX for malicious software. To allow it:
+
+1. Open guBOX from Applications. When the message appears, click **Done**, not **Move to Trash**.
+2. Open System Settings → **Privacy & Security** and scroll down to **Security**.
+3. Next to the message about guBOX, click **Open Anyway**. The button stays for about an
+   hour; if it is gone, open guBOX again.
+4. Confirm that you want to open it, with your password if macOS asks.
+
+The features you add from inside guBOX open without asking again. These are the steps
+[Apple gives](https://support.apple.com/102445) for apps it has not checked.
+
+Or do it in Terminal. This removes the mark macOS puts on downloaded apps:
+
+```bash
+chmod -R u+w /Applications/guBOX.app && xattr -dr com.apple.quarantine /Applications/guBOX.app
+```
+
+Either way, only do this for a copy that came from this repository's
+[releases](https://github.com/mfirmansyahidris/gubox/releases) or the Homebrew command above.
 
 To remove guBOX, open its Settings and click **Uninstall**. It takes the features along, and the
 settings too if you tick that. If you installed it with Homebrew, run
