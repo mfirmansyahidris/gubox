@@ -10,12 +10,23 @@ import AppKit
 public enum StatusItemRenderer {
     private static let height: CGFloat = 22
 
-    /// guBOX's own icon, used when no item is shown.
+    /// guBOX's own icon, used when no item is shown: the toolbox of `Support/Logo/gubox-icon.svg`
+    /// in one colour, with the lid and latch cut out.
     public static var icon: NSImage {
-        let symbol = NSImage(systemSymbolName: "gauge.with.dots.needle.67percent",
-                             accessibilityDescription: L10n.App.name) ?? NSImage()
-        symbol.isTemplate = true
-        return symbol
+        let image = NSImage(size: NSSize(width: 18, height: 16), flipped: true) { _ in
+            NSColor.black.set()
+            let handle = NSBezierPath(roundedRect: NSRect(x: 6, y: 1, width: 6, height: 7), xRadius: 2, yRadius: 2)
+            handle.lineWidth = 1.6
+            handle.stroke()
+            NSBezierPath(roundedRect: NSRect(x: 0.5, y: 4, width: 17, height: 11.5), xRadius: 2, yRadius: 2).fill()
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSRect(x: 0, y: 8.5, width: 18, height: 1).fill(using: .clear)
+            NSBezierPath(roundedRect: NSRect(x: 6.5, y: 8, width: 5, height: 3.5), xRadius: 1, yRadius: 1).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = L10n.App.name
+        return image
     }
 
     public static func image(for entry: StatusItemEntry, values: StatusValues) -> NSImage {
