@@ -82,6 +82,7 @@ final class FeaturesContent: NSObject, IslandContent {
     }
 
     private func press(_ button: FeatureButton) {
+        guard openKind == nil else { return }
         if button.kind == .clock {
             ActionControls.openClock()
             return
@@ -117,7 +118,11 @@ final class FeaturesContent: NSObject, IslandContent {
             self.panelMask.path = self.circle(FeatureButton.diameter / 2)
             self.buildPanel(kind)
             self.panel.isHidden = false
-            self.animateMask(from: FeatureButton.diameter / 2, to: self.coveringRadius, completion: nil)
+            self.animateMask(from: FeatureButton.diameter / 2, to: self.coveringRadius) { [weak self] in
+                // Clicks and the pointer go through the masked panel to the buttons under it.
+                guard let self, self.openKind == kind else { return }
+                self.buttons.forEach { $0.isHidden = true }
+            }
         }
         if let onPanel { onPanel(kind, grow) } else { grow() }
     }
@@ -126,6 +131,7 @@ final class FeaturesContent: NSObject, IslandContent {
     private func closePanel(animated: Bool) {
         guard openKind != nil else { return }
         openKind = nil
+        buttons.forEach { $0.isHidden = false }
         onPanel?(nil, {})
         embedded?.didHide()
         let leaving = embedded
