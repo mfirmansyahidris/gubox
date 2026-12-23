@@ -8,6 +8,7 @@ enum Palette {
     static let memory = Color(nsColor: PaletteColor.memory)
     static let memoryWired = Color(nsColor: PaletteColor.memoryWired)
     static let memoryCompressed = Color(nsColor: PaletteColor.memoryCompressed)
+    static let swap = Color(nsColor: PaletteColor.swap)
     static let download = Color(nsColor: PaletteColor.download)
     static let upload = Color(nsColor: PaletteColor.upload)
     static let disk = Color(nsColor: PaletteColor.disk)

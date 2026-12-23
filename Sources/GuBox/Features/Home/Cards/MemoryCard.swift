@@ -87,6 +87,7 @@ struct MemoryCard: View {
             StatRow(label: L10n.Memory.compressed, value: Formatters.memory(memory.compressed),
                     tint: Palette.memoryCompressed)
             StatRow(label: L10n.Memory.cached, value: Formatters.memory(memory.cached), tint: Palette.track)
+            StatRow(label: L10n.Memory.swap, value: Formatters.memory(memory.swapUsed), tint: Palette.swap)
         }
     }
 }
