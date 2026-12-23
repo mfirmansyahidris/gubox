@@ -5,9 +5,7 @@ import Testing
 @Suite("Import from Lookout")
 struct LookoutImportTests {
     @Test func copiesSettingsButNotWhatMacOSDecides() {
-        let name = "gubox.tests.import.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defer { defaults.removePersistentDomain(forName: name) }
+        let defaults = TestDefaults()
         defaults.set("dark", forKey: "settings.appearance")
 
         LookoutImport.copy([

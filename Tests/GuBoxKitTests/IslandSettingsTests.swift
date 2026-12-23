@@ -4,12 +4,7 @@ import Testing
 
 @Suite("Island settings")
 struct IslandSettingsTests {
-    private func freshDefaults() -> UserDefaults {
-        let name = "gubox.tests.island.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: name)!
-        defaults.removePersistentDomain(forName: name)
-        return defaults
-    }
+    private func freshDefaults() -> UserDefaults { TestDefaults() }
 
     @Test func defaultsWhenNothingSaved() {
         let settings = IslandSettings.load(from: freshDefaults())
