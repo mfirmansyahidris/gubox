@@ -93,59 +93,6 @@ struct DiskWritesCard: View {
     }
 }
 
-/// The apps that wrote, or read, the most.
-struct TopDiskAppsCard: View {
-    let wear: DiskWear
-    @AppStorage("diskWear.sortsByRead") private var byRead = false
-
-    var body: some View {
-        let apps = wear.apps.sorted { amount($0) > amount($1) }.prefix(6)
-        let top = Double(max(1, apps.first.map(amount) ?? 1))
-        CardContainer {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    CardTitle(title: L10n.DiskWear.topApps, symbol: "list.number", tint: Palette.disk)
-                    Spacer()
-                    Picker(L10n.DiskWear.topApps, selection: $byRead) {
-                        Text(L10n.DiskWear.sortWritten).tag(false)
-                        Text(L10n.DiskWear.sortRead).tag(true)
-                    }
-                    .labelsHidden()
-                    .controlSize(.small)
-                    .fixedSize()
-                }
-                if apps.isEmpty {
-                    Missing(isLoaded: wear.isLoaded, text: L10n.DiskWear.noApps)
-                } else {
-                    VStack(spacing: 8) {
-                        ForEach(apps) { app in
-                            VStack(spacing: 3) {
-                                HStack(spacing: 8) {
-                                    Text(app.name).lineLimit(1).truncationMode(.middle)
-                                    Spacer(minLength: 8)
-                                    Text(Formatters.storage(amount(app))).monospacedDigit().foregroundStyle(.secondary)
-                                }
-                                .font(.callout)
-                                GeometryReader { space in
-                                    Capsule().fill(Palette.track)
-                                    Capsule().fill(Palette.disk).frame(width: max(3, space.size.width * Double(amount(app)) / top))
-                                }
-                                .frame(height: 3)
-                            }
-                        }
-                    }
-                    Text(L10n.DiskWear.appsCaption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-    }
-
-    private func amount(_ app: AppDiskUse) -> UInt64 { byRead ? app.bytesRead : app.bytesWritten }
-}
-
 /// A spinner at first, then why there is nothing.
 private struct Missing: View {
     let isLoaded: Bool

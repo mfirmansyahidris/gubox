@@ -1,15 +1,22 @@
 import GuBoxKit
 import SwiftUI
 
-/// The first page: this Mac and how it is doing. The order fills four columns with two rows:
-/// the Mac and its live metrics, then everything about the disk.
+/// The first page: this Mac and how it is doing. The order fills four columns: the Mac and
+/// its live metrics, the disk and the top apps, then how the disk wears.
 struct HomeView: View {
-    private enum Card: CaseIterable {
+    private enum Card {
         case mac, cpu, memory, network
-        case disk, health, writes, apps
+        case disk, topCPU, topMemory, topNetwork
+        case topDisk, health, writes
+    }
+
+    private struct Cell: Hashable {
+        let card: Card
+        var span = 1
     }
 
     @State private var wear = DiskWear()
+    @State private var top = TopApps()
     @State private var columns = 4
 
     var body: some View {
@@ -17,7 +24,9 @@ struct HomeView: View {
             Grid(horizontalSpacing: Layout.gridSpacing, verticalSpacing: Layout.gridSpacing) {
                 ForEach(rows, id: \.self) { row in
                     GridRow {
-                        ForEach(row, id: \.self, content: view)
+                        ForEach(row, id: \.self) { cell in
+                            view(for: cell.card).gridCellColumns(cell.span)
+                        }
                     }
                 }
             }
@@ -26,15 +35,31 @@ struct HomeView: View {
         }
         .navigationTitle(L10n.Section.home)
         .task { await wear.run() }
+        .task { await top.run() }
     }
 
-    private var rows: [[Card]] {
-        let cards = Card.allCases
-        return stride(from: 0, to: cards.count, by: columns).map { Array(cards[$0..<min($0 + columns, cards.count)]) }
+    /// Fills every row.
+    private var cells: [Cell] {
+        let first: [Card] = [.mac, .cpu, .memory, .network, .disk, .topCPU, .topMemory, .topNetwork, .topDisk, .health]
+        return first.map { Cell(card: $0) } + [Cell(card: .writes, span: 2)]
     }
 
-    /// Four, or half as many while they would be too narrow. Never three: that would split
-    /// the disk cards over the rows.
+    private var rows: [[Cell]] {
+        var rows: [[Cell]] = []
+        var free = 0
+        for cell in cells {
+            let cell = Cell(card: cell.card, span: min(cell.span, columns))
+            if cell.span > free {
+                rows.append([])
+                free = columns
+            }
+            rows[rows.count - 1].append(cell)
+            free -= cell.span
+        }
+        return rows
+    }
+
+    /// Four, or half as many while they would be too narrow. Never three: that would leave gaps.
     private nonisolated static func columns(in width: CGFloat) -> Int {
         [4, 2].first { (width + Layout.gridSpacing) / CGFloat($0) >= Layout.cardMinWidth + Layout.gridSpacing } ?? 1
     }
@@ -47,9 +72,12 @@ struct HomeView: View {
         case .memory: MemoryCard()
         case .network: NetworkCard()
         case .disk: DiskCard()
+        case .topCPU: TopAppsCard(kind: .cpu, top: top)
+        case .topMemory: TopAppsCard(kind: .memory, top: top)
+        case .topNetwork: TopAppsCard(kind: .network, top: top)
+        case .topDisk: TopAppsCard(kind: .disk, top: top)
         case .health: SSDHealthCard(wear: wear)
         case .writes: DiskWritesCard(wear: wear)
-        case .apps: TopDiskAppsCard(wear: wear)
         }
     }
 }

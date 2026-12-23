@@ -638,8 +638,12 @@
 "diskWear.estimate" = "Pale days are averages, for times guBOX was not counting. guBOX Menu Bar counts while it runs.";
 "diskWear.noHistory" = "Counting starts now. The first day shows here soon.";
 "diskWear.dayDetail" = "%@ written, %@ of it swap";
-"diskWear.topApps" = "Top disk apps";
-"diskWear.sortWritten" = "Written";
-"diskWear.sortRead" = "Read";
-"diskWear.appsCaption" = "Since each app was opened. macOS hides most of its own services.";
-"diskWear.noApps" = "Nothing to show yet.";
+
+/* Top apps */
+"topApps.cpu" = "Top CPU apps";
+"topApps.memory" = "Top memory apps";
+"topApps.network" = "Top network apps";
+"topApps.disk" = "Top disk apps";
+"topApps.none" = "Nothing right now.";
+"topApps.memory.caption" = "macOS hides most of its own services.";
+"topApps.disk.caption" = "Written since each app was opened. macOS hides most of its own services.";

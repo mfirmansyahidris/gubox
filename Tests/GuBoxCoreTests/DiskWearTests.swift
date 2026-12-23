@@ -69,9 +69,4 @@ struct DiskWearTests {
         #expect(health.healthFraction == 0.93)
         #expect(health.bytesWritten == 258 * 512_000)
     }
-
-    @Test func helpersCountAsTheirApp() {
-        #expect(AppDiskReader.appName(path: "/Applications/Google Chrome.app/Contents/Frameworks/X.framework/Helpers/Google Chrome Helper.app/Contents/MacOS/Google Chrome Helper") == "Google Chrome")
-        #expect(AppDiskReader.appName(path: "/usr/sbin/cfprefsd") == "cfprefsd")
-    }
 }

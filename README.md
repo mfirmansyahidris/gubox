@@ -44,7 +44,7 @@ Without `--zap`, the features stay in Applications.
 
 | Feature  | Status      | What it does                                                         |
 | -------- | ----------- | -------------------------------------------------------------------- |
-| Overview | Available   | Live CPU, memory, network and disk, with hardware info, SSD health, data written per day and the apps that use the disk most |
+| Overview | Available   | Live CPU, memory, network and disk, with hardware info, SSD health, data written per day and the apps that use the most CPU, memory, network and disk |
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for guBOX Scroll only |
 | Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch) |

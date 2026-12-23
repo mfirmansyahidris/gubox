@@ -509,11 +509,16 @@ public enum L10n {
         public static var estimate: String { tr("diskWear.estimate") }
         public static var noHistory: String { tr("diskWear.noHistory") }
         public static func dayDetail(_ written: String, _ swap: String) -> String { tr("diskWear.dayDetail", written, swap) }
-        public static var topApps: String { tr("diskWear.topApps") }
-        public static var sortWritten: String { tr("diskWear.sortWritten") }
-        public static var sortRead: String { tr("diskWear.sortRead") }
-        public static var appsCaption: String { tr("diskWear.appsCaption") }
-        public static var noApps: String { tr("diskWear.noApps") }
+    }
+
+    public enum TopApps {
+        public static var cpu: String { tr("topApps.cpu") }
+        public static var memory: String { tr("topApps.memory") }
+        public static var network: String { tr("topApps.network") }
+        public static var disk: String { tr("topApps.disk") }
+        public static var none: String { tr("topApps.none") }
+        public static var memoryCaption: String { tr("topApps.memory.caption") }
+        public static var diskCaption: String { tr("topApps.disk.caption") }
     }
 
     public enum Disk {

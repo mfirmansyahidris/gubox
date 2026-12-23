@@ -7,7 +7,6 @@ import Observation
 final class DiskWear {
     private(set) var health: SSDHealth?
     private(set) var log: DiskLog?
-    private(set) var apps: [AppDiskUse] = []
     /// The first read is done, so a missing value is not one still coming.
     private(set) var isLoaded = false
 
@@ -16,9 +15,9 @@ final class DiskWear {
         while !Task.isCancelled {
             let found = await Task.detached(priority: .utility) {
                 let health = SSDHealthReader.read()
-                return (health, DiskLogStore.record(health: health), AppDiskReader.read())
+                return (health, DiskLogStore.record(health: health))
             }.value
-            (health, log, apps) = found
+            (health, log) = found
             isLoaded = true
             try? await Task.sleep(for: .seconds(10), tolerance: .seconds(2))
         }
