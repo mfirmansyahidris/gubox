@@ -2,13 +2,13 @@ import GuBoxKit
 import SwiftUI
 
 /// The first page: this Mac and how it is doing. The order fills four columns: the Mac and
-/// its live metrics, the disk and the top apps, how the disk wears, then the battery.
+/// its live metrics, the disk and the top apps, how the disk wears, then battery and heat.
 struct HomeView: View {
     private enum Card {
         case mac, cpu, memory, network
         case disk, topCPU, topMemory, topNetwork
         case topDisk, health, writes
-        case battery, topBattery
+        case battery, topBattery, temperature
     }
 
     private struct Cell: Hashable {
@@ -19,6 +19,7 @@ struct HomeView: View {
     @Environment(BatteryHistory.self) private var battery
     @State private var wear = DiskWear()
     @State private var top = TopApps()
+    @State private var cooling = Cooling()
     @State private var columns = 4
 
     var body: some View {
@@ -39,14 +40,15 @@ struct HomeView: View {
         .task { await wear.run() }
         .task { await battery.run() }
         .task { await top.run() }
+        .task { await cooling.run() }
     }
 
     /// Fills every row, with or without a battery.
     private var cells: [Cell] {
         let first: [Card] = [.mac, .cpu, .memory, .network, .disk, .topCPU, .topMemory, .topNetwork, .topDisk, .health]
         let rest = battery.status == nil
-            ? [Cell(card: .writes, span: 2)]
-            : [Cell(card: .writes, span: 2), Cell(card: .battery, span: 2), Cell(card: .topBattery, span: 2)]
+            ? [Cell(card: .writes), Cell(card: .temperature)]
+            : [Cell(card: .writes, span: 2), Cell(card: .battery, span: 2), Cell(card: .topBattery), Cell(card: .temperature)]
         return first.map { Cell(card: $0) } + rest
     }
 
@@ -86,6 +88,7 @@ struct HomeView: View {
         case .writes: DiskWritesCard(wear: wear)
         case .battery: BatteryCard(isWide: columns > 1)
         case .topBattery: TopAppsCard(kind: .battery, top: top)
+        case .temperature: TemperatureCard(cooling: cooling)
         }
     }
 }

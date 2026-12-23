@@ -662,3 +662,14 @@
 "topApps.disk.caption" = "Written since each app was opened. macOS hides most of its own services.";
 "topApps.battery.caption" = "Power for their work on the processor. macOS hides most of its own services.";
 "topApps.watts" = "%@ W";
+
+/* Temperature and fan */
+"cooling.temperature" = "Temperature";
+"cooling.temperatureAndFan" = "Temperature and fan";
+"cooling.chip" = "Chip";
+"cooling.ssd" = "SSD";
+"cooling.battery" = "Battery";
+"cooling.off" = "Off";
+"cooling.still" = "The fan is not turning.";
+"cooling.rpm" = "%@ rpm";
+"cooling.ofTop" = "%@ of its top speed";

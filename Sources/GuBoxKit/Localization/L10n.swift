@@ -537,6 +537,18 @@ public enum L10n {
         public static func watts(_ amount: String) -> String { tr("topApps.watts", amount) }
     }
 
+    public enum Cooling {
+        public static var temperature: String { tr("cooling.temperature") }
+        public static var temperatureAndFan: String { tr("cooling.temperatureAndFan") }
+        public static var chip: String { tr("cooling.chip") }
+        public static var ssd: String { tr("cooling.ssd") }
+        public static var battery: String { tr("cooling.battery") }
+        public static var off: String { tr("cooling.off") }
+        public static var still: String { tr("cooling.still") }
+        public static func rpm(_ speed: String) -> String { tr("cooling.rpm", speed) }
+        public static func ofTop(_ share: String) -> String { tr("cooling.ofTop", share) }
+    }
+
     public enum Disk {
         public static var read: String { tr("disk.read") }
         public static var write: String { tr("disk.write") }
