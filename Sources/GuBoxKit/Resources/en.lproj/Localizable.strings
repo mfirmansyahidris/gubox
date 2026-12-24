@@ -697,6 +697,10 @@
 "cleaner.caches.detail" = "Apps make these again when needed";
 "cleaner.developer" = "Developer files";
 "cleaner.developer.detail" = "The next build takes longer";
+"cleaner.installers" = "Old installers";
+"cleaner.installers.detail" = "In Downloads for over 30 days";
+"cleaner.backups" = "iPhone backups";
+"cleaner.backups.detail" = "Made on this Mac. Keep the ones you may need";
 "cleaner.intro" = "Find files you no longer need";
 "cleaner.scan" = "Scan";
 "cleaner.scanAgain" = "Scan again";

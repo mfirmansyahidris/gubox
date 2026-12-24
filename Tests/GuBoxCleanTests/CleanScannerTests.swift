@@ -32,6 +32,39 @@ final class Library {
 
 private let chrome = InstalledApps.App(id: "com.google.Chrome", name: "Google Chrome")
 
+@Suite struct InstallerAndBackupTests {
+    private func scan(_ home: Library, protected: Bool = false) -> [CleanKind: CleanGroup] {
+        let groups = CleanScanner(library: home.url.appendingPathComponent("Library"), apps: InstalledApps(apps: []), running: [], readsProtected: protected).scan()
+        return Dictionary(uniqueKeysWithValues: groups.map { ($0.kind, $0) })
+    }
+
+    @Test func findsOldInstallersOnly() throws {
+        let home = try Library("Downloads/Old.dmg", "Downloads/Apps/Old.pkg", "Downloads/New.dmg", "Downloads/Old.pdf", "Documents/Old.dmg")
+        let old = Date().addingTimeInterval(-40 * 86_400)
+        for path in ["Downloads/Old.dmg", "Downloads/Apps/Old.pkg", "Downloads/Old.pdf", "Documents/Old.dmg"] {
+            try FileManager.default.setAttributes([.creationDate: old, .modificationDate: old], ofItemAtPath: home.url.path + "/" + path)
+        }
+        let group = scan(home)[.installers]
+        #expect(home.paths(group) == ["Downloads/Old.dmg", "Downloads/Apps/Old.pkg"])
+        #expect(group?.items.contains { !$0.isUserFile } == false)
+    }
+
+    @Test func findsBackupsOnlyWithAccess() throws {
+        let place = "Library/Application Support/MobileSync/Backup/"
+        let home = try Library(place + "0001/data", place + "0002/data")
+        try PropertyListSerialization.data(fromPropertyList: ["Device Name": "My iPhone", "Last Backup Date": Date()], format: .xml, options: 0)
+            .write(to: home.url.appendingPathComponent(place + "0001/Info.plist"))
+        #expect(scan(home)[.backups]?.items.isEmpty == true)
+        let found = scan(home, protected: true)
+        #expect(found[.backups]?.items.first?.name.hasPrefix("My iPhone, ") == true && found[.backups]?.items.count == 1)
+        #expect(found[.leftovers]?.items.isEmpty == true)
+    }
+
+    @Test func ticksNeitherAtFirst() {
+        #expect(CleanKind.allCases.filter(\.isSelectedAtFirst) == [.leftovers, .logs])
+    }
+}
+
 @Suite struct LeftoverTests {
     @Test func leavesMacOSFoldersWithAnAppsName() throws {
         let library = try Library("Application Support/com.acme.Music/a", "Preferences/com.acme.Music.plist", "Application Support/Music/a", "Caches/Music/a")

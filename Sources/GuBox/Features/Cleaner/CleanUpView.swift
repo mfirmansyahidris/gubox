@@ -118,7 +118,7 @@ private struct CleanKindRow: View {
     }
 
     private func list(_ group: CleanGroup) -> some View {
-        let count = kind == .leftovers || group.items.count <= Self.shown + 1 ? group.items.count : Self.shown
+        let count = kind.namesAll || group.items.count <= Self.shown + 1 ? group.items.count : Self.shown
         let others = group.items.dropFirst(count)
         return VStack(alignment: .leading, spacing: 5) {
             ForEach(group.items.prefix(count)) { item in
@@ -162,6 +162,8 @@ private struct CleanKindRow: View {
         case .logs: "doc.text"
         case .caches: "square.stack.3d.up"
         case .developer: "hammer"
+        case .installers: "shippingbox"
+        case .backups: "iphone"
         }
     }
 }

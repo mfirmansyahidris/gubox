@@ -2,12 +2,16 @@ import Foundation
 
 /// What a file is, which also says whether it is ticked from the start.
 public enum CleanKind: String, CaseIterable, Identifiable, Sendable {
-    case leftovers, logs, caches, developer
+    case leftovers, logs, caches, developer, installers, backups
 
     public var id: String { rawValue }
 
-    /// Nothing misses these. Caches and builds are made again, which takes time.
+    /// Nothing misses these. Caches and builds are made again, which takes time, and an
+    /// installer or a backup may be the only one there is.
     public var isSelectedAtFirst: Bool { self == .leftovers || self == .logs }
+
+    /// Every item is worth a look, so none is added up with others.
+    public var namesAll: Bool { self == .leftovers || self == .installers || self == .backups }
 }
 
 /// Files that belong together, such as everything one app left behind.

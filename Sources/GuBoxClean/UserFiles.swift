@@ -14,6 +14,9 @@ public struct UserFile: Identifiable, Sendable, Equatable {
     let inode: UInt64
     let changed: Double
 
+    /// When it was downloaded, copied here or changed.
+    var lastPlaced: Date { max(created, Date(timeIntervalSince1970: changed)) }
+
     public var id: String { url.path }
     public var name: String { url.lastPathComponent }
 

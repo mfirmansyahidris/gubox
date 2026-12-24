@@ -25,7 +25,9 @@ public struct CleanScanner: Sendable {
             .leftovers: leftovers,
             .logs: appFiles(in: "Logs", without: taken),
             .caches: appFiles(in: "Caches", without: taken),
-            .developer: developer
+            .developer: developer,
+            .installers: installers(),
+            .backups: backups()
         ]
         return CleanKind.allCases.map { group($0, found[$0] ?? []) }
     }
@@ -135,6 +137,32 @@ public struct CleanScanner: Sendable {
             let url = library.appendingPathComponent(place.path)
             guard Files.isPlain(url) else { continue }
             items.merge(CleanItem(name: place.name, urls: [url], bytes: 0, owners: Set(place.owners.map { $0.lowercased() })))
+        }
+        return Array(items.values)
+    }
+
+    // MARK: - Installers and backups
+
+    /// Disk images and packages that have been in Downloads for a while.
+    private func installers() -> [CleanItem] {
+        let limit = Date().addingTimeInterval(-30 * 86_400)
+        let found = UserFiles(home: library.deletingLastPathComponent()).scan(in: ["Downloads"], atLeast: 1) { name in
+            ["dmg", "pkg", "mpkg", "xip"].contains((name as NSString).pathExtension.lowercased())
+        }
+        var items: [String: CleanItem] = [:]
+        for file in found.files where file.lastPlaced < limit { items.merge(CleanItem(file)) }
+        return Array(items.values)
+    }
+
+    /// Backups of an iPhone or iPad that Finder made. Only with Full Disk Access.
+    private func backups() -> [CleanItem] {
+        guard readsProtected else { return [] }
+        var items: [String: CleanItem] = [:]
+        for url in Files.plain(in: library.appendingPathComponent("Application Support/MobileSync/Backup")) {
+            guard let info = NSDictionary(contentsOf: url.appendingPathComponent("Info.plist")) else { continue }
+            let device = info["Device Name"] as? String ?? info["Product Name"] as? String ?? url.lastPathComponent
+            let date = (info["Last Backup Date"] as? Date).map { ", " + $0.formatted(date: .abbreviated, time: .omitted) } ?? ""
+            items.merge(CleanItem(name: device + date, urls: [url], bytes: 0, owners: []))
         }
         return Array(items.values)
     }
