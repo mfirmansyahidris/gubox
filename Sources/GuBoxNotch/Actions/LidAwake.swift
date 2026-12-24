@@ -41,11 +41,11 @@ final class LidAwake {
 
     func turnOn() {
         guard state == .off else { return }
-        guard isOnPower else { askForPower(); return }
         // Someone already set it by other means: nothing to change, now or at the end.
         if LidReader.sleepIsDisabled, !leftOn { state = .on; return }
-        guard let helper = LidSleepSwitch() else { return }
         state = .asking
+        if !isOnPower { warnAboutPower() }
+        guard let helper = LidSleepSwitch() else { state = .off; return }
         LidPermission.keepAwake(helper.id).ask { [weak self] allowed in
             helper.scriptReturned()
             guard let self, allowed else {
@@ -60,9 +60,9 @@ final class LidAwake {
         }
     }
 
-    /// Says that the charger has to be connected; the switch goes back to off.
-    private func askForPower() {
-        state = .asking
+    /// Says that it works only with the charger. It can be turned on before that, and starts
+    /// once the charger is connected.
+    private func warnAboutPower() {
         let alert = NSAlert()
         alert.messageText = L10n.Island.awakeLidNoPower
         alert.informativeText = L10n.Island.awakeLidNoPowerDetail
@@ -73,7 +73,6 @@ final class LidAwake {
         }
         NSApp.activate()
         alert.runModal()
-        state = .off
     }
 
     func turnOff() {
