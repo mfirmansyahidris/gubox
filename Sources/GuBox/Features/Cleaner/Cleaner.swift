@@ -9,6 +9,7 @@ import Observation
 @Observable
 final class Cleaner {
     let trash = TrashedFiles()
+    let startup = StartupList()
     private(set) var phase: Phase = .start
     private(set) var groups: [CleanGroup] = []
     var selection = Set(CleanKind.allCases.filter(\.isSelectedAtFirst))
@@ -131,6 +132,11 @@ final class Cleaner {
         guard descriptor >= 0 else { return false }
         close(descriptor)
         return true
+    }
+
+    static func openLoginItems() {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") else { return }
+        NSWorkspace.shared.open(url)
     }
 
     static func openPrivacySettings(_ pane: String) {

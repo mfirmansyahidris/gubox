@@ -2,7 +2,7 @@ import GuBoxKit
 
 /// The tools of the Cleaner page, in the order of its list.
 enum CleanTool: String, CaseIterable {
-    case cleanUp, uninstall
+    case cleanUp, uninstall, startup
 
     var title: String { L10n.Cleaner.title(rawValue) }
     var detail: String { L10n.Cleaner.detail(rawValue) }
@@ -11,12 +11,13 @@ enum CleanTool: String, CaseIterable {
         switch self {
         case .cleanUp: "sparkles"
         case .uninstall: "xmark.app"
+        case .startup: "power"
         }
     }
 
     /// Restore belongs next to what it undoes.
-    var movesFiles: Bool { true }
+    var movesFiles: Bool { self != .startup }
 
     /// macOS keeps a part of the Library from it.
-    var readsLibrary: Bool { true }
+    var readsLibrary: Bool { self == .cleanUp || self == .uninstall }
 }

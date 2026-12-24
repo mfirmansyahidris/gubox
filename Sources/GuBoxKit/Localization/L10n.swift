@@ -763,6 +763,17 @@ public enum L10n {
         public static var canRestore: String { tr("cleaner.canRestore") }
         public static var canRestorePassword: String { tr("cleaner.canRestore.password") }
 
+        /// By the name of the group ("left") or kind ("login").
+        public static func startupGroup(_ group: String) -> String { tr("cleaner.startup.group.\(group)") }
+        public static func startupKind(_ kind: String) -> String { tr("cleaner.startup.kind.\(kind)") }
+        /// "Runs in the background, running now"
+        public static func startupRunning(_ kind: String) -> String { tr("cleaner.startup.running", kind) }
+        public static func startupParts(_ count: Int) -> String { tr("cleaner.startup.parts", count) }
+        public static var startupLocked: String { tr("cleaner.startup.locked") }
+        public static var startupNote: String { tr("cleaner.startup.note") }
+        public static func startupRefused(_ name: String) -> String { tr("cleaner.startup.refused", name) }
+        public static var startupRefusedDetail: String { tr("cleaner.startup.refused.detail") }
+
         /// The folder in the Trash: "Postman, removed by guBOX".
         public static func folder(_ name: String) -> String { tr("cleaner.folder", name) }
         public static var inTrash: String { tr("cleaner.inTrash") }

@@ -70,6 +70,7 @@ struct CleanerView: View {
         switch tool {
         case .cleanUp: CleanUpView()
         case .uninstall: UninstallAppsView()
+        case .startup: StartupView()
         }
     }
 
