@@ -28,12 +28,36 @@ public enum BuiltInKeyboard {
         }
     }
 
-    public static var isLocked: Bool { map == lockedMap }
+    /// Whether the keys are really off. macOS stores any map, but its keyboard filter leaves
+    /// out one with letters or digits when the app has no Input Monitoring permission, and
+    /// says nothing. So this asks the filter itself.
+    static var isOff: Bool {
+        let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+        return isOff(in: IOHIDEventSystemClientCopyProperty(client, "ServiceRecords" as CFString) as? [[String: Any]] ?? [])
+    }
+
+    static func isOff(in records: [[String: Any]]) -> Bool {
+        records.contains { record in
+            record["Built-In"] as? Bool == true && (record["ServiceFilterDebug"] as? [[String: Any]] ?? []).contains { filter in
+                let map = (filter["plugin"] as? [String: Any])?["UserKeyMapping"] as? [[String: Any]] ?? []
+                return map.contains { ($0["Src"] as? NSNumber)?.uint64Value == letterA && ($0["Dst"] as? NSNumber)?.uint64Value == nothing }
+            }
+        }
+    }
+
+    static func set(_ map: [Remap]) {
+        _ = withService {
+            IOHIDServiceClientSetProperty($0, "UserKeyMapping" as CFString,
+                                          map.map { [keyName: $0.key, typesName: $0.types] } as CFArray)
+        }
+    }
+
+    static let nothing: UInt64 = 0x7_0000_0000
+    private static let letterA = nothing + 0x04
 
     /// Every key to "no key", a HID usage that types nothing: the keyboard page, Fn, and
     /// what the top row does without Fn (brightness, Mission Control, media and volume).
     static let lockedMap: [Remap] = {
-        let nothing: UInt64 = 0x7_0000_0000
         let typing = (0x04...0xE7).map { nothing + $0 }
         let topRow: [UInt64] = [
             0xFF_0000_0003, 0xFF_0000_0004, 0xFF_0000_0005, 0xFF_0000_0008, 0xFF_0000_0009,
@@ -69,19 +93,23 @@ public enum BuiltInKeyboard {
 }
 
 /// Turns the built-in keyboard off for a while. macOS keeps the change when the app that
-/// made it is gone, so a small shell makes it and takes it back: after the time is up, or as
-/// soon as this object lets go of the shell's input, which macOS also does when the app
-/// quits, crashes or hangs until it is closed by force. A restart takes it back too.
+/// made it is gone, so a small shell takes it back: after the time is up, or as soon as this
+/// object lets go of the shell's input, which macOS also does when the app quits, crashes or
+/// hangs until it is closed by force. A restart takes it back too.
 public final class KeyboardLock {
     private let shell = Process()
     private let input = Pipe()
 
-    /// `onEnd` is called, on any thread, when the keyboard works again.
+    /// Nil when macOS refuses: it asks for Input Monitoring the first time. `onEnd` is
+    /// called, on any thread, when the keyboard works again, and also after a refusal.
     public init?(seconds: Int, onEnd: @escaping @Sendable () -> Void) {
         // Locked still by a shell that was killed: that map is not the user's.
         let before = BuiltInKeyboard.map
         let script = Self.script(seconds: seconds, restoring: before == BuiltInKeyboard.lockedMap ? [] : before)
+        // The shell first: from here on it takes back whatever happens.
         guard start(script, onEnd: onEnd) else { return nil }
+        BuiltInKeyboard.set(BuiltInKeyboard.lockedMap)
+        guard BuiltInKeyboard.isOff else { return nil }
     }
 
     init?(script: String, onEnd: @escaping @Sendable () -> Void) {
@@ -103,10 +131,12 @@ public final class KeyboardLock {
     deinit { unlock() }
 
     static func script(seconds: Int, restoring map: [BuiltInKeyboard.Remap], hidutil: String = "/usr/bin/hidutil") -> String {
-        """
-        restore() { \(BuiltInKeyboard.command(map, hidutil: hidutil)); }
+        // Emptied first, which macOS never refuses: a refused map would leave the keys off.
+        let commands = [BuiltInKeyboard.command([], hidutil: hidutil)]
+            + (map.isEmpty ? [] : [BuiltInKeyboard.command(map, hidutil: hidutil)])
+        return """
+        restore() { \(commands.joined(separator: "; ")); }
         trap 'restore; exit' HUP INT TERM
-        \(BuiltInKeyboard.command(BuiltInKeyboard.lockedMap, hidutil: hidutil))
         read -r -t \(seconds) line
         restore
         """

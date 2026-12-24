@@ -503,8 +503,10 @@ final class ActionControls {
             return
         }
         stack.addArrangedSubview(IslandUI.label(L10n.Island.buttonKeyboardLock, size: 15, weight: .medium))
-        guard BuiltInKeyboard.exists else {
-            stack.addArrangedSubview(IslandUI.label(L10n.Island.keyboardNone, color: IslandUI.secondary))
+        // macOS 14 lets only root turn letters off.
+        guard BuiltInKeyboard.exists, #available(macOS 15, *) else {
+            stack.addArrangedSubview(IslandUI.label(BuiltInKeyboard.exists ? L10n.Island.keyboardSystem : L10n.Island.keyboardNone,
+                                                    color: IslandUI.secondary))
             return
         }
         let choices = IslandSettings.keyboardLockSeconds

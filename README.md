@@ -154,7 +154,7 @@ The terminal tab is the terminal alone.
   indefinitely, and with the lid closed too while the charger is connected: that asks for
   an administrator's password), a timer, a stopwatch, a lock for the
   built-in keyboard (30 s to 5 min, to clean it or to put another keyboard on it; other
-  keyboards keep working), and a button that opens Clock. A button's
+  keyboards keep working; from macOS 15, with the Input Monitoring permission), and a button that opens Clock. A button's
   controls open in a circle that grows out of it. A running timer or stopwatch shows
   beside the notch while the panel is closed, a locked keyboard does too (a click there
   unlocks it), and keep awake's icon blinks there in its

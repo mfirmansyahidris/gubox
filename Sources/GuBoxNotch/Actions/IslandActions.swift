@@ -76,11 +76,11 @@ final class IslandActions {
     func lockKeyboard(seconds: Int) {
         guard keyboardLock == nil else { return }
         keyboardLockFailed = false
+        let until = Date().addingTimeInterval(TimeInterval(seconds))
         keyboardLock = KeyboardLock(seconds: seconds) { [weak self] in
-            DispatchQueue.main.async { self?.keyboardUnlocked() }
+            DispatchQueue.main.async { self?.keyboardUnlocked(until) }
         }
         guard keyboardLock != nil else { keyboardLockFailed = true; onChange?(); return }
-        let until = Date().addingTimeInterval(TimeInterval(seconds))
         keyboardLockedUntil = until
         // The password has to be typed at a locked screen, after sleep, or by another user.
         let workspace = NSWorkspace.shared.notificationCenter
@@ -90,11 +90,6 @@ final class IslandActions {
                 MainActor.assumeIsolated { self?.unlockKeyboard() }
             }))
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            guard let self, self.keyboardLockedUntil == until, !BuiltInKeyboard.isLocked else { return }
-            self.keyboardLockFailed = true
-            self.unlockKeyboard()
-        }
         updateTicker()
         onChange?()
     }
@@ -102,7 +97,9 @@ final class IslandActions {
     /// The keyboard works again a moment later.
     func unlockKeyboard() { keyboardLock?.unlock() }
 
-    private func keyboardUnlocked() {
+    /// `until` tells the lock that ended from one macOS refused.
+    private func keyboardUnlocked(_ until: Date) {
+        guard keyboardLockedUntil == until else { return }
         keyboardLock = nil
         keyboardLockedUntil = nil
         keyboardObservers.forEach { $0.removeObserver($1) }

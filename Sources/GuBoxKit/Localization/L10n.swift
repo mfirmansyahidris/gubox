@@ -333,6 +333,7 @@ public enum L10n {
         public static var keyboardUnlock: String { tr("island.keyboard.unlock") }
         public static var keyboardHowTo: String { tr("island.keyboard.howTo") }
         public static var keyboardNone: String { tr("island.keyboard.none") }
+        public static var keyboardSystem: String { tr("island.keyboard.system") }
         public static var keyboardFailed: String { tr("island.keyboard.failed") }
         public static var tabSnippets: String { tr("island.tab.snippets") }
         public static var tabScreenshots: String { tr("island.tab.screenshots") }

@@ -504,7 +504,8 @@
 "island.keyboard.unlock" = "Unlock";
 "island.keyboard.howTo" = "Unlocks by itself when the time is up, or click the notch.";
 "island.keyboard.none" = "This Mac has no built-in keyboard.";
-"island.keyboard.failed" = "macOS didn't lock the keyboard. Allow guBOX Notch under Input Monitoring, then try again.";
+"island.keyboard.system" = "Locking the keyboard needs macOS 15 or later.";
+"island.keyboard.failed" = "macOS only allows this with the Input Monitoring permission. Switch on guBOX Notch there, then lock again.";
 "island.back" = "Back";
 "island.dragTabs.caption" = "Drag an icon to reorder it or move it to the other side of the camera.";
 "island.window" = "Window";
