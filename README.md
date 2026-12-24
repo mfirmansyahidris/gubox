@@ -171,7 +171,8 @@ The terminal tab is the terminal alone.
 - **File shelf**: drop files on the notch or the shelf to keep them for a moment and
   drag them out later. Pinned items stay: they open with a click and can't be dragged
   out. Apps and folders dropped there are pinned where they are; other files are kept,
-  copied or moved into the shelf, as set. Right-click to pin or unpin.
+  copied or moved into the shelf, as set. Right-click to pin or unpin. Draw a box
+  around several, or ⌘- or ⇧-click them, to drag them out together.
 
 The Notch page has three tabs:
 

@@ -55,6 +55,8 @@ final class ShelfContent: NSObject, IslandContent {
     private let grid = TileGrid()
     private let empty = IslandUI.placeholder(symbol: "tray.and.arrow.down", text: L10n.Island.shelfEmpty)
     private var entries: [ShelfEntry] = ShelfContent.loadEntries()
+    /// The shelf's own copies that were dragged out, waiting to go to the Trash.
+    private var left = IslandStore.load("shelf-left.json", as: [String].self) ?? []
     /// New files arrived.
     var onAdd: (() -> Void)?
     /// What a dropped file becomes: a pointer to it, a copy, or the file itself.
@@ -91,6 +93,12 @@ final class ShelfContent: NSObject, IslandContent {
         stacked(header: tabHeader(L10n.Island.tabShelf, button: clear), body: grid, in: view)
         IslandUI.pin(empty, in: grid)
         grid.onDrop = { [weak self] in self?.add($0) }
+        // Copies dragged out while the helper last ran; whoever took them is done by now.
+        if !left.isEmpty {
+            discard(left.filter { path in !entries.contains { $0.path == path } }.map { URL(fileURLWithPath: $0) })
+            left = []
+            IslandStore.save(left, as: "shelf-left.json")
+        }
     }
 
     func willShow() {
@@ -172,15 +180,32 @@ final class ShelfContent: NSObject, IslandContent {
 
     /// Off the shelf. Only a file the shelf owns (its own copy, or one moved into it) goes
     /// to the Trash, so nothing is lost for good; an app or file elsewhere stays put.
-    private func remove(_ url: URL) {
-        entries.removeAll { $0.url == url }
-        discard([url])
+    private func remove(_ urls: [URL]) {
+        take(urls)
+        discard(urls)
         reload()
     }
 
-    private func setPinned(_ url: URL, _ pinned: Bool) {
-        guard let index = entries.firstIndex(where: { $0.url == url }) else { return }
-        entries[index].pinned = pinned
+    /// Off the shelf after a drag out. The app that got them may still be copying one after
+    /// another, so what the shelf owns goes to the Trash the next time the helper starts.
+    private func draggedOut(_ urls: [URL]) {
+        take(urls)
+        let owned = urls.filter(Self.owns).map(\.path)
+        if !owned.isEmpty {
+            left += owned
+            IslandStore.save(left, as: "shelf-left.json")
+        }
+        reload()
+    }
+
+    private func take(_ urls: [URL]) {
+        let paths = Set(urls.map(\.path))
+        entries.removeAll { paths.contains($0.path) }
+    }
+
+    private func setPinned(_ urls: [URL], _ pinned: Bool) {
+        let paths = Set(urls.map(\.path))
+        for index in entries.indices where paths.contains(entries[index].path) { entries[index].pinned = pinned }
         reload()
     }
 
@@ -215,16 +240,17 @@ final class ShelfContent: NSObject, IslandContent {
         let tile = FileTile(url: entry.url, thumbnail: !entry.pinned)
         tile.isPinned = entry.pinned
         tile.onClick = { NSWorkspace.shared.open($0.url) }
-        if !entry.pinned { tile.onDraggedOut = { [weak self] in self?.remove($0.url) } }
+        if !entry.pinned { tile.onDraggedOut = { [weak self] in self?.draggedOut($0.map(\.url)) } }
         tile.menuProvider = { [weak self] tile in
+            let urls = tile.picked.map(\.url)
             let menu = NSMenu()
-            menu.addItem(ClosureMenuItem(L10n.Common.open) { NSWorkspace.shared.open(tile.url) })
+            menu.addItem(ClosureMenuItem(L10n.Common.open) { urls.forEach { NSWorkspace.shared.open($0) } })
             menu.addItem(ClosureMenuItem(tile.isPinned ? L10n.Island.shelfUnpin : L10n.Island.shelfPin) {
-                self?.setPinned(tile.url, !tile.isPinned)
+                self?.setPinned(urls, !tile.isPinned)
             })
-            menu.addItem(ClosureMenuItem(L10n.Island.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting([tile.url]) })
+            menu.addItem(ClosureMenuItem(L10n.Island.showInFinder) { NSWorkspace.shared.activateFileViewerSelecting(urls) })
             menu.addItem(.separator())
-            menu.addItem(ClosureMenuItem(L10n.Island.remove) { self?.remove(tile.url) })
+            menu.addItem(ClosureMenuItem(L10n.Island.remove) { self?.remove(urls) })
             return menu
         }
         return tile
