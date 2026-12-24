@@ -73,6 +73,7 @@ struct CleanerView: View {
         case .startup: StartupView()
         case .largeFiles: LargeFilesView()
         case .duplicates: DuplicatesView()
+        case .diskMap: DiskMapView()
         }
     }
 

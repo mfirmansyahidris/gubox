@@ -12,6 +12,7 @@ final class Cleaner {
     let startup = StartupList()
     let largeFiles = LargeFiles()
     let duplicates = DuplicateFiles()
+    let map = DiskMapModel()
     private(set) var phase: Phase = .start
     private(set) var groups: [CleanGroup] = []
     var selection = Set(CleanKind.allCases.filter(\.isSelectedAtFirst))
@@ -55,6 +56,7 @@ final class Cleaner {
         let outcome = await trash.remove(items, name: L10n.Cleaner.list(kinds))
         groups = await find()
         forgetApps()
+        map.forget()
         phase = .moved(bytes: outcome.removal?.bytes ?? 0, failed: outcome.failed)
     }
 
@@ -97,6 +99,7 @@ final class Cleaner {
         if outcome.removal != nil {
             apps.removeAll { $0.app == app.app }
             forgetScan()
+            map.forget()
         }
         appPhase = .ready
     }
@@ -108,6 +111,7 @@ final class Cleaner {
         guard !isBusy, !trash.isWorking, !files.isEmpty else { return }
         let items = check(files).filter(\.isUnchanged).map { CleanItem($0) }
         _ = await trash.remove(items, name: files.count == 1 ? files[0].name : L10n.Cleaner.fileCount(files.count), saysWhatStayed: true)
+        map.forget()
     }
 
     // MARK: - Restore
@@ -116,6 +120,7 @@ final class Cleaner {
         await trash.restore(removal)
         largeFiles.reload()
         duplicates.reload()
+        map.forget()
         forgetScan()
         forgetApps()
     }

@@ -753,6 +753,13 @@
 "cleaner.duplicates.detail" = "Files that are exactly the same";
 "cleaner.copy" = "1 copy, %@";
 "cleaner.copies" = "%1$ld copies, %2$@";
+"cleaner.diskMap" = "Disk map";
+"cleaner.diskMap.detail" = "Which folders use the most space";
+"cleaner.map.mac" = "This Mac";
+"cleaner.map.hidden" = "Hidden folders";
+"cleaner.map.smaller" = "%ld smaller ones";
+"cleaner.map.up" = "Back to the folder above";
+"cleaner.map.rest" = "Another %@ is macOS itself, or data that macOS protects.";
 "cleaner.comparing" = "Comparing files…";
 "cleaner.showInFinder" = "Show in Finder";
 "cleaner.showInFinder.name" = "Show %@ in Finder";

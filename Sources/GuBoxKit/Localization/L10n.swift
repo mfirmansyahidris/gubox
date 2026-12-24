@@ -786,6 +786,11 @@ public enum L10n {
         public static func opened(_ place: String, _ time: String) -> String { tr("cleaner.opened", place, time) }
         /// "21 copies, 150 MB"
         public static func copies(_ count: Int, _ size: String) -> String { count == 1 ? tr("cleaner.copy", size) : tr("cleaner.copies", count, size) }
+        public static var mapMac: String { tr("cleaner.map.mac") }
+        public static var mapHidden: String { tr("cleaner.map.hidden") }
+        public static func mapSmaller(_ count: Int) -> String { tr("cleaner.map.smaller", count) }
+        public static var mapUp: String { tr("cleaner.map.up") }
+        public static func mapRest(_ size: String) -> String { tr("cleaner.map.rest", size) }
         public static var comparing: String { tr("cleaner.comparing") }
         public static var keep: String { tr("cleaner.keep") }
         public static var showInFinder: String { tr("cleaner.showInFinder") }
