@@ -51,7 +51,7 @@ public enum L10n {
             names.count > 1 ? tr("removal.trashed.detail", list(names)) : tr("removal.trashed.detail.one", list(names))
         }
         /// "Menu Bar, Scroll and Notch"
-        private static func list(_ names: [String]) -> String {
+        fileprivate static func list(_ names: [String]) -> String {
             guard names.count > 1, let last = names.last else { return names.first ?? "" }
             return tr("removal.list", names.dropLast().joined(separator: ", "), last)
         }
@@ -725,11 +725,66 @@ public enum L10n {
         public static var quit: String { tr("panel.quit") }
     }
 
+    public enum Cleaner {
+        /// By the name of the kind, such as "leftovers".
+        public static func title(_ kind: String) -> String { tr("cleaner.\(kind)") }
+        public static func detail(_ kind: String) -> String { tr("cleaner.\(kind).detail") }
+        public static var intro: String { tr("cleaner.intro") }
+        public static var scan: String { tr("cleaner.scan") }
+        public static var scanAgain: String { tr("cleaner.scanAgain") }
+        public static var scanning: String { tr("cleaner.scanning") }
+        public static func found(_ size: String) -> String { tr("cleaner.found", size) }
+        public static var nothing: String { tr("cleaner.nothing") }
+        public static var others: String { tr("cleaner.others") }
+        public static func show(_ kind: String) -> String { tr("cleaner.show", kind) }
+        /// "Open now, so left alone: Google and Codex (6.7 GB)"
+        public static func inUse(_ names: [String], _ size: String) -> String { tr("cleaner.inUse", Removal.list(names), size) }
+        public static var access: String { tr("cleaner.access") }
+        public static var openSettings: String { tr("cleaner.openSettings") }
+        public static var trashNote: String { tr("cleaner.trashNote") }
+        public static var nothingSelected: String { tr("cleaner.nothingSelected") }
+        public static func move(_ size: String) -> String { tr("cleaner.move", size) }
+        public static var moving: String { tr("cleaner.moving") }
+        public static func moved(_ size: String) -> String { tr("cleaner.moved", size) }
+        public static func failed(_ names: [String]) -> String { tr("cleaner.failed", Removal.list(names)) }
+        public static func list(_ names: [String]) -> String { Removal.list(names) }
+
+        public static var cleanUp: String { tr("cleaner.cleanUp") }
+        public static var uninstall: String { tr("cleaner.uninstall") }
+        public static var search: String { tr("cleaner.search") }
+        public static func noApps(_ query: String) -> String { tr("cleaner.noApps", query) }
+        public static var measuring: String { tr("cleaner.measuring") }
+        public static func appOnly(_ size: String) -> String { tr("cleaner.appOnly", size) }
+        /// "App 490 MB, 1.6 GB in 5 other places"
+        public static func appAndFiles(_ app: String, _ files: String, _ count: Int) -> String {
+            count == 1 ? tr("cleaner.appAndFile", app, files) : tr("cleaner.appAndFiles", app, files, count)
+        }
+        public static var systemParts: String { tr("cleaner.systemParts") }
+        public static var quitFirst: String { tr("cleaner.quitFirst") }
+        public static var canRestore: String { tr("cleaner.canRestore") }
+        public static var canRestorePassword: String { tr("cleaner.canRestore.password") }
+
+        /// The folder in the Trash: "Postman, removed by guBOX".
+        public static func folder(_ name: String) -> String { tr("cleaner.folder", name) }
+        public static var inTrash: String { tr("cleaner.inTrash") }
+        public static var restore: String { tr("cleaner.restore") }
+        public static func restoreName(_ name: String) -> String { tr("cleaner.restore.name", name) }
+        public static func notMoved(_ name: String) -> String { tr("cleaner.notMoved", name) }
+        public static func movedInPart(_ name: String) -> String { tr("cleaner.movedInPart", name) }
+        public static var movedInPartDetail: String { tr("cleaner.movedInPart.detail") }
+        public static func notRestored(_ name: String) -> String { tr("cleaner.notRestored", name) }
+        public static func restoredInPart(_ name: String) -> String { tr("cleaner.restoredInPart", name) }
+        public static func inTheWay(_ names: [String]) -> String { tr("cleaner.inTheWay", Removal.list(names)) }
+        public static var needsFinder: String { tr("cleaner.needsFinder") }
+        public static var nothingLost: String { tr("cleaner.nothingLost") }
+    }
+
     public enum Section {
         public static var home: String { tr("section.home") }
         public static var scroll: String { tr("section.scroll") }
         public static var menuBar: String { tr("section.menuBar") }
         public static var island: String { tr("section.island") }
+        public static var cleaner: String { tr("section.cleaner") }
         public static var settings: String { tr("section.settings") }
         public static var scrollDescription: String { tr("section.scroll.description") }
         public static var menuBarDescription: String { tr("section.menuBar.description") }

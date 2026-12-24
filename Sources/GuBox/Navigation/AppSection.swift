@@ -7,12 +7,13 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case scroll
     case menuBar
     case island
+    case cleaner
     case settings
 
     var id: String { rawValue }
 
     /// Every section listed in the sidebar above Settings, in order.
-    static let features: [AppSection] = [.home, .menuBar, .scroll, .island]
+    static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .cleaner]
 
     /// Usable on this Mac: part of the dashboard, or its feature app is installed.
     @MainActor
@@ -26,6 +27,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .scroll: L10n.Section.scroll
         case .menuBar: L10n.Section.menuBar
         case .island: L10n.Section.island
+        case .cleaner: L10n.Section.cleaner
         case .settings: L10n.Section.settings
         }
     }
@@ -35,7 +37,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .scroll: L10n.Section.scrollDescription
         case .menuBar: L10n.Section.menuBarDescription
         case .island: L10n.Section.islandDescription
-        case .home, .settings: ""
+        case .home, .cleaner, .settings: ""
         }
     }
 
@@ -45,18 +47,19 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .scroll: "computermouse"
         case .menuBar: "menubar.rectangle"
         case .island: "capsule"
+        case .cleaner: "wind"
         case .settings: "gearshape"
         }
     }
 
     /// The separately installed app behind this section, if it has one. Sections without
-    /// one (Home, Settings) are part of the dashboard itself.
+    /// one (Home, Cleaner, Settings) are part of the dashboard itself.
     var feature: GuBoxFeature? {
         switch self {
         case .menuBar: .menuBar
         case .scroll: .scroll
         case .island: .island
-        case .home, .settings: nil
+        case .home, .cleaner, .settings: nil
         }
     }
 }

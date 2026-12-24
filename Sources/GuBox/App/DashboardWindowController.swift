@@ -32,6 +32,7 @@ final class DashboardWindowController: NSObject, NSToolbarDelegate {
             .environment(environment.navigator)
             .environment(environment.features)
             .environment(environment.updates)
+            .environment(environment.cleaner)
             .frame(minWidth: 760, minHeight: 520)
 
         let controller = NSHostingController(rootView: root)

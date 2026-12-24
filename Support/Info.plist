@@ -35,7 +35,7 @@
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>guBOX Notch's Reminders tab lists reminders that are not done yet.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>guBOX Notch's Now playing tab shows and controls what Music or Spotify is playing.</string>
+	<string>guBOX Notch's Now playing tab shows and controls what Music or Spotify is playing. Cleaner asks Finder to move apps to the Trash and back.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>guBOX Notch's Mirror shows your camera, only while it is open.</string>
 	<key>NSDesktopFolderUsageDescription</key>

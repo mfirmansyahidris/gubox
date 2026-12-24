@@ -11,6 +11,7 @@ final class AppEnvironment {
     let battery = BatteryHistory()
     let navigator = Navigator()
     let features = FeatureCatalog()
+    let cleaner = Cleaner()
     private(set) lazy var updates = UpdateCenter(features: features)
 
     private(set) lazy var dashboard = DashboardWindowController(environment: self)

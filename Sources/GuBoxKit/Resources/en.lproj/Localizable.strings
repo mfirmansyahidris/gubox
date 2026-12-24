@@ -109,6 +109,7 @@
 "section.scroll" = "Scroll";
 "section.menuBar" = "Menu bar";
 "section.island" = "Notch";
+"section.cleaner" = "Cleaner";
 "section.settings" = "Settings";
 
 /* Section descriptions */
@@ -686,3 +687,54 @@
 "cooling.still" = "The fan is not turning.";
 "cooling.rpm" = "%@ rpm";
 "cooling.ofTop" = "%@ of its top speed";
+
+/* Cleaner */
+"cleaner.leftovers" = "App leftovers";
+"cleaner.leftovers.detail" = "From apps no longer on this Mac";
+"cleaner.logs" = "Logs";
+"cleaner.logs.detail" = "Old records that apps write";
+"cleaner.caches" = "App caches";
+"cleaner.caches.detail" = "Apps make these again when needed";
+"cleaner.developer" = "Developer files";
+"cleaner.developer.detail" = "The next build takes longer";
+"cleaner.intro" = "Find files you no longer need";
+"cleaner.scan" = "Scan";
+"cleaner.scanAgain" = "Scan again";
+"cleaner.scanning" = "Scanning…";
+"cleaner.found" = "%@ found";
+"cleaner.nothing" = "Nothing found";
+"cleaner.others" = "Other apps";
+"cleaner.show" = "Show what is in %@";
+"cleaner.inUse" = "Open now, so left alone: %1$@ (%2$@)";
+"cleaner.access" = "macOS protects some app data. Full Disk Access includes it in the scan.";
+"cleaner.openSettings" = "Open Settings";
+"cleaner.trashNote" = "Space is free once you empty the Trash.";
+"cleaner.nothingSelected" = "Nothing selected";
+"cleaner.move" = "Move %@ to Trash";
+"cleaner.moving" = "Moving to the Trash…";
+"cleaner.moved" = "Moved %@ to the Trash";
+"cleaner.failed" = "Couldn't move everything of %@.";
+"cleaner.cleanUp" = "Clean up";
+"cleaner.uninstall" = "Uninstall";
+"cleaner.search" = "Search apps";
+"cleaner.noApps" = "No app named “%@”";
+"cleaner.measuring" = "Measuring…";
+"cleaner.appOnly" = "App %@";
+"cleaner.appAndFile" = "App %1$@, %2$@ in one other place";
+"cleaner.appAndFiles" = "App %1$@, %2$@ in %3$ld other places";
+"cleaner.systemParts" = "It has parts in the system. Remove it with its own uninstaller or in Finder.";
+"cleaner.quitFirst" = "It is open now. Quit it first.";
+"cleaner.canRestore" = "You can put it back until you empty the Trash.";
+"cleaner.canRestore.password" = "macOS may ask for your password. You can put it back until you empty the Trash.";
+"cleaner.folder" = "%@, removed by guBOX";
+"cleaner.inTrash" = "Moved to the Trash";
+"cleaner.restore" = "Restore";
+"cleaner.restore.name" = "Restore %@";
+"cleaner.notMoved" = "Couldn't move %@ to the Trash";
+"cleaner.movedInPart" = "Some files of %@ are still there";
+"cleaner.movedInPart.detail" = "The rest is in the Trash.";
+"cleaner.notRestored" = "Couldn't put %@ back";
+"cleaner.restoredInPart" = "%@ is back, but not all of it";
+"cleaner.inTheWay" = "There is a newer %@. The old one stays in the Trash.";
+"cleaner.needsFinder" = "guBOX asks Finder to move apps. Allow Finder for guBOX in Privacy & Security, Automation.";
+"cleaner.nothingLost" = "What didn't move is still where it was. You can try again.";
