@@ -726,7 +726,7 @@ public enum L10n {
     }
 
     public enum Cleaner {
-        /// By the name of the kind, such as "leftovers".
+        /// By the name of the kind or tool, such as "leftovers".
         public static func title(_ kind: String) -> String { tr("cleaner.\(kind)") }
         public static func detail(_ kind: String) -> String { tr("cleaner.\(kind).detail") }
         public static var intro: String { tr("cleaner.intro") }
@@ -749,8 +749,7 @@ public enum L10n {
         public static func failed(_ names: [String]) -> String { tr("cleaner.failed", Removal.list(names)) }
         public static func list(_ names: [String]) -> String { Removal.list(names) }
 
-        public static var cleanUp: String { tr("cleaner.cleanUp") }
-        public static var uninstall: String { tr("cleaner.uninstall") }
+        public static var back: String { tr("cleaner.back") }
         public static var search: String { tr("cleaner.search") }
         public static func noApps(_ query: String) -> String { tr("cleaner.noApps", query) }
         public static var measuring: String { tr("cleaner.measuring") }

@@ -714,8 +714,11 @@
 "cleaner.moving" = "Moving to the Trash…";
 "cleaner.moved" = "Moved %@ to the Trash";
 "cleaner.failed" = "Couldn't move everything of %@.";
+"cleaner.back" = "Back to Cleaner";
 "cleaner.cleanUp" = "Clean up";
+"cleaner.cleanUp.detail" = "Leftovers, logs, caches and more";
 "cleaner.uninstall" = "Uninstall";
+"cleaner.uninstall.detail" = "Apps, with everything they saved";
 "cleaner.search" = "Search apps";
 "cleaner.noApps" = "No app named “%@”";
 "cleaner.measuring" = "Measuring…";
