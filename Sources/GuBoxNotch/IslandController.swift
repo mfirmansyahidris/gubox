@@ -550,8 +550,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             morph(to: start, radius: startRadius, duration: 0.18, spring: false) { [weak self] in
                 guard let self, !self.isOpen else { return }
                 if self.presentsNext { self.finishClosing(); return }
-                let lightLast = self.settings.lightEnabled && !self.reduceMotion
-                self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.15 : 0) {
+                self.fadeAway(0.15) {
                     guard !self.isOpen else { return }
                     self.lightIntro(on: start, radius: startRadius, reverse: true) {
                         self.finishClosing()
@@ -572,8 +571,7 @@ final class IslandController: NSObject, NSWindowDelegate {
                     guard !self.isOpen else { return }
                     // The colour fades first, then the light goes back in round the notch.
                     if self.presentsNext { self.finishClosing(); return }
-                    let lightLast = self.settings.lightEnabled && !self.reduceMotion
-                    self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.18 : 0) {
+                    self.fadeAway(0.18) {
                         guard !self.isOpen else { return }
                         self.lightIntro(on: self.notchShape, radius: self.notchRadius, reverse: true) {
                             self.finishClosing()
@@ -589,8 +587,7 @@ final class IslandController: NSObject, NSWindowDelegate {
                 guard let self, !self.isOpen else { return }
                 if self.settings.lightEnabled, !self.reduceMotion { self.light?.lightWholeEdge() }
                 if self.presentsNext { self.finishClosing(); return }
-                let lightLast = self.settings.lightEnabled && !self.reduceMotion
-                self.fadeShape(to: lightLast ? 0 : 1, duration: lightLast ? 0.18 : 0) {
+                self.fadeAway(0.18) {
                     guard !self.isOpen else { return }
                     self.lightIntro(on: self.seedShape, radius: self.seedRadius, reverse: true) {
                         self.finishClosing()
@@ -630,10 +627,10 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// Zoom's start and end: the notch, or a small half circle hanging from the top
     /// edge, centred on the notch.
     private var seedShape: NSRect {
-        guard settings.zoomStart == .dot else { return notchShape }
-        let radius: CGFloat = 12
-        return NSRect(x: canvas.width / 2 - radius, y: canvas.height - radius, width: 2 * radius, height: radius)
+        settings.zoomStart == .dot ? dotShape : notchShape
     }
+
+    private var dotShape: NSRect { NotchOutline.dot(midX: canvas.width / 2, top: canvas.height) }
 
     private var seedRadius: CGFloat { settings.zoomStart == .dot ? seedShape.height : notchRadius }
 
@@ -656,6 +653,26 @@ final class IslandController: NSObject, NSWindowDelegate {
         }
         shape.opacity = opacity
         CATransaction.commit()
+    }
+
+    /// The end of closing, once the shape is back in the notch. With the light on it fades
+    /// in `duration`, and the light goes back in round the notch. With the light off it
+    /// draws in to a small half circle at the middle, which fades; a timer's pill takes
+    /// its place just as it is.
+    private func fadeAway(_ duration: CFTimeInterval, then next: @escaping @MainActor () -> Void) {
+        if settings.lightEnabled, !reduceMotion {
+            fadeShape(to: 0, duration: duration, completion: next)
+        } else if actions.live != nil {
+            next()
+        } else {
+            let fade: @MainActor () -> Void = { [weak self] in
+                guard let self, !self.isOpen else { return }
+                self.fadeShape(to: 0, duration: 0.2, completion: next)
+            }
+            // Zoom from the half circle has already gone back to it.
+            if animation == .zoom, settings.zoomStart == .dot { fade(); return }
+            morph(to: dotShape, radius: dotShape.height, duration: 0.2, spring: false, completion: fade)
+        }
     }
 
     private func setContent(alpha: CGFloat, duration: TimeInterval) {

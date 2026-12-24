@@ -99,10 +99,10 @@ final class PresentController {
             self.window = nil
             canvas = nil
             if animated {
-                toolbar.close(to: closedWidth()) { [weak self] in self?.finish(toolbar) }
+                toolbar.close(to: closedWidth()) { [weak self] in self?.finish(toolbar, animated: true) }
             }
         }
-        if !animated { finish(toolbar) }
+        if !animated { finish(toolbar, animated: false) }
     }
 
     private func fadeOut(_ window: NSPanel, animated: Bool) {
@@ -115,13 +115,13 @@ final class PresentController {
     }
 
     /// Once, whether the animation ended or was cut short.
-    private func finish(_ closed: PresentToolbar) {
+    private func finish(_ closed: PresentToolbar, animated: Bool) {
         guard toolbar === closed else { return }
         toolbar = nil
         screen = nil
         // What shows in the closed notch's place comes first, so nothing blinks.
         onEnd?()
-        closed.orderOut(nil)
+        if animated { closed.vanish() } else { closed.orderOut(nil) }
     }
 
     private func stopTools() {

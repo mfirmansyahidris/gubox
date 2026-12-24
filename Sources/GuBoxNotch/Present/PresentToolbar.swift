@@ -129,6 +129,22 @@ final class PresentToolbar: NSPanel {
         CATransaction.commit()
     }
 
+    /// From the closed notch into a small half circle at its middle, which fades.
+    func vanish() {
+        CATransaction.begin()
+        CATransaction.setCompletionBlock {
+            MainActor.assumeIsolated {
+                NSAnimationContext.runAnimationGroup({ context in
+                    context.duration = 0.2 * self.pace
+                    self.animator().alphaValue = 0
+                }, completionHandler: { MainActor.assumeIsolated { self.orderOut(nil) } })
+            }
+        }
+        let dot = NotchOutline.dot(midX: openRect.midX, top: openRect.maxY)
+        morph(to: NotchOutline.path(dot, radius: dot.height, ear: ear), spring: false, duration: 0.2)
+        CATransaction.commit()
+    }
+
     private func closedPath(_ width: CGFloat) -> CGPath {
         let rect = NSRect(x: openRect.midX - width / 2, y: 0, width: width, height: openRect.height)
         return NotchOutline.path(rect, radius: radius, ear: ear)
@@ -142,7 +158,7 @@ final class PresentToolbar: NSPanel {
         CATransaction.commit()
     }
 
-    private func morph(to target: CGPath, spring: Bool) {
+    private func morph(to target: CGPath, spring: Bool, duration: CFTimeInterval = 0.24) {
         let animation: CABasicAnimation
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             animation = CABasicAnimation(keyPath: "path")
@@ -155,7 +171,7 @@ final class PresentToolbar: NSPanel {
             animation = bounce
         } else {
             animation = CABasicAnimation(keyPath: "path")
-            animation.duration = 0.24 * pace
+            animation.duration = duration * pace
             animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.4, 0, 0.2, 1)
         }
         // From where it is, should it be closed while still opening.

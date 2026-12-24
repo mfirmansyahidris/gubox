@@ -5,6 +5,13 @@ import AppKit
 /// Always the same elements whatever the size, so shapes morph into each other.
 @MainActor
 enum NotchOutline {
+    /// A small half circle hanging from the top edge: Zoom can start from it, and closing
+    /// ends in it. Its radius is its height.
+    static func dot(midX: CGFloat, top: CGFloat) -> NSRect {
+        let radius: CGFloat = 12
+        return NSRect(x: midX - radius, y: top - radius, width: 2 * radius, height: radius)
+    }
+
     static func path(_ rect: NSRect, radius: CGFloat, ear: CGFloat) -> CGPath {
         let r = min(radius, rect.height, rect.width / 2)
         let e = IslandLight.earSize(ear, height: rect.height, radius: r)
