@@ -147,6 +147,23 @@ private struct TestMover: FileMover {
         #expect(home.has("Documents/a") && home.has("Library/Caches/com.apple.Safari/a") && home.has("Library/Caches/link/a"))
     }
 
+    @Test func movesSingleFilesOfTheUser() throws {
+        try home.add("Downloads/Old/a.dmg")
+        try home.add("Documents/.secret/a")
+        try home.add("code/a")
+        func item(_ path: String) -> CleanItem {
+            var item = CleanItem(name: path, urls: [home.url.appendingPathComponent(path)], bytes: 1, owners: [])
+            item.isUserFile = true
+            return item
+        }
+        for path in ["Downloads", "Downloads/Old", "Documents/.secret/a", "code/a", "Library/Caches/other/a"] {
+            #expect(remover().remove([item(path)], name: "x", folderName: "x", running: []).removal == nil, "\(path)")
+        }
+        let removal = try #require(remover().remove([item("Downloads/Old/a.dmg")], name: "a.dmg", folderName: "a.dmg, removed", running: []).removal)
+        #expect(!home.has("Downloads/Old/a.dmg") && home.has("Trash/a.dmg, removed/Downloads/Old/a.dmg"))
+        #expect(remover().restore(removal) == .init() && home.has("Downloads/Old/a.dmg"))
+    }
+
     @Test func keepsSlashesOutOfTheFolderName() throws {
         let outcome = remover().remove([item], name: "A/B", folderName: "A/B: x", running: [])
         #expect(outcome.removal != nil && home.has("Trash/A-B- x/Library/Caches/com.acme.App/a"))

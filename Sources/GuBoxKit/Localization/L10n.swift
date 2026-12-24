@@ -774,6 +774,21 @@ public enum L10n {
         public static func startupRefused(_ name: String) -> String { tr("cleaner.startup.refused", name) }
         public static var startupRefusedDetail: String { tr("cleaner.startup.refused.detail") }
 
+        /// "48 files, 28.9 GB"
+        public static func files(_ count: Int, _ size: String) -> String { tr("cleaner.files", fileCount(count), size) }
+        public static func fileCount(_ count: Int) -> String { count == 1 ? tr("cleaner.file") : tr("cleaner.fileCount", count) }
+        public static var size: String { tr("cleaner.size") }
+        public static func orMore(_ size: String) -> String { tr("cleaner.orMore", size) }
+        public static var lastOpened: String { tr("cleaner.lastOpened") }
+        /// Months, or 0 for any time.
+        public static func age(_ months: Int) -> String { tr("cleaner.age.\(months)") }
+        /// "~/Downloads, used 3 months ago"
+        public static func opened(_ place: String, _ time: String) -> String { tr("cleaner.opened", place, time) }
+        public static var keep: String { tr("cleaner.keep") }
+        public static var showInFinder: String { tr("cleaner.showInFinder") }
+        public static func showInFinderName(_ name: String) -> String { tr("cleaner.showInFinder.name", name) }
+        public static func unread(_ names: [String]) -> String { tr("cleaner.unread", Removal.list(names)) }
+
         /// The folder in the Trash: "Postman, removed by guBOX".
         public static func folder(_ name: String) -> String { tr("cleaner.folder", name) }
         public static var inTrash: String { tr("cleaner.inTrash") }

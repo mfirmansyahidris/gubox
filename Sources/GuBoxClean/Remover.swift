@@ -59,7 +59,7 @@ public struct Remover: Sendable {
             var left: UInt64 = 0
             for url in item.urls where Self.exists(url) {
                 do {
-                    guard isInLibrary(url) else { throw MoveError.failed }
+                    guard item.isUserFile ? isUserFile(url) : isInLibrary(url) else { throw MoveError.failed }
                     try take(url, into: &removal)
                 } catch {
                     left += FolderSize.bytes(of: url)
@@ -117,6 +117,16 @@ public struct Remover: Sendable {
         let library = home.appendingPathComponent("Library").pathComponents, parts = url.pathComponents
         return parts.starts(with: library) && parts.count >= library.count + 2 && !parts.contains("..")
             && !BundleID.isApple(url.lastPathComponent) && Files.isPlain(url)
+    }
+
+    /// Only a single file in a folder such as Downloads, never a folder.
+    private func isUserFile(_ url: URL) -> Bool {
+        let home = home.pathComponents, parts = url.pathComponents
+        guard parts.starts(with: home), parts.count >= home.count + 2 else { return false }
+        let inside = parts.dropFirst(home.count)
+        var info = stat()
+        return UserFiles.folders.contains(inside.first ?? "") && !inside.contains { $0.hasPrefix(".") }
+            && lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFREG
     }
 
     /// Into the folder, under the path it had. The list is saved each time, so that nothing is

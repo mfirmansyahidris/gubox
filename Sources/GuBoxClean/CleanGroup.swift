@@ -17,8 +17,22 @@ public struct CleanItem: Identifiable, Sendable, Equatable {
     public internal(set) var bytes: UInt64
     /// Bundle IDs of the apps that use these files.
     public internal(set) var owners: Set<String>
+    /// From the user's own folders, not the Library.
+    var isUserFile = false
 
     public var id: String { name }
+
+    init(name: String, urls: [URL], bytes: UInt64, owners: Set<String>) {
+        self.name = name
+        self.urls = urls
+        self.bytes = bytes
+        self.owners = owners
+    }
+
+    public init(_ file: UserFile) {
+        self.init(name: file.name, urls: [file.url], bytes: file.bytes, owners: [])
+        isUserFile = true
+    }
 }
 
 public struct CleanGroup: Identifiable, Sendable, Equatable {

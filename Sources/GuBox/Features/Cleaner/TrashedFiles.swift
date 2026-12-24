@@ -33,7 +33,7 @@ final class TrashedFiles {
         removals = remover.removals()
     }
 
-    func remove(_ items: [CleanItem], app: URL? = nil, name: String) async -> Remover.Outcome {
+    func remove(_ items: [CleanItem], app: URL? = nil, name: String, saysWhatStayed: Bool = false) async -> Remover.Outcome {
         isWorking = true
         let remover = remover, running = Cleaner.running, folder = L10n.Cleaner.folder(name)
         let outcome = await Task.detached(priority: .userInitiated) {
@@ -43,7 +43,9 @@ final class TrashedFiles {
         refresh()
         if let error = outcome.error {
             show(error, title: L10n.Cleaner.notMoved(name))
-        } else if app != nil, !outcome.failed.isEmpty {
+        } else if saysWhatStayed, outcome.removal == nil {
+            show(.failed, title: L10n.Cleaner.notMoved(name))
+        } else if saysWhatStayed, !outcome.failed.isEmpty {
             problem = Problem(title: L10n.Cleaner.movedInPart(name), detail: L10n.Cleaner.movedInPartDetail)
         }
         return outcome

@@ -10,6 +10,7 @@ import Observation
 final class Cleaner {
     let trash = TrashedFiles()
     let startup = StartupList()
+    let largeFiles = LargeFiles()
     private(set) var phase: Phase = .start
     private(set) var groups: [CleanGroup] = []
     var selection = Set(CleanKind.allCases.filter(\.isSelectedAtFirst))
@@ -91,7 +92,7 @@ final class Cleaner {
     func uninstall(_ app: RemovableApp) async {
         guard appPhase == .ready, !isBusy, !trash.isWorking, !app.hasSystemParts, !app.isOpen(Self.running) else { return }
         appPhase = .removing(id: app.app.id)
-        let outcome = await trash.remove([app.item], app: app.app.url, name: app.name)
+        let outcome = await trash.remove([app.item], app: app.app.url, name: app.name, saysWhatStayed: true)
         if outcome.removal != nil {
             apps.removeAll { $0.app == app.app }
             forgetScan()
@@ -99,8 +100,20 @@ final class Cleaner {
         appPhase = .ready
     }
 
+    // MARK: - The user's files
+
+    /// Leaves out a file that changed since it was found.
+    func moveFiles(_ files: [UserFile]) async {
+        guard !isBusy, !trash.isWorking, !files.isEmpty else { return }
+        let items = files.filter(\.isUnchanged).map { CleanItem($0) }
+        _ = await trash.remove(items, name: files.count == 1 ? files[0].name : L10n.Cleaner.fileCount(files.count), saysWhatStayed: true)
+    }
+
+    // MARK: - Restore
+
     func restore(_ removal: Removal) async {
         await trash.restore(removal)
+        largeFiles.reload()
         forgetScan()
         forgetApps()
     }

@@ -39,7 +39,11 @@
 	<key>NSCameraUsageDescription</key>
 	<string>guBOX Notch's Mirror shows your camera, only while it is open.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>guBOX Notch's Screenshots tab shows your latest screenshots.</string>
+	<string>guBOX Notch's Screenshots tab shows your latest screenshots. Cleaner looks for large and duplicate files.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Cleaner looks for large and duplicate files.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Cleaner looks for large files, duplicates and old installers.</string>
 	<key>GuBoxUpdateFeed</key>
 	<string>$(UPDATE_FEED)</string>
 	<key>GuBoxUpdateKey</key>

@@ -71,6 +71,7 @@ struct CleanerView: View {
         case .cleanUp: CleanUpView()
         case .uninstall: UninstallAppsView()
         case .startup: StartupView()
+        case .largeFiles: LargeFilesView()
         }
     }
 
