@@ -97,6 +97,8 @@ struct UserFileRow: View {
 
 struct MoveFilesFooter: View {
     let files: [UserFile]
+    /// Which of them can still go, asked right before they do.
+    var check: ([UserFile]) -> [UserFile] = { $0 }
     let done: () -> Void
     @Environment(Cleaner.self) private var cleaner
 
@@ -109,7 +111,7 @@ struct MoveFilesFooter: View {
             if cleaner.trash.isWorking { ProgressView().controlSize(.small) }
             Button(files.isEmpty ? L10n.Cleaner.nothingSelected : L10n.Cleaner.move(Formatters.storage(files.reduce(0) { $0 + $1.bytes }))) {
                 Task {
-                    await cleaner.moveFiles(files)
+                    await cleaner.moveFiles(files, check: check)
                     done()
                 }
             }

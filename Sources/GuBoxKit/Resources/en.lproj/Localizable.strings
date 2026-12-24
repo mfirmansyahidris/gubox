@@ -745,6 +745,11 @@
 "cleaner.age.12" = "Not for a year";
 "cleaner.opened" = "%1$@, used %2$@";
 "cleaner.keep" = "Keep";
+"cleaner.duplicates" = "Duplicates";
+"cleaner.duplicates.detail" = "Files that are exactly the same";
+"cleaner.copy" = "1 copy, %@";
+"cleaner.copies" = "%1$ld copies, %2$@";
+"cleaner.comparing" = "Comparing files…";
 "cleaner.showInFinder" = "Show in Finder";
 "cleaner.showInFinder.name" = "Show %@ in Finder";
 "cleaner.unread" = "macOS didn't let guBOX read %@.";

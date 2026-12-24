@@ -784,6 +784,9 @@ public enum L10n {
         public static func age(_ months: Int) -> String { tr("cleaner.age.\(months)") }
         /// "~/Downloads, used 3 months ago"
         public static func opened(_ place: String, _ time: String) -> String { tr("cleaner.opened", place, time) }
+        /// "21 copies, 150 MB"
+        public static func copies(_ count: Int, _ size: String) -> String { count == 1 ? tr("cleaner.copy", size) : tr("cleaner.copies", count, size) }
+        public static var comparing: String { tr("cleaner.comparing") }
         public static var keep: String { tr("cleaner.keep") }
         public static var showInFinder: String { tr("cleaner.showInFinder") }
         public static func showInFinderName(_ name: String) -> String { tr("cleaner.showInFinder.name", name) }

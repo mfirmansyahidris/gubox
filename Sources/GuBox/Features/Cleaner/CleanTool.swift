@@ -2,7 +2,7 @@ import GuBoxKit
 
 /// The tools of the Cleaner page, in the order of its list.
 enum CleanTool: String, CaseIterable {
-    case cleanUp, uninstall, startup, largeFiles
+    case cleanUp, uninstall, startup, largeFiles, duplicates
 
     var title: String { L10n.Cleaner.title(rawValue) }
     var detail: String { L10n.Cleaner.detail(rawValue) }
@@ -13,6 +13,7 @@ enum CleanTool: String, CaseIterable {
         case .uninstall: "xmark.app"
         case .startup: "power"
         case .largeFiles: "doc.text.magnifyingglass"
+        case .duplicates: "doc.on.doc"
         }
     }
 

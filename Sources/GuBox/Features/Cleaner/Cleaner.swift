@@ -11,6 +11,7 @@ final class Cleaner {
     let trash = TrashedFiles()
     let startup = StartupList()
     let largeFiles = LargeFiles()
+    let duplicates = DuplicateFiles()
     private(set) var phase: Phase = .start
     private(set) var groups: [CleanGroup] = []
     var selection = Set(CleanKind.allCases.filter(\.isSelectedAtFirst))
@@ -103,9 +104,9 @@ final class Cleaner {
     // MARK: - The user's files
 
     /// Leaves out a file that changed since it was found.
-    func moveFiles(_ files: [UserFile]) async {
+    func moveFiles(_ files: [UserFile], check: ([UserFile]) -> [UserFile]) async {
         guard !isBusy, !trash.isWorking, !files.isEmpty else { return }
-        let items = files.filter(\.isUnchanged).map { CleanItem($0) }
+        let items = check(files).filter(\.isUnchanged).map { CleanItem($0) }
         _ = await trash.remove(items, name: files.count == 1 ? files[0].name : L10n.Cleaner.fileCount(files.count), saysWhatStayed: true)
     }
 
@@ -114,6 +115,7 @@ final class Cleaner {
     func restore(_ removal: Removal) async {
         await trash.restore(removal)
         largeFiles.reload()
+        duplicates.reload()
         forgetScan()
         forgetApps()
     }
