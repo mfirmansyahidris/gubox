@@ -1,0 +1,172 @@
+import Foundation
+import Testing
+@testable import GuBoxClean
+
+/// A made-up Library in a temporary folder.
+final class Library {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("gubox-clean-\(UUID().uuidString)")
+
+    init(_ files: String...) throws {
+        for file in files { try add(file) }
+    }
+
+    func add(_ file: String) throws {
+        let file = url.appendingPathComponent(file)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 5_000).write(to: file)
+    }
+
+    func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: url.appendingPathComponent(file).path) }
+
+    func scan(_ apps: InstalledApps = InstalledApps(apps: []), running: Set<String> = [], protected: Bool = false) -> [CleanKind: CleanGroup] {
+        let groups = CleanScanner(library: url, apps: apps, running: running, readsProtected: protected).scan()
+        return Dictionary(uniqueKeysWithValues: groups.map { ($0.kind, $0) })
+    }
+
+    func paths(_ group: CleanGroup?) -> Set<String> {
+        Set((group?.items ?? []).flatMap(\.urls).map { String($0.path.dropFirst(url.path.count + 1)) })
+    }
+
+    deinit { try? FileManager.default.removeItem(at: url) }
+}
+
+private let chrome = InstalledApps.App(id: "com.google.Chrome", name: "Google Chrome")
+
+@Suite struct LeftoverTests {
+    @Test func leavesMacOSFoldersWithAnAppsName() throws {
+        let library = try Library("Application Support/com.acme.Music/a", "Preferences/com.acme.Music.plist", "Application Support/Music/a", "Caches/Music/a")
+        let found = library.scan()
+        #expect(library.paths(found[.leftovers]) == ["Application Support/com.acme.Music", "Preferences/com.acme.Music.plist"])
+        #expect(library.paths(found[.caches]).isEmpty)
+    }
+
+    @Test func leavesAnAppThatCameBack() throws {
+        let library = try Library("Application Support/com.acme.Tool/a", "Preferences/com.acme.Tool.plist", "Caches/CocoaPods/a")
+        let groups = Array(library.scan().values)
+        #expect(Set(InstalledApps(apps: []).stillClean(groups).map(\.name)) == ["Tool", "CocoaPods"])
+        #expect(InstalledApps(apps: [.init(id: "com.acme.Tool", name: "Tool")]).stillClean(groups).map(\.name) == ["CocoaPods"])
+    }
+
+    @Test func findsWhatADeletedAppLeft() throws {
+        let library = try Library(
+            "Application Support/dev.warp.Warp-Stable/db", "Preferences/dev.warp.Warp-Stable.plist",
+            "Caches/dev.warp.Warp-Stable.ShipIt/update", "HTTPStorages/dev.warp.Warp-Stable.binarycookies"
+        )
+        let found = library.scan(InstalledApps(apps: [chrome]))
+        #expect(found[.leftovers]?.items.map(\.name) == ["Warp-Stable"])
+        #expect(library.paths(found[.leftovers]) == [
+            "Application Support/dev.warp.Warp-Stable", "Preferences/dev.warp.Warp-Stable.plist",
+            "Caches/dev.warp.Warp-Stable.ShipIt", "HTTPStorages/dev.warp.Warp-Stable.binarycookies"
+        ])
+        #expect(found[.caches]?.items.isEmpty == true)
+    }
+
+    @Test func leavesAnythingUncertain() throws {
+        let library = try Library(
+            // The app is here, or another one by the same maker.
+            "Application Support/com.google.Chrome/a", "Preferences/com.google.Chrome.plist",
+            "Application Support/com.google.Earth/a", "Preferences/com.google.Earth.plist",
+            // A tool, a shared part, a single trace, macOS itself, and no bundle ID.
+            "Caches/org.swift.thing/a", "HTTPStorages/org.swift.thing/a",
+            "Preferences/com.breakpad.sender.plist", "Caches/com.breakpad.sender/a",
+            "Preferences/com.lonely.App.plist",
+            "Preferences/com.apple.Notes.plist", "Application Support/com.apple.Notes/a",
+            "Application Support/Photos of 2020/a", "Preferences/My.Own Notes.plist"
+        )
+        #expect(library.scan(InstalledApps(apps: [chrome]))[.leftovers]?.items.isEmpty == true)
+    }
+
+    @Test func leavesAppsElsewhereAndBackgroundTools() throws {
+        let library = try Library(
+            "Application Support/com.acme.Tool/a", "Preferences/com.acme.Tool.plist",
+            "Application Support/org.far.Away/a", "Preferences/org.far.Away.plist"
+        )
+        let apps = InstalledApps(apps: [], tools: ["com.acme.daemon"], isElsewhere: { $0 == "org.far" })
+        #expect(library.scan(apps)[.leftovers]?.items.isEmpty == true)
+    }
+
+    @Test func takesTheFolderWithTheAppsPlainNameOnlyWhenNoOtherAppHasIt() throws {
+        let library = try Library(
+            "Application Support/GatherV2/a", "Logs/GatherV2/a",
+            "Caches/com.gather.GatherV2/a", "Preferences/com.gather.GatherV2.plist"
+        )
+        #expect(library.paths(library.scan()[.leftovers]).contains("Application Support/GatherV2"))
+        let other = InstalledApps(apps: [.init(id: "com.other.app", name: "Gather V2")])
+        let paths = library.paths(library.scan(other)[.leftovers])
+        #expect(paths == ["Caches/com.gather.GatherV2", "Preferences/com.gather.GatherV2.plist"])
+    }
+
+    @Test func readsProtectedDataOnlyWithAccess() throws {
+        let library = try Library("Containers/com.gone.App/Data/a", "Group Containers/group.com.gone.App/a")
+        #expect(library.scan()[.leftovers]?.items.isEmpty == true)
+        #expect(library.paths(library.scan(protected: true)[.leftovers])
+            == ["Containers/com.gone.App", "Group Containers/group.com.gone.App"])
+    }
+
+    @Test func followsNoLinks() throws {
+        let library = try Library("Preferences/com.gone.App.plist", "Elsewhere/a")
+        try FileManager.default.createDirectory(at: library.url.appendingPathComponent("Application Support"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: library.url.appendingPathComponent("Application Support/com.gone.App"),
+            withDestinationURL: library.url.appendingPathComponent("Elsewhere"))
+        #expect(library.scan()[.leftovers]?.items.isEmpty == true)
+    }
+}
+
+@Suite struct CacheTests {
+    private let apps = InstalledApps(apps: [
+        chrome, .init(id: "com.loom.desktop", name: "Loom"), .init(id: "com.jetbrains.goland", name: "GoLand"),
+        .init(id: "com.talon-sec.Work", name: "Prisma Access Browser")
+    ])
+
+    @Test func putsTheFilesOfOneAppTogether() throws {
+        let library = try Library("Caches/com.loom.desktop/a", "Caches/com.loom.desktop.ShipIt/a", "Caches/loom-updater/a")
+        let caches = library.scan(apps)[.caches]
+        #expect(caches?.items.map(\.name) == ["Loom"])
+        #expect(caches?.items.first?.urls.count == 3)
+    }
+
+    @Test func looksInsideAMakersFolder() throws {
+        let library = try Library("Caches/Google/Chrome/a", "Caches/PAB/Prisma Access Browser/a", "Caches/PAB/Other/a")
+        #expect(library.paths(library.scan(apps)[.caches]) == ["Caches/Google/Chrome", "Caches/PAB/Prisma Access Browser"])
+    }
+
+    @Test func leavesCodeHistoryMacOSAndUnknownNames() throws {
+        let library = try Library(
+            "Caches/JetBrains/GoLand2026.2/LocalHistory/a", "Caches/Google/AndroidStudio2026.1/LocalHistory/a",
+            "Caches/com.apple.Safari/a", "Caches/GeoServices/a", "Caches/ms-playwright/chromium/a", "Logs/DiagnosticReports/a"
+        )
+        let found = library.scan(apps)
+        #expect(found.values.allSatisfy { $0.items.isEmpty && $0.inUse.isEmpty })
+    }
+
+    @Test func leavesOpenAppsAlone() throws {
+        let library = try Library("Caches/Google/Chrome/a", "Logs/Google/a", "Caches/com.loom.desktop/a")
+        let found = library.scan(apps, running: ["com.google.Chrome.helper"])
+        #expect(found[.caches]?.items.map(\.name) == ["Loom"])
+        #expect(found[.caches]?.inUse.map(\.name) == ["Google"])
+        #expect(found[.logs]?.items.isEmpty == true)
+    }
+
+    @Test func developerFilesAreTheirOwnGroup() throws {
+        let library = try Library("Developer/Xcode/DerivedData/App/a", "Caches/org.swift.swiftpm/a", "Caches/go-build/a", "Caches/gopls/a")
+        let found = library.scan(apps)
+        #expect(Set(found[.developer]?.items.map(\.name) ?? []) == ["Xcode builds", "Swift packages", "Go"])
+        #expect(found[.caches]?.items.isEmpty == true)
+        #expect(library.scan(apps, running: ["com.apple.dt.Xcode"])[.developer]?.items.map(\.name) == ["Go"])
+    }
+}
+
+@Suite struct BundleIDTests {
+    @Test(arguments: [("com.google.Chrome", true), ("us.zoom.xos", true), ("main.kts.compiled.cache", false), ("Cisco.Setup", false),
+                      ("com..App", false), ("com.my notes.App", false)])
+    func tellsIDsFromOtherNames(_ name: String, _ valid: Bool) { #expect(BundleID.isValid(name) == valid) }
+
+    @Test(arguments: [("com.slack.mac", "Slack"), ("dev.warp.Warp-Stable", "Warp-Stable"), ("com.app.desktop", "Desktop")])
+    func namesTheApp(_ id: String, _ name: String) { #expect(BundleID.appName(id) == name) }
+
+    @Test func toldApartOnSharedHosts() {
+        #expect(BundleID.maker("io.github.someone.App") == "io.github.someone")
+        #expect(BundleID.maker("com.google.Chrome") == "com.google")
+    }
+}

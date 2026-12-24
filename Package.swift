@@ -35,10 +35,15 @@ let package = Package(
             name: "GuBoxUpdate",
             path: "Sources/GuBoxUpdate"
         ),
+        // Finds files that can go and moves them to the Trash. Only the dashboard links it.
+        .target(
+            name: "GuBoxClean",
+            path: "Sources/GuBoxClean"
+        ),
         // The dashboard and settings window (SwiftUI). Runs only while its window is open.
         .executableTarget(
             name: "GuBox",
-            dependencies: ["GuBoxCore", "GuBoxKit", "GuBoxUpdate"],
+            dependencies: ["GuBoxClean", "GuBoxCore", "GuBoxKit", "GuBoxUpdate"],
             path: "Sources/GuBox"
         ),
         // Menu bar helper: a small AppKit-only agent that keeps running in the background.
@@ -73,6 +78,11 @@ let package = Package(
             name: "GuBoxUpdateTests",
             dependencies: ["GuBoxUpdate"],
             path: "Tests/GuBoxUpdateTests"
+        ),
+        .testTarget(
+            name: "GuBoxCleanTests",
+            dependencies: ["GuBoxClean"],
+            path: "Tests/GuBoxCleanTests"
         )
     ]
 )
