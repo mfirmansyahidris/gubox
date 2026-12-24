@@ -278,8 +278,16 @@ final class ActionControls {
         set { UserDefaults.standard.set(newValue, forKey: Self.keyboardKey) }
     }
     private static let keyboardKey = "island.keyboardLock.last"
+    /// The kind of recording last picked, kept the same way.
+    private var recordChoice: RecordQuality {
+        get { UserDefaults.standard.string(forKey: Self.recordKey).flatMap(RecordQuality.init(rawValue:)) ?? .small }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.recordKey) }
+    }
+    private static let recordKey = "island.recorder.last"
     /// What the keyboard's controls were built for: it unlocks by itself.
     private var keyboardShown = (locked: false, failed: false)
+    /// What the recorder's controls were built for: macOS can end a recording too.
+    private var recordingShown = false
     private var bigTime: NSTextField?
     private var lidSwitch: NSSwitch?
     /// Redraws the stopwatch's milliseconds while it runs and shows.
@@ -300,6 +308,8 @@ final class ActionControls {
 
     /// Closes the panel and starts the presentation tools.
     static var onPresent: (() -> Void)?
+    /// Closes the panel and starts recording the screen.
+    static var onRecord: ((RecordQuality) -> Void)?
 
     static func openClock() {
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.clock") {
@@ -320,6 +330,8 @@ final class ActionControls {
             return actions.stopwatchIsSet ? formatDuration(actions.stopwatchElapsed) : ""
         case .keyboardLock:
             return actions.keyboardLockedUntil.map { formatDuration($0.timeIntervalSinceNow) } ?? ""
+        case .recorder:
+            return actions.recorder.isOn ? formatDuration(actions.recorder.elapsed) : ""
         default:
             return ""
         }
@@ -420,6 +432,8 @@ final class ActionControls {
             stack.addArrangedSubview(action(L10n.Present.start) { Self.onPresent?() })
         case .keyboardLock:
             buildKeyboard()
+        case .recorder:
+            buildRecorder()
         default:
             break
         }
@@ -454,12 +468,13 @@ final class ActionControls {
     func refresh() {
         showLidState()
         if kind == .keyboardLock, keyboardShown != (actions.keyboardLockedUntil != nil, actions.keyboardLockFailed) { rebuild() }
+        if kind == .recorder, recordingShown != actions.recorder.isOn { rebuild() }
         guard let bigTime else { return }
         switch kind {
         case .keepAwake where actions.keepsAwake: bigTime.stringValue = Self.status(for: .keepAwake, actions: actions)
         case .timer where actions.timerIsSet: bigTime.stringValue = formatDuration(actions.timerLeft)
         case .stopwatch: bigTime.stringValue = formatPrecise(actions.stopwatchElapsed)
-        case .keyboardLock: bigTime.stringValue = Self.status(for: .keyboardLock, actions: actions)
+        case .keyboardLock, .recorder: bigTime.stringValue = Self.status(for: kind, actions: actions)
         case .clock: bigTime.stringValue = Date().formatted(date: .omitted, time: .shortened)
         default: break
         }
@@ -527,6 +542,37 @@ final class ActionControls {
         stack.addArrangedSubview(actions.keyboardLockFailed
             ? hstack([lock, action(L10n.Island.openSettings, color: IslandUI.secondary) { IslandUI.openPrivacySettings("Privacy_ListenEvent") }])
             : lock)
+    }
+
+    // MARK: Screen recorder
+
+    private func buildRecorder() {
+        recordingShown = actions.recorder.isOn
+        if recordingShown {
+            bigTime = time(Self.status(for: .recorder, actions: actions))
+            stack.addArrangedSubview(bigTime!)
+            stack.addArrangedSubview(action(L10n.Recorder.stop, color: .systemRed) { [weak self] in self?.actions.recorder.stop() })
+            return
+        }
+        stack.addArrangedSubview(IslandUI.label(L10n.Recorder.title, size: 15, weight: .medium))
+        let isAllowed = ScreenAccess.isAllowed
+        if isAllowed {
+            let choices = RecordQuality.allCases
+            stack.addArrangedSubview(options([L10n.Recorder.small, L10n.Recorder.high],
+                                             selected: choices.firstIndex(of: recordChoice) ?? 0) { [weak self] index in
+                self?.recordChoice = choices[index]
+            })
+        }
+        let note = IslandUI.label(isAllowed ? L10n.Recorder.howTo : L10n.Recorder.permission, size: 11, color: IslandUI.secondary, lines: 2)
+        note.alignment = .center
+        note.preferredMaxLayoutWidth = 360
+        stack.addArrangedSubview(note)
+        stack.addArrangedSubview(isAllowed
+            ? action(L10n.Recorder.start, color: .systemRed) { [weak self] in
+                guard let self else { return }
+                Self.onRecord?(self.recordChoice)
+            }
+            : action(L10n.Recorder.allow) { ScreenAccess.ask() })
     }
 
     // MARK: Plain controls

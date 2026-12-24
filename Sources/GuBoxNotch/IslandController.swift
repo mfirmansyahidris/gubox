@@ -102,6 +102,14 @@ final class IslandController: NSObject, NSWindowDelegate {
             self.presentsNext = true
             self.close()
         }
+        ActionControls.onRecord = { [weak self] quality in
+            guard let self, self.isOpen else { return }
+            self.recordsNext = quality
+            self.close()
+        }
+        actions.recorder.onChange = { [weak self] in self?.actions.recorderChanged() }
+        actions.recorder.onEnd = { [weak self] file in self?.recordingEnded(file) }
+        keepCutShortRecordings()
         presenter.closedWidth = { [weak self] in self?.closedRect.width ?? 0 }
         presenter.onEnd = { [weak self] in self?.updatePill() }
         actions.onKeepAwakeFinished = { [weak self] in self?.keepAwakeFinished() }
@@ -124,9 +132,17 @@ final class IslandController: NSObject, NSWindowDelegate {
         isOpen ? close() : open()
     }
 
-    /// A click on the closed notch. It unlocks the keyboard first, and then opens the island.
+    /// A click on the closed notch. It unlocks the keyboard or stops a recording first; otherwise it opens the island.
     @objc private func notchClicked() {
-        if actions.keyboardLockedUntil != nil, !isOpen { actions.unlockKeyboard() } else { toggle() }
+        if isOpen {
+            toggle()
+        } else if actions.keyboardLockedUntil != nil {
+            actions.unlockKeyboard()
+        } else if actions.recorder.isOn {
+            actions.recorder.stop()
+        } else {
+            toggle()
+        }
     }
 
     // MARK: Screens
@@ -174,6 +190,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     private func settingsChanged(from old: IslandSettings) {
         if !settings.isEnabled, isOpen { close() }
         if !settings.isEnabled || !settings.isActive(.present) { presenter.end(animated: false) }
+        if !settings.isEnabled || !settings.isActive(.recorder) { actions.recorder.stop() }
         installHitWindow()
         hits.values.forEach { configure($0.view) }
         updateHotKey()
@@ -423,11 +440,90 @@ final class IslandController: NSObject, NSWindowDelegate {
         updatePill()
     }
 
+    // MARK: Recording the screen
+
+    /// A recording was started: it begins once the panel has closed, so it is not in it.
+    private var recordsNext: RecordQuality?
+    /// Called when a recording has ended while guBOX Notch is quitting.
+    private var afterRecording: (() -> Void)?
+
+    /// Ends a recording before guBOX Notch quits. False when there is none.
+    func endRecording(then done: @escaping () -> Void) -> Bool {
+        guard actions.recorder.isOn else { return false }
+        afterRecording = done
+        actions.recorder.stop()
+        return true
+    }
+
+    private func recordingEnded(_ file: URL?) {
+        guard let file else {
+            showAlert(NotchAlert(symbol: "record.circle", title: L10n.Recorder.failed, value: "",
+                                 detail: L10n.Recorder.failedDetail, tone: .warning, short: L10n.Recorder.failed))
+            afterRecording?()
+            return
+        }
+        guard settings.isActive(.shelf) else {
+            showInMovies(file)
+            afterRecording?()
+            return
+        }
+        guard let shelf = content(for: .shelf) as? ShelfContent else { return }
+        if afterRecording == nil, settings.isEnabled, !presenter.isActive {
+            Task { await bring(file, to: shelf) }
+        } else {
+            shelf.add([file])
+            afterRecording?()
+        }
+    }
+
+    /// The recording's picture, on its way to the shelf.
+    private var flight: FileFlight?
+
+    /// The shelf opens, and the recording flies into it from the corner of the screen.
+    private func bring(_ file: URL, to shelf: ShelfContent) async {
+        let picture = reduceMotion ? nil : await FileFlight.picture(of: file)
+        followPointer()
+        guard let picture, let screen = activeScreen else {
+            shelf.add([file])
+            openShelf()
+            return
+        }
+        shelf.arriving = file
+        shelf.add([file])
+        let flight = FileFlight(picture, on: screen)
+        self.flight = flight
+        openShelf()
+        // The island opens first, and inside Features the shelf's circle after it.
+        let opening = holder(of: .shelf) == .features ? 1.7 : 1.1
+        try? await Task.sleep(for: .seconds(opening * pace))
+        if isOpen, let place = shelf.arrivingPlace { await flight.land(on: place) }
+        shelf.arrived()
+        flight.vanish()
+        self.flight = nil
+    }
+
+    /// Without the shelf: in the Movies folder, shown in Finder.
+    private func showInMovies(_ file: URL) {
+        let movies = FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0]
+        let target = movies.appendingPathComponent(file.lastPathComponent)
+        let isThere = (try? FileManager.default.moveItem(at: file, to: target)) != nil
+        NSWorkspace.shared.activateFileViewerSelecting([isThere ? target : file])
+    }
+
+    /// What was being recorded when guBOX Notch or the Mac stopped goes on the shelf.
+    private func keepCutShortRecordings() {
+        Task {
+            let files = await ScreenRecorder.cutShort()
+            if !files.isEmpty { (content(for: .shelf) as? ShelfContent)?.add(files) }
+        }
+    }
+
     // MARK: Open and close
 
     func open() {
         guard !isOpen, !presenter.isActive, !removal.isShowing else { return }
         presentsNext = false
+        recordsNext = nil
         banner?.hide()
         stopChime()
         followPointer()
@@ -611,6 +707,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         }
         light?.hide()
         panel?.orderOut(nil)
+        if let quality = recordsNext {
+            recordsNext = nil
+            if let screen = activeScreen { actions.recorder.start(on: screen, quality: quality) }
+        }
         fadeShape(to: 1, duration: 0)
         if let selectedTab { contents[selectedTab]?.didHide() }
         stopKeyMonitor()
@@ -751,8 +851,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         let view = NotchHoverView(frame: NSRect(origin: .zero, size: rect.size))
         configure(view)
         view.onHover = { [weak self] in
-            // The click that unlocks the keyboard goes to the closed notch.
-            guard let self, self.actions.keyboardLockedUntil == nil else { return }
+            // The click that unlocks the keyboard or stops a recording goes to the closed notch.
+            guard let self, self.actions.keyboardLockedUntil == nil, !self.actions.recorder.isOn else { return }
             self.open()
         }
         view.onHint = { [weak self] in self?.showHint() }
@@ -808,7 +908,8 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// going back from where it is. Inside it, the island stays, and closes after all if
     /// the pointer is gone when it lands.
     private func pointerLeftWhileOpening() {
-        guard settings.trigger == .hover, isOpen, isOpening else { return }
+        // A recording on its way to the shelf opened it, not the pointer.
+        guard settings.trigger == .hover, isOpen, isOpening, flight == nil else { return }
         let mouse = NSEvent.mouseLocation
         // Going down into the island already shown keeps it; anywhere else (along the
         // menu bar, off the side) closes it.
@@ -993,7 +1094,7 @@ final class IslandController: NSObject, NSWindowDelegate {
                 self.fitIsland(to: self.size(for: .features), animated: true, completion: done)
             }
             made = features
-        case .keepAwake, .timer, .stopwatch, .clock, .present, .keyboardLock:
+        case .keepAwake, .timer, .stopwatch, .clock, .present, .keyboardLock, .recorder:
             made = ActionContent(kind: kind, actions: actions)
         case .shelf:
             let shelf = ShelfContent()
@@ -1168,7 +1269,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func actionsChanged() {
         (contents[.features] as? FeaturesContent)?.refresh()
-        for kind in [IslandTabKind.keepAwake, .timer, .stopwatch, .clock, .keyboardLock] {
+        for kind in [IslandTabKind.keepAwake, .timer, .stopwatch, .clock, .keyboardLock, .recorder] {
             (contents[kind] as? ActionContent)?.refresh()
         }
         // The pill came or went: the closed shape, and the area that takes the pointer, change.
@@ -1543,7 +1644,7 @@ final class LivePill: NSPanel {
 
     func show(_ live: IslandActions.Live, awakeEnding: Bool) {
         icon.image = live.symbol.flatMap(Self.image)
-        icon.contentTintColor = live.alert ? .systemOrange : .systemOrange.withAlphaComponent(0.95)
+        icon.contentTintColor = live.isRecording ? .systemRed : live.alert ? .systemOrange : .systemOrange.withAlphaComponent(0.95)
         text.stringValue = live.text
         text.textColor = live.alert ? .systemOrange : .white
         // On its own it takes the icon's place; next to a timer or stopwatch it follows it.

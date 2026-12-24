@@ -83,6 +83,11 @@ let package = Package(
             name: "GuBoxCleanTests",
             dependencies: ["GuBoxClean"],
             path: "Tests/GuBoxCleanTests"
+        ),
+        .testTarget(
+            name: "GuBoxNotchTests",
+            dependencies: ["GuBoxNotch"],
+            path: "Tests/GuBoxNotchTests"
         )
     ]
 )

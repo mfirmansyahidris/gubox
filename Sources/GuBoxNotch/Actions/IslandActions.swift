@@ -108,6 +108,16 @@ final class IslandActions {
         onChange?()
     }
 
+    // MARK: Screen recording
+
+    let recorder = ScreenRecorder()
+
+    /// The time beside the notch, and what the recorder's controls show.
+    func recorderChanged() {
+        updateTicker()
+        onChange?()
+    }
+
     // MARK: Timer
 
     private(set) var timerEnd: Date?
@@ -202,6 +212,7 @@ final class IslandActions {
 
     private var needsTicks: Bool {
         timerEnd != nil || stopwatchRuns || keepAwakeUntil != nil || timerFinishedAt != nil || keyboardLockedUntil != nil
+            || recorder.isOn
     }
 
     private func updateTicker() {
@@ -245,12 +256,14 @@ final class IslandActions {
         var symbol: String?
         var text: String
         var alert = false
+        var isRecording = false
     }
 
-    /// What shows beside the notch while the island is closed: a locked keyboard, then the timer. Keep
+    /// What shows beside the notch while the island is closed: a locked keyboard, a recording, then the timer. Keep
     /// awake's blinking icon joins it when `keepAwakeEnding`.
     var live: Live? {
         if let until = keyboardLockedUntil { return Live(symbol: "lock.fill", text: formatDuration(until.timeIntervalSinceNow)) }
+        if recorder.isOn { return Live(symbol: "stop.circle.fill", text: formatDuration(recorder.elapsed), isRecording: true) }
         if timerFinishedAt != nil { return Live(symbol: "timer", text: "0:00", alert: true) }
         if timerIsSet { return Live(symbol: "timer", text: formatDuration(timerLeft)) }
         if stopwatchIsSet { return Live(symbol: "stopwatch", text: formatDuration(stopwatchElapsed)) }

@@ -64,6 +64,9 @@ final class FileTile: NSView, NSDraggingSource {
 
     required init?(coder: NSCoder) { nil }
 
+    /// Where its picture is on the screen.
+    var pictureOnScreen: NSRect? { window?.convertToScreen(convert(imageView.frame, to: nil)) }
+
     private func loadThumbnail() {
         let scale = NSScreen.main?.backingScaleFactor ?? 2
         let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 56, height: 56),
@@ -238,6 +241,14 @@ final class TileGrid: NSView {
             document.addSubview(tile)
         }
         needsLayout = true
+    }
+
+    /// The tile of `url`, scrolled into view.
+    func reveal(_ url: URL) -> FileTile? {
+        layoutSubtreeIfNeeded()
+        guard let tile = tiles.first(where: { $0.url == url }) else { return nil }
+        tile.scrollToVisible(tile.bounds)
+        return tile
     }
 
     // MARK: Selecting

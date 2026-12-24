@@ -167,6 +167,21 @@ public enum L10n {
         public static var zoomPermission: String { tr("present.zoomPermission") }
     }
 
+    /// Records the screen to a small file, from the notch.
+    public enum Recorder {
+        public static var title: String { tr("recorder.title") }
+        public static var caption: String { tr("recorder.caption") }
+        public static var small: String { tr("recorder.small") }
+        public static var high: String { tr("recorder.high") }
+        public static var howTo: String { tr("recorder.howTo") }
+        public static var start: String { tr("recorder.start") }
+        public static var stop: String { tr("recorder.stop") }
+        public static var permission: String { tr("recorder.permission") }
+        public static var allow: String { tr("recorder.allow") }
+        public static var failed: String { tr("recorder.failed") }
+        public static var failedDetail: String { tr("recorder.failedDetail") }
+    }
+
     public enum Alerts {
         public static var page: String { tr("alerts.page") }
         public static var display: String { tr("alerts.display") }

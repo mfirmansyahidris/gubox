@@ -198,7 +198,7 @@ public enum IslandSide: String, CaseIterable, Identifiable, Codable, Sendable {
 /// button inside the Features tab, or switched off.
 public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case terminal, note, shelf, snippets, features
-    case keepAwake, timer, stopwatch, clock, present, keyboardLock
+    case keepAwake, timer, stopwatch, clock, present, keyboardLock, recorder
     case clipboard, screenshots, agenda, reminders, nowPlaying, mirror
 
     public var id: String { rawValue }
@@ -222,6 +222,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .clock: L10n.Island.buttonClock
         case .present: L10n.Present.title
         case .keyboardLock: L10n.Island.buttonKeyboardLock
+        case .recorder: L10n.Recorder.title
         }
     }
 
@@ -244,6 +245,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .clock: L10n.Island.buttonClockCaption
         case .present: L10n.Present.caption
         case .keyboardLock: L10n.Island.buttonKeyboardLockCaption
+        case .recorder: L10n.Recorder.caption
         }
     }
 
@@ -267,6 +269,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .clock: "alarm"
         case .present: "pencil.and.outline"
         case .keyboardLock: "keyboard"
+        case .recorder: "record.circle"
         }
     }
 
@@ -284,7 +287,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
 
     /// A quick action with a few controls (or one: the clock opens the Clock app, and
     /// presenting closes the panel and puts its tools beside the notch).
-    public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock, .present, .keyboardLock].contains(self) }
+    public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock, .present, .keyboardLock, .recorder].contains(self) }
 
     /// A tab the island opens on when nothing new happened elsewhere: the terminal or
     /// Features, whichever was picked last.
@@ -327,7 +330,7 @@ public struct IslandItem: Equatable, Identifiable, Codable, Sendable {
         let place: IslandPlace = switch kind {
         case .terminal, .note, .shelf: .left
         case .snippets, .features: .right
-        case .keepAwake, .timer, .stopwatch, .present, .keyboardLock: .features
+        case .keepAwake, .timer, .stopwatch, .present, .keyboardLock, .recorder: .features
         default: .off
         }
         return IslandItem(kind: kind, place: place)

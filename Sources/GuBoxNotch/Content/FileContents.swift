@@ -61,6 +61,8 @@ final class ShelfContent: NSObject, IslandContent {
     var onAdd: (() -> Void)?
     /// What a dropped file becomes: a pointer to it, a copy, or the file itself.
     var mode: IslandShelfMode = .keep
+    /// A recording still flying here: its place is kept, empty.
+    var arriving: URL?
 
     /// Where copied and moved files live; the shelf owns what is in it.
     nonisolated static var folder: URL {
@@ -118,7 +120,7 @@ final class ShelfContent: NSObject, IslandContent {
         append(stays, pinned: true)
         let mode = self.mode
         // Files already on the shelf, and pointers, need no copying.
-        if mode == .keep {
+        if mode == .keep || files.allSatisfy(Self.owns) {
             append(files, pinned: false)
             return
         }
@@ -127,6 +129,16 @@ final class ShelfContent: NSObject, IslandContent {
             let placed = await Self.place(files, mode: mode)
             self?.append(placed, pinned: false)
         }
+    }
+
+    /// The place kept for the recording that is flying here, on the screen.
+    var arrivingPlace: NSRect? { arriving.flatMap { grid.reveal($0)?.pictureOnScreen } }
+
+    /// It has landed, or won't: its tile shows.
+    func arrived() {
+        let tile = arriving.flatMap(grid.reveal)
+        arriving = nil
+        tile?.alphaValue = 1
     }
 
     private static func staysInPlace(_ url: URL) -> Bool {
@@ -239,6 +251,7 @@ final class ShelfContent: NSObject, IslandContent {
     private func tile(for entry: ShelfEntry) -> FileTile {
         let tile = FileTile(url: entry.url, thumbnail: !entry.pinned)
         tile.isPinned = entry.pinned
+        if entry.url == arriving { tile.alphaValue = 0 }
         tile.onClick = { NSWorkspace.shared.open($0.url) }
         if !entry.pinned { tile.onDraggedOut = { [weak self] in self?.draggedOut($0.map(\.url)) } }
         tile.menuProvider = { [weak self] tile in

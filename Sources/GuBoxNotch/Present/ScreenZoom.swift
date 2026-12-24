@@ -12,8 +12,6 @@ final class ScreenZoom: NSObject {
     private var stream: SCStream?
     private var isWanted = false
 
-    static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
-
     func start(display: CGDirectDisplayID, size: CGSize, scale: CGFloat) {
         guard !isWanted else { return }
         isWanted = true

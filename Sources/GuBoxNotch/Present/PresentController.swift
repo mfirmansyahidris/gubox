@@ -10,7 +10,6 @@ import GuBoxKit
 final class PresentController {
     static let canvasLevel = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 1)
     static let toolbarLevel = NSWindow.Level(NSWindow.Level.statusBar.rawValue + 2)
-    private static let askedKey = "island.present.zoomAsked"
 
     var onEnd: (() -> Void)?
     /// Until the toolbar is back in the notch.
@@ -187,7 +186,7 @@ final class PresentController {
     }
 
     private func startZoom() -> Bool {
-        guard ScreenZoom.isAllowed else {
+        guard ScreenAccess.isAllowed else {
             askForScreenRecording()
             return false
         }
@@ -214,16 +213,10 @@ final class PresentController {
         canvas?.endZoom()
     }
 
-    /// The first time macOS asks by itself; after that only its settings can allow it.
     /// The drawing tool is put down so the pointer reaches macOS's window.
     private func askForScreenRecording() {
         tool = nil
-        if UserDefaults.standard.bool(forKey: Self.askedKey) {
-            IslandUI.openPrivacySettings("Privacy_ScreenCapture")
-        } else {
-            UserDefaults.standard.set(true, forKey: Self.askedKey)
-            CGRequestScreenCaptureAccess()
-        }
+        ScreenAccess.ask()
         showHint(L10n.Present.zoomPermission)
     }
 

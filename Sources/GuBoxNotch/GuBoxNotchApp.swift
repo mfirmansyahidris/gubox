@@ -23,6 +23,11 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate {
     private var controller: IslandController?
     private var observers: [NSObjectProtocol] = []
 
+    /// A recording is finished first, so that its file plays to the end.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        controller?.endRecording { NSApp.reply(toApplicationShouldTerminate: true) } == true ? .terminateLater : .terminateNow
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         FeatureLoginItem.apply(for: .island)
         let controller = IslandController(settings: IslandSettings.load())
