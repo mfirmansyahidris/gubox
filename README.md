@@ -152,9 +152,12 @@ The terminal tab is the terminal alone.
   Reminders, Now playing (control of Music or Spotify) and Screenshots.
 - **Features**: round buttons spread across the panel: keep awake (15 min to
   indefinitely, and with the lid closed too while the charger is connected: that asks for
-  an administrator's password), a timer, a stopwatch, and a button that opens Clock. A button's
+  an administrator's password), a timer, a stopwatch, a lock for the
+  built-in keyboard (30 s to 5 min, to clean it or to put another keyboard on it; other
+  keyboards keep working), and a button that opens Clock. A button's
   controls open in a circle that grows out of it. A running timer or stopwatch shows
-  beside the notch while the panel is closed, and keep awake's icon blinks there in its
+  beside the notch while the panel is closed, a locked keyboard does too (a click there
+  unlocks it), and keep awake's icon blinks there in its
   last minute (adjustable), with an alert when it ends. Clock's own alarms and timers can't be
   read by other apps.
 - **Present**: draw on the screen (pen, highlighter, arrow, box), highlight the pointer,

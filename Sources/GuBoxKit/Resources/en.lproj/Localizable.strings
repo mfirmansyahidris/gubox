@@ -410,9 +410,11 @@
 "island.button.timer" = "Timer";
 "island.button.stopwatch" = "Stopwatch";
 "island.button.clock" = "Clock";
+"island.button.keyboardLock" = "Lock keyboard";
 "island.button.keepAwake.caption" = "Stops the Mac and its display from sleeping.";
 "island.button.timer.caption" = "A countdown, shown beside the notch while it runs.";
 "island.button.stopwatch.caption" = "Shown beside the notch while it runs.";
+"island.button.keyboardLock.caption" = "Turns off the built-in keyboard for up to 5 minutes, such as to clean it. Other keyboards keep working.";
 "island.button.clock.caption" = "Opens the Clock app for its alarms and timers, which other apps cannot read.";
 "island.tab.snippets" = "Snippets";
 "island.tab.screenshots" = "Screenshots";
@@ -498,6 +500,11 @@
 "island.awakeLid.noPower.detail" = "This Mac can stay awake with its lid closed only while the charger is connected.";
 "island.awakeLid.prompt" = "guBOX wants to keep this Mac awake while its lid is closed. The sleep setting goes back to normal when keep awake ends.";
 "island.awakeLid.restore" = "This Mac lost power while guBOX kept it awake with the lid closed. guBOX wants to put the sleep setting back to normal.";
+"island.keyboard.lock" = "Lock";
+"island.keyboard.unlock" = "Unlock";
+"island.keyboard.howTo" = "Unlocks by itself when the time is up, or click the notch.";
+"island.keyboard.none" = "This Mac has no built-in keyboard.";
+"island.keyboard.failed" = "macOS didn't lock the keyboard. Allow guBOX Notch under Input Monitoring, then try again.";
 "island.back" = "Back";
 "island.dragTabs.caption" = "Drag an icon to reorder it or move it to the other side of the camera.";
 "island.window" = "Window";

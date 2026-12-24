@@ -1,4 +1,5 @@
 import AppKit
+import GuBoxCore
 import IOKit.pwr_mgt
 import GuBoxKit
 
@@ -60,6 +61,52 @@ final class IslandActions {
         lid.isNeeded = false
         keepAwakeUntil = nil
         keepAwakeEnding = false
+        updateTicker()
+        onChange?()
+    }
+
+    // MARK: Keyboard
+
+    private(set) var keyboardLockedUntil: Date?
+    /// macOS refused the last lock.
+    private(set) var keyboardLockFailed = false
+    private var keyboardLock: KeyboardLock?
+    private var keyboardObservers: [(NotificationCenter, NSObjectProtocol)] = []
+
+    func lockKeyboard(seconds: Int) {
+        guard keyboardLock == nil else { return }
+        keyboardLockFailed = false
+        keyboardLock = KeyboardLock(seconds: seconds) { [weak self] in
+            DispatchQueue.main.async { self?.keyboardUnlocked() }
+        }
+        guard keyboardLock != nil else { keyboardLockFailed = true; onChange?(); return }
+        let until = Date().addingTimeInterval(TimeInterval(seconds))
+        keyboardLockedUntil = until
+        // The password has to be typed at a locked screen, after sleep, or by another user.
+        let workspace = NSWorkspace.shared.notificationCenter
+        for (center, name) in [(workspace, NSWorkspace.willSleepNotification), (workspace, NSWorkspace.sessionDidResignActiveNotification),
+                               (DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked"))] {
+            keyboardObservers.append((center, center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.unlockKeyboard() }
+            }))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, self.keyboardLockedUntil == until, !BuiltInKeyboard.isLocked else { return }
+            self.keyboardLockFailed = true
+            self.unlockKeyboard()
+        }
+        updateTicker()
+        onChange?()
+    }
+
+    /// The keyboard works again a moment later.
+    func unlockKeyboard() { keyboardLock?.unlock() }
+
+    private func keyboardUnlocked() {
+        keyboardLock = nil
+        keyboardLockedUntil = nil
+        keyboardObservers.forEach { $0.removeObserver($1) }
+        keyboardObservers = []
         updateTicker()
         onChange?()
     }
@@ -157,7 +204,7 @@ final class IslandActions {
     private var ticker: Timer?
 
     private var needsTicks: Bool {
-        timerEnd != nil || stopwatchRuns || keepAwakeUntil != nil || timerFinishedAt != nil
+        timerEnd != nil || stopwatchRuns || keepAwakeUntil != nil || timerFinishedAt != nil || keyboardLockedUntil != nil
     }
 
     private func updateTicker() {
@@ -203,9 +250,10 @@ final class IslandActions {
         var alert = false
     }
 
-    /// What shows beside the notch while the island is closed: the timer first. Keep
+    /// What shows beside the notch while the island is closed: a locked keyboard, then the timer. Keep
     /// awake's blinking icon joins it when `keepAwakeEnding`.
     var live: Live? {
+        if let until = keyboardLockedUntil { return Live(symbol: "lock.fill", text: formatDuration(until.timeIntervalSinceNow)) }
         if timerFinishedAt != nil { return Live(symbol: "timer", text: "0:00", alert: true) }
         if timerIsSet { return Live(symbol: "timer", text: formatDuration(timerLeft)) }
         if stopwatchIsSet { return Live(symbol: "stopwatch", text: formatDuration(stopwatchElapsed)) }

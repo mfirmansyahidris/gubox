@@ -20,7 +20,7 @@ struct IslandSettingsTests {
         // Clipboard and the tabs that need a permission start off.
         #expect(settings.visibleTabs == [.terminal, .note, .shelf, .snippets, .features])
         #expect(settings.kinds(in: .left) == [.terminal, .note, .shelf])
-        #expect(settings.featureKinds == [.keepAwake, .timer, .stopwatch, .present])
+        #expect(settings.featureKinds == [.keepAwake, .timer, .stopwatch, .present, .keyboardLock])
     }
 
     @Test func tabsStayWithinTheLimit() {
@@ -50,7 +50,7 @@ struct IslandSettingsTests {
     @Test func featuresHoldsAnyFeatureButItself() {
         var settings = IslandSettings()
         settings.move(.note, to: .features, before: .timer)
-        #expect(settings.featureKinds == [.keepAwake, .note, .timer, .stopwatch, .present])
+        #expect(settings.featureKinds == [.keepAwake, .note, .timer, .stopwatch, .present, .keyboardLock])
         #expect(!settings.visibleTabs.contains(.note))
         #expect(settings.isActive(.note))
         #expect(!settings.canMove(.features, to: .features))

@@ -124,6 +124,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         isOpen ? close() : open()
     }
 
+    /// A click on the closed notch. It unlocks the keyboard first, and then opens the island.
+    @objc private func notchClicked() {
+        if actions.keyboardLockedUntil != nil, !isOpen { actions.unlockKeyboard() } else { toggle() }
+    }
+
     // MARK: Screens
 
     /// The screens the island can open on.
@@ -728,7 +733,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         if takesClicks { hit.ignoresMouseEvents = false }
         let view = NotchHoverView(frame: NSRect(origin: .zero, size: rect.size))
         configure(view)
-        view.onHover = { [weak self] in self?.open() }
+        view.onHover = { [weak self] in
+            // The click that unlocks the keyboard goes to the closed notch.
+            guard let self, self.actions.keyboardLockedUntil == nil else { return }
+            self.open()
+        }
         view.onHint = { [weak self] in self?.showHint() }
         view.onHintEnd = { [weak self] in self?.endHint() }
         view.onLeave = { [weak self] in self?.pointerLeftWhileOpening() }
@@ -738,7 +747,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             (self?.contents[.shelf] as? ShelfContent)?.add(urls)
         }
         view.target = self
-        view.action = #selector(toggle)
+        view.action = #selector(notchClicked)
         hit.contentView = view
         hit.orderFrontRegardless()
         return (hit, view)
@@ -967,7 +976,7 @@ final class IslandController: NSObject, NSWindowDelegate {
                 self.fitIsland(to: self.size(for: .features), animated: true, completion: done)
             }
             made = features
-        case .keepAwake, .timer, .stopwatch, .clock, .present:
+        case .keepAwake, .timer, .stopwatch, .clock, .present, .keyboardLock:
             made = ActionContent(kind: kind, actions: actions)
         case .shelf:
             let shelf = ShelfContent()
@@ -1142,7 +1151,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func actionsChanged() {
         (contents[.features] as? FeaturesContent)?.refresh()
-        for kind in [IslandTabKind.keepAwake, .timer, .stopwatch, .clock] {
+        for kind in [IslandTabKind.keepAwake, .timer, .stopwatch, .clock, .keyboardLock] {
             (contents[kind] as? ActionContent)?.refresh()
         }
         // The pill came or went: the closed shape, and the area that takes the pointer, change.
@@ -1171,7 +1180,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             return
         }
         let pill = self.pill ?? LivePill(notch: notch, screen: screen, color: settings.color.nsColor, radius: notchRadius)
-        pill.onClick = { [weak self] in self?.open() }
+        pill.onClick = { [weak self] in self?.notchClicked() }
         self.pill = pill
         pill.show(live, awakeEnding: actions.keepAwakeEnding)
         refreshMarks()

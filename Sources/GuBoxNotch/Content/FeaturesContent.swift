@@ -1,4 +1,5 @@
 import AppKit
+import GuBoxCore
 import GuBoxKit
 
 /// The Features tab: round buttons spread evenly across the island, one per feature
@@ -271,6 +272,14 @@ final class ActionControls {
     }
     private static let awakeKey = "island.keepAwake.last"
     private static let timerKey = "island.timer.last"
+    /// The last time the keyboard was locked for, in seconds, kept the same way.
+    private var keyboardChoice: Int {
+        get { (UserDefaults.standard.object(forKey: Self.keyboardKey) as? Int) ?? 60 }
+        set { UserDefaults.standard.set(newValue, forKey: Self.keyboardKey) }
+    }
+    private static let keyboardKey = "island.keyboardLock.last"
+    /// What the keyboard's controls were built for: it unlocks by itself.
+    private var keyboardShown = (locked: false, failed: false)
     private var bigTime: NSTextField?
     private var lidSwitch: NSSwitch?
     /// Redraws the stopwatch's milliseconds while it runs and shows.
@@ -309,6 +318,8 @@ final class ActionControls {
             return actions.timerIsSet ? formatDuration(actions.timerLeft) : ""
         case .stopwatch:
             return actions.stopwatchIsSet ? formatDuration(actions.stopwatchElapsed) : ""
+        case .keyboardLock:
+            return actions.keyboardLockedUntil.map { formatDuration($0.timeIntervalSinceNow) } ?? ""
         default:
             return ""
         }
@@ -407,6 +418,8 @@ final class ActionControls {
         case .present:
             stack.addArrangedSubview(IslandUI.label(L10n.Present.title, size: 15, weight: .medium))
             stack.addArrangedSubview(action(L10n.Present.start) { Self.onPresent?() })
+        case .keyboardLock:
+            buildKeyboard()
         default:
             break
         }
@@ -440,11 +453,13 @@ final class ActionControls {
     /// Keeps the big time current.
     func refresh() {
         showLidState()
+        if kind == .keyboardLock, keyboardShown != (actions.keyboardLockedUntil != nil, actions.keyboardLockFailed) { rebuild() }
         guard let bigTime else { return }
         switch kind {
         case .keepAwake where actions.keepsAwake: bigTime.stringValue = Self.status(for: .keepAwake, actions: actions)
         case .timer where actions.timerIsSet: bigTime.stringValue = formatDuration(actions.timerLeft)
         case .stopwatch: bigTime.stringValue = formatPrecise(actions.stopwatchElapsed)
+        case .keyboardLock: bigTime.stringValue = Self.status(for: .keyboardLock, actions: actions)
         case .clock: bigTime.stringValue = Date().formatted(date: .omitted, time: .shortened)
         default: break
         }
@@ -472,6 +487,44 @@ final class ActionControls {
     private func showLidState() {
         lidSwitch?.state = actions.lid.state == .off ? .off : .on
         lidSwitch?.isEnabled = actions.lid.state != .asking
+    }
+
+    // MARK: Keyboard
+
+    /// Stays on the countdown after locking: the way to unlock is right there.
+    private func buildKeyboard() {
+        stack.spacing = 14
+        let isLocked = actions.keyboardLockedUntil != nil
+        keyboardShown = (isLocked, actions.keyboardLockFailed)
+        if isLocked {
+            bigTime = time(Self.status(for: .keyboardLock, actions: actions))
+            stack.addArrangedSubview(bigTime!)
+            stack.addArrangedSubview(action(L10n.Island.keyboardUnlock) { [weak self] in self?.actions.unlockKeyboard() })
+            return
+        }
+        stack.addArrangedSubview(IslandUI.label(L10n.Island.buttonKeyboardLock, size: 15, weight: .medium))
+        guard BuiltInKeyboard.exists else {
+            stack.addArrangedSubview(IslandUI.label(L10n.Island.keyboardNone, color: IslandUI.secondary))
+            return
+        }
+        let choices = IslandSettings.keyboardLockSeconds
+        if !choices.contains(keyboardChoice) { keyboardChoice = 60 }
+        stack.addArrangedSubview(options(choices.map { TimeChoice.label(seconds: $0) },
+                                         selected: choices.firstIndex(of: keyboardChoice) ?? 0) { [weak self] index in
+            self?.keyboardChoice = choices[index]
+        })
+        let note = IslandUI.label(actions.keyboardLockFailed ? L10n.Island.keyboardFailed : L10n.Island.keyboardHowTo,
+                                  size: 11, color: IslandUI.secondary, lines: 2)
+        note.alignment = .center
+        note.preferredMaxLayoutWidth = 360
+        stack.addArrangedSubview(note)
+        let lock = action(L10n.Island.keyboardLock) { [weak self] in
+            guard let self else { return }
+            self.actions.lockKeyboard(seconds: self.keyboardChoice)
+        }
+        stack.addArrangedSubview(actions.keyboardLockFailed
+            ? hstack([lock, action(L10n.Island.openSettings, color: IslandUI.secondary) { IslandUI.openPrivacySettings("Privacy_ListenEvent") }])
+            : lock)
     }
 
     // MARK: Plain controls

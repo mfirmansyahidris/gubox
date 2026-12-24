@@ -198,7 +198,7 @@ public enum IslandSide: String, CaseIterable, Identifiable, Codable, Sendable {
 /// button inside the Features tab, or switched off.
 public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable {
     case terminal, note, shelf, snippets, features
-    case keepAwake, timer, stopwatch, clock, present
+    case keepAwake, timer, stopwatch, clock, present, keyboardLock
     case clipboard, screenshots, agenda, reminders, nowPlaying, mirror
 
     public var id: String { rawValue }
@@ -221,6 +221,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .stopwatch: L10n.Island.buttonStopwatch
         case .clock: L10n.Island.buttonClock
         case .present: L10n.Present.title
+        case .keyboardLock: L10n.Island.buttonKeyboardLock
         }
     }
 
@@ -242,6 +243,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .stopwatch: L10n.Island.buttonStopwatchCaption
         case .clock: L10n.Island.buttonClockCaption
         case .present: L10n.Present.caption
+        case .keyboardLock: L10n.Island.buttonKeyboardLockCaption
         }
     }
 
@@ -264,6 +266,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
         case .stopwatch: "stopwatch"
         case .clock: "alarm"
         case .present: "pencil.and.outline"
+        case .keyboardLock: "keyboard"
         }
     }
 
@@ -281,7 +284,7 @@ public enum IslandTabKind: String, CaseIterable, Identifiable, Codable, Sendable
 
     /// A quick action with a few controls (or one: the clock opens the Clock app, and
     /// presenting closes the panel and puts its tools beside the notch).
-    public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock, .present].contains(self) }
+    public var isAction: Bool { [.keepAwake, .timer, .stopwatch, .clock, .present, .keyboardLock].contains(self) }
 
     /// A tab the island opens on when nothing new happened elsewhere: the terminal or
     /// Features, whichever was picked last.
@@ -324,7 +327,7 @@ public struct IslandItem: Equatable, Identifiable, Codable, Sendable {
         let place: IslandPlace = switch kind {
         case .terminal, .note, .shelf: .left
         case .snippets, .features: .right
-        case .keepAwake, .timer, .stopwatch, .present: .features
+        case .keepAwake, .timer, .stopwatch, .present, .keyboardLock: .features
         default: .off
         }
         return IslandItem(kind: kind, place: place)
@@ -430,6 +433,8 @@ public struct IslandSettings: Equatable, Sendable {
     public static let featuresColumnsRange: ClosedRange<Int> = 3...10
     public static let defaultKeepAwakeMinutes = [15, 30, 60, 120]
     public static let defaultTimerSeconds = [30, 60, 300, 600, 900, 1500, 1800, 2700, 3600]
+    /// Short on purpose: the keyboard always comes back soon.
+    public static let keyboardLockSeconds = [30, 60, 120, 300]
     public static let secondChoiceRange: ClosedRange<Int> = 5...86_400
     public static let minuteChoiceRange: ClosedRange<Int> = 1...1440
     public static let maxMinuteChoices = 10

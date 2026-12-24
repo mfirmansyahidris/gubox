@@ -327,6 +327,13 @@ public enum L10n {
         public static var buttonTimerCaption: String { tr("island.button.timer.caption") }
         public static var buttonStopwatchCaption: String { tr("island.button.stopwatch.caption") }
         public static var buttonClockCaption: String { tr("island.button.clock.caption") }
+        public static var buttonKeyboardLock: String { tr("island.button.keyboardLock") }
+        public static var buttonKeyboardLockCaption: String { tr("island.button.keyboardLock.caption") }
+        public static var keyboardLock: String { tr("island.keyboard.lock") }
+        public static var keyboardUnlock: String { tr("island.keyboard.unlock") }
+        public static var keyboardHowTo: String { tr("island.keyboard.howTo") }
+        public static var keyboardNone: String { tr("island.keyboard.none") }
+        public static var keyboardFailed: String { tr("island.keyboard.failed") }
         public static var tabSnippets: String { tr("island.tab.snippets") }
         public static var tabScreenshots: String { tr("island.tab.screenshots") }
         public static var tabAgenda: String { tr("island.tab.agenda") }
