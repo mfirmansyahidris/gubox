@@ -163,6 +163,7 @@
 "network.totalSinceBoot" = "Since boot: ↓ %@  ↑ %@";
 
 /* Disk */
+"disk.usedAmount" = "%@ used";
 "disk.free" = "%@ free";
 "disk.freeOfTotal" = "%@ free of %@";
 "disk.read" = "Read";
@@ -717,6 +718,7 @@
 "cleaner.scan" = "Scan";
 "cleaner.scanAgain" = "Scan again";
 "cleaner.scanning" = "Scanning…";
+"cleaner.showResults" = "Show results";
 "cleaner.found" = "%@ found";
 "cleaner.nothing" = "Nothing found";
 "cleaner.others" = "Other apps";

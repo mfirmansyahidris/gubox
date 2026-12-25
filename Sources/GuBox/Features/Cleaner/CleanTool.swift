@@ -1,6 +1,7 @@
 import GuBoxKit
+import SwiftUI
 
-/// The tools of the Cleaner page, in the order of its list.
+/// The tools of the Cleaner page, in its order.
 enum CleanTool: String, CaseIterable {
     case cleanUp, uninstall, startup, largeFiles, duplicates, diskMap
 
@@ -17,6 +18,20 @@ enum CleanTool: String, CaseIterable {
         case .diskMap: "chart.bar.xaxis"
         }
     }
+
+    var tint: Color {
+        switch self {
+        case .cleanUp: Palette.memory
+        case .uninstall: Palette.cpuSystem
+        case .startup: Palette.battery
+        case .largeFiles: Palette.cpu
+        case .duplicates: Palette.memoryCompressed
+        case .diskMap: Palette.download
+        }
+    }
+
+    /// The rows of the first page. Clean up has a place of its own there.
+    static let cards: [[Self]] = [[.uninstall, .startup, .largeFiles], [.duplicates, .diskMap]]
 
     /// Restore belongs next to what it undoes.
     var movesFiles: Bool { self != .startup && self != .diskMap }

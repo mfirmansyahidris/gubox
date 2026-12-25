@@ -583,6 +583,7 @@ public enum L10n {
         public static var readShort: String { tr("disk.readShort") }
         public static var writeShort: String { tr("disk.writeShort") }
         public static var used: String { tr("disk.used") }
+        public static func usedAmount(_ amount: String) -> String { tr("disk.usedAmount", amount) }
         public static func free(_ amount: String) -> String { tr("disk.free", amount) }
         public static func freeOfTotal(_ free: String, _ total: String) -> String {
             tr("disk.freeOfTotal", free, total)
@@ -748,6 +749,7 @@ public enum L10n {
         public static var scan: String { tr("cleaner.scan") }
         public static var scanAgain: String { tr("cleaner.scanAgain") }
         public static var scanning: String { tr("cleaner.scanning") }
+        public static var showResults: String { tr("cleaner.showResults") }
         public static func found(_ size: String) -> String { tr("cleaner.found", size) }
         public static var nothing: String { tr("cleaner.nothing") }
         public static var others: String { tr("cleaner.others") }

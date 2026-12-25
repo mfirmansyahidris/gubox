@@ -23,7 +23,7 @@ struct CleanUpView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.headline)
+                Text(cleaner.status).font(.headline)
                 if case .moved(_, let failed) = cleaner.phase, !failed.isEmpty {
                     Text(L10n.Cleaner.failed(failed))
                         .font(.callout)
@@ -37,16 +37,6 @@ struct CleanUpView: View {
                 Task { await cleaner.scan() }
             }
             .disabled(cleaner.isBusy || cleaner.trash.isWorking)
-        }
-    }
-
-    private var title: String {
-        switch cleaner.phase {
-        case .start: L10n.Cleaner.intro
-        case .scanning: L10n.Cleaner.scanning
-        case .found: L10n.Cleaner.found(Formatters.storage(cleaner.foundBytes))
-        case .moving: L10n.Cleaner.moving
-        case .moved(let bytes, _): L10n.Cleaner.moved(Formatters.storage(bytes))
         }
     }
 

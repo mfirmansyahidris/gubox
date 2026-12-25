@@ -3,7 +3,7 @@ import GuBoxClean
 import GuBoxKit
 import SwiftUI
 
-/// The Cleaner page: a list of tools, and the one that is open. What was moved to the Trash
+/// The Cleaner page: its tools, or the one that is open. What was moved to the Trash
 /// can be put back from here.
 struct CleanerView: View {
     @Environment(Cleaner.self) private var cleaner
@@ -12,21 +12,22 @@ struct CleanerView: View {
 
     var body: some View {
         @Bindable var trash = cleaner.trash
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+        GeometryReader { window in
+            ScrollView {
                 if let tool {
-                    header(tool)
-                    if tool.movesFiles, !trash.removals.isEmpty { TrashedCard() }
-                    page(tool)
-                    if tool.readsLibrary, !hasAccess { access }
+                    VStack(alignment: .leading, spacing: 14) {
+                        header(tool)
+                        if tool.movesFiles, !trash.removals.isEmpty { TrashedCard() }
+                        page(tool)
+                        if tool.readsLibrary, !hasAccess { access }
+                    }
+                    .padding(Layout.pagePadding)
+                    .frame(maxWidth: 640)
+                    .frame(maxWidth: .infinity)
                 } else {
-                    tools
-                    if !trash.removals.isEmpty { TrashedCard() }
+                    CleanerStart(window: window.size) { self.tool = $0 }
                 }
             }
-            .padding(Layout.pagePadding)
-            .frame(maxWidth: 640)
-            .frame(maxWidth: .infinity)
         }
         .navigationTitle(L10n.Section.cleaner)
         .onAppear { trash.refresh() }
@@ -40,18 +41,6 @@ struct CleanerView: View {
                 Button(L10n.Removal.cancel, role: .cancel) {}
             }
         } message: { Text($0.detail) }
-    }
-
-    private var tools: some View {
-        CardContainer(minHeight: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(CleanTool.allCases, id: \.self) { tool in
-                    if tool != CleanTool.allCases.first { Divider().padding(.vertical, 10) }
-                    Button { self.tool = tool } label: { ToolRow(tool: tool) }
-                        .buttonStyle(.plain)
-                }
-            }
-        }
     }
 
     private func header(_ tool: CleanTool) -> some View {
@@ -90,33 +79,8 @@ struct CleanerView: View {
     }
 }
 
-private struct ToolRow: View {
-    let tool: CleanTool
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: tool.symbol)
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(tool.title)
-                Text(tool.detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-        }
-        .contentShape(Rectangle())
-    }
-}
-
 /// What guBOX moved to the Trash, until the Trash is emptied.
-private struct TrashedCard: View {
+struct TrashedCard: View {
     @Environment(Cleaner.self) private var cleaner
 
     var body: some View {

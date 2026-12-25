@@ -38,6 +38,16 @@ final class Cleaner {
     var selectedBytes: UInt64 { selected.reduce(0) { $0 + $1.bytes } }
     private var selected: [CleanGroup] { groups.filter { selection.contains($0.kind) } }
 
+    var status: String {
+        switch phase {
+        case .start: L10n.Cleaner.intro
+        case .scanning: L10n.Cleaner.scanning
+        case .found: L10n.Cleaner.found(Formatters.storage(foundBytes))
+        case .moving: L10n.Cleaner.moving
+        case .moved(let bytes, _): L10n.Cleaner.moved(Formatters.storage(bytes))
+        }
+    }
+
     func group(_ kind: CleanKind) -> CleanGroup? { groups.first { $0.kind == kind } }
 
     func scan() async {
