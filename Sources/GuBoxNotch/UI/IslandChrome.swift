@@ -18,16 +18,24 @@ final class TabIconBand: NSView {
     private static let idle = NSColor(white: 1, alpha: 0.32)
     private static let active = NSColor(white: 1, alpha: 0.78)
 
-    init(frame: NSRect, left: [IslandTabKind], right: [IslandTabKind]) {
+    /// `camera`: where it is in the band, when the notch is not at the camera.
+    init(frame: NSRect, left: [IslandTabKind], right: [IslandTabKind], camera: NSRect? = nil) {
         super.init(frame: frame)
         order = left + right
         // The left icons sit packed against the island's left edge, the right icons
         // against its right edge.
-        for (index, kind) in left.enumerated() {
-            add(kind, x: Self.edge + CGFloat(index) * (Self.size + Self.gap))
+        let hidden = camera.map { $0.minX - Self.gap - Self.size...$0.maxX + Self.gap }
+        var x = Self.edge
+        for kind in left {
+            if let hidden, hidden.contains(x) { x = hidden.upperBound }
+            add(kind, x: x)
+            x += Self.size + Self.gap
         }
-        for (index, kind) in right.reversed().enumerated() {
-            add(kind, x: frame.width - Self.edge - Self.size - CGFloat(index) * (Self.size + Self.gap))
+        x = frame.width - Self.edge - Self.size
+        for kind in right.reversed() {
+            if let hidden, hidden.contains(x) { x = hidden.lowerBound }
+            add(kind, x: x)
+            x -= Self.size + Self.gap
         }
     }
 

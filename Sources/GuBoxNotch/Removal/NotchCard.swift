@@ -8,6 +8,8 @@ final class NotchCard: NSPanel {
     /// The closed notch in screen coordinates, and the island's look.
     struct Place {
         let notch: NSRect
+        /// Where the card can be, from left to right.
+        let room: ClosedRange<CGFloat>
         let color: NSColor
         let radius: CGFloat
         let ear: CGFloat
@@ -62,10 +64,11 @@ final class NotchCard: NSPanel {
 
     init(_ place: Place) {
         self.place = place
-        let width = max(Self.width, place.notch.width) + 2 * (Self.room + place.ear)
+        let side = Self.room + place.ear
+        let window = place.notch.union(Self.open(place)).insetBy(dx: -side, dy: 0), width = window.width
         let height = place.notch.height + max(place.tallest, 260) + Self.room
         super.init(
-            contentRect: NSRect(x: place.notch.midX - width / 2, y: place.notch.maxY - height, width: width, height: height),
+            contentRect: NSRect(x: window.minX, y: place.notch.maxY - height, width: width, height: height),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .statusBar
         animationBehavior = .none
@@ -87,8 +90,15 @@ final class NotchCard: NSPanel {
 
     private var closed: NSRect {
         let bounds = contentView?.bounds ?? NSRect(origin: .zero, size: frame.size)
-        return NSRect(x: bounds.midX - place.notch.width / 2, y: bounds.maxY - place.notch.height,
+        return NSRect(x: place.notch.minX - frame.minX, y: bounds.maxY - place.notch.height,
                       width: place.notch.width, height: place.notch.height)
+    }
+
+    /// The card's place on the screen, as wide as it is but only one notch high.
+    private static func open(_ place: Place) -> NSRect {
+        let width = max(width, place.notch.width)
+        return NSRect(x: place.notch.midX - width / 2, y: place.notch.minY, width: width, height: place.notch.height)
+            .moved(into: place.room)
     }
 
     private func path(_ rect: NSRect) -> CGPath {
@@ -98,6 +108,7 @@ final class NotchCard: NSPanel {
     /// Shows `content` in place of what the card shows now.
     func show(_ content: Content) {
         guard let root = contentView else { return }
+        let open = Self.open(place).offsetBy(dx: -frame.minX, dy: 0)
         body?.removeFromSuperview()
         let body = makeBody(content)
         self.body = body
@@ -105,7 +116,7 @@ final class NotchCard: NSPanel {
         root.addSubview(body)
         NSLayoutConstraint.activate([
             body.widthAnchor.constraint(equalToConstant: Self.width - 2 * Self.inset),
-            body.centerXAnchor.constraint(equalTo: root.centerXAnchor),
+            body.centerXAnchor.constraint(equalTo: root.leadingAnchor, constant: open.midX),
             body.topAnchor.constraint(equalTo: root.topAnchor, constant: place.notch.height + 10)
         ])
         root.layoutSubtreeIfNeeded()
@@ -117,10 +128,9 @@ final class NotchCard: NSPanel {
             list?.flashScrollers()
         }
         let height = place.notch.height + 10 + body.fittingSize.height + 30
-        let width = max(Self.width, place.notch.width)
         orderFrontRegardless()
         AlertBanner.morph([fill], to: path(NSRect(
-            x: closed.midX - width / 2, y: closed.maxY - height, width: width, height: height)), spring: true)
+            x: open.minX, y: closed.maxY - height, width: open.width, height: height)), spring: true)
         body.alphaValue = 0
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.2

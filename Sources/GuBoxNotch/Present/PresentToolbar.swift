@@ -33,20 +33,38 @@ final class PresentToolbar: NSPanel {
     /// The whole toolbar in the window, which has room on both sides for the spring.
     private let openRect: NSRect
     private static let room: CGFloat = 24
+    private static let button: CGFloat = 30, padding: CGFloat = 12
+    private static let wing = 7 * button + 2 * padding
+    /// Where the tools split, on the screen.
+    let middle: CGFloat
+    /// The middle of the notch, in the window.
+    private let notchMiddle: CGFloat
 
-    /// `notch` is where the tools split; `gap` is the camera's width, or little without
-    /// one. `pace` slows or speeds the animation, as the panel's.
-    init(notch: NSRect, gap: CGFloat, color: NSColor, radius: CGFloat, ear: CGFloat, pace: Double) {
-        let size: CGFloat = 30, padding: CGFloat = 12
-        let wing = 7 * size + 2 * padding
+    /// Where the tools split and how wide apart they are there: at the notch, or round the
+    /// camera when they would reach it.
+    static func split(notch: NSRect, camera: NSRect?, room: ClosedRange<CGFloat>) -> (middle: CGFloat, gap: CGFloat) {
+        let gap: CGFloat = 12, half = wing + gap / 2
+        let middle = NSRect(x: notch.midX - half, y: 0, width: 2 * half, height: 1).moved(into: room).midX
+        guard let camera, abs(middle - camera.midX) < half + camera.width / 2 else { return (middle, gap) }
+        return (camera.midX, abs(notch.midX - camera.midX) < 1 ? notch.width : camera.width)
+    }
+
+    /// The tools split at `middle` on the screen; `gap` is the camera's width, or little
+    /// without one. `pace` slows or speeds the animation, as the panel's.
+    init(notch: NSRect, middle: CGFloat, gap: CGFloat, color: NSColor, radius: CGFloat, ear: CGFloat, pace: Double) {
+        let size = Self.button, padding = Self.padding, wing = Self.wing
         let height = max(notch.height, 32)
         let side = Self.room + ear
-        openRect = NSRect(x: side, y: 0, width: gap + 2 * wing, height: height)
+        // Room for the tools and for the closed notch, with what may show beside it.
+        let open = NSRect(x: (middle - gap / 2 - wing).rounded(), y: notch.maxY - height, width: gap + 2 * wing, height: height)
+        let closed = NSRect(x: notch.minX, y: open.minY, width: notch.width, height: height).insetBy(dx: -LivePill.wing, dy: 0)
+        let frame = open.union(closed).insetBy(dx: -side, dy: 0)
+        openRect = open.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        self.middle = middle
+        notchMiddle = notch.midX - frame.minX
         self.radius = radius
         self.ear = ear
         self.pace = pace
-        let frame = NSRect(x: (notch.midX - openRect.midX).rounded(), y: notch.maxY - height,
-                           width: openRect.width + 2 * side, height: height)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = PresentController.toolbarLevel
         animationBehavior = .none
@@ -103,9 +121,9 @@ final class PresentToolbar: NSPanel {
 
     // MARK: Out of the notch and back
 
-    /// Widens from the closed notch, `width` wide, with a spring.
-    func open(from width: CGFloat) {
-        setShape(closedPath(width))
+    /// Widens from `notch`, the closed notch on the screen, with a spring.
+    func open(from notch: NSRect) {
+        setShape(closedPath(notch))
         content.alphaValue = 0
         orderFrontRegardless()
         morph(to: NotchOutline.path(openRect, radius: radius, ear: ear), spring: true)
@@ -116,8 +134,8 @@ final class PresentToolbar: NSPanel {
         }
     }
 
-    /// Narrows into the closed notch, `width` wide.
-    func close(to width: CGFloat, completion: @escaping @MainActor () -> Void) {
+    /// Narrows into `notch`, the closed notch on the screen.
+    func close(to notch: NSRect, completion: @escaping @MainActor () -> Void) {
         ignoresMouseEvents = true
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.15 * pace
@@ -125,7 +143,7 @@ final class PresentToolbar: NSPanel {
         }
         CATransaction.begin()
         CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion() } }
-        morph(to: closedPath(width), spring: false)
+        morph(to: closedPath(notch), spring: false)
         CATransaction.commit()
     }
 
@@ -140,13 +158,13 @@ final class PresentToolbar: NSPanel {
                 }, completionHandler: { MainActor.assumeIsolated { self.orderOut(nil) } })
             }
         }
-        let dot = NotchOutline.dot(midX: openRect.midX, top: openRect.maxY)
+        let dot = NotchOutline.dot(midX: notchMiddle, top: openRect.maxY)
         morph(to: NotchOutline.path(dot, radius: dot.height, ear: ear), spring: false, duration: 0.2)
         CATransaction.commit()
     }
 
-    private func closedPath(_ width: CGFloat) -> CGPath {
-        let rect = NSRect(x: openRect.midX - width / 2, y: 0, width: width, height: openRect.height)
+    private func closedPath(_ notch: NSRect) -> CGPath {
+        let rect = NSRect(x: notch.minX - frame.minX, y: 0, width: notch.width, height: openRect.height)
         return NotchOutline.path(rect, radius: radius, ear: ear)
     }
 

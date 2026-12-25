@@ -14,8 +14,8 @@ final class PresentController {
     var onEnd: (() -> Void)?
     /// Until the toolbar is back in the notch.
     var isActive: Bool { toolbar != nil }
-    /// The closed notch's width, wider while a timer shows beside it.
-    var closedWidth: () -> CGFloat = { 0 }
+    /// The closed notch on the screen, wider while a timer shows beside it.
+    var closedNotch: () -> NSRect = { .zero }
 
     private var window: NSPanel?
     private var canvas: PresentCanvas?
@@ -51,8 +51,9 @@ final class PresentController {
         self.window = window
         self.canvas = canvas
 
-        let gap = NotchGeometry.detectedSize(on: screen) == nil ? 12 : notch.width
-        let toolbar = PresentToolbar(notch: notch, gap: gap, color: background, radius: radius, ear: ear, pace: pace)
+        let (middle, gap) = PresentToolbar.split(
+            notch: notch, camera: NotchGeometry.camera(on: screen), room: NotchGeometry.room(beside: notch, on: screen.frame))
+        let toolbar = PresentToolbar(notch: notch, middle: middle, gap: gap, color: background, radius: radius, ear: ear, pace: pace)
         toolbar.onTool = { [weak self] tool in
             guard let self else { return }
             // The chosen one again: no tool, so the pointer works the app below.
@@ -72,7 +73,7 @@ final class PresentController {
         escape.register { [weak self] in self?.stepBack() }
         update()
         window.orderFrontRegardless()
-        toolbar.open(from: closedWidth())
+        toolbar.open(from: closedNotch())
     }
 
     /// Escape: first what is drawn goes, then the pointer effects and zoom, and with a
@@ -98,7 +99,7 @@ final class PresentController {
             self.window = nil
             canvas = nil
             if animated {
-                toolbar.close(to: closedWidth()) { [weak self] in self?.finish(toolbar, animated: true) }
+                toolbar.close(to: closedNotch()) { [weak self] in self?.finish(toolbar, animated: true) }
             }
         }
         if !animated { finish(toolbar, animated: false) }
@@ -227,7 +228,7 @@ final class PresentController {
         let label = IslandUI.label(text, size: 13, color: .white)
         label.sizeToFit()
         let size = NSSize(width: label.frame.width + 28, height: label.frame.height + 16)
-        let bubble = NSView(frame: NSRect(x: toolbar.frame.midX - screen.frame.minX - size.width / 2,
+        let bubble = NSView(frame: NSRect(x: toolbar.middle - screen.frame.minX - size.width / 2,
                                           y: toolbar.frame.minY - screen.frame.minY - size.height - 10,
                                           width: size.width, height: size.height))
         bubble.wantsLayer = true

@@ -52,39 +52,12 @@ struct IslandFeatureView: View {
 
 // MARK: - Preview
 
-/// The top of the screen with the island's closed shape, and a button that opens the
-/// real island so animation and light can be seen where they happen.
+/// The top of the screen, where the notch is dragged to its place, and a button that opens
+/// the real island so animation and light can be seen where they happen.
 private struct IslandPreview: View {
-    @Environment(AppSettings.self) private var settings
-
     var body: some View {
-        let island = settings.island
-        let size = NotchGeometry.size(for: island)
         HStack(alignment: .center, spacing: 16) {
-            ZStack(alignment: .top) {
-                Rectangle()
-                    .fill(.quaternary)
-                Rectangle()
-                    .fill(.tertiary)
-                    .frame(height: size.height)
-                UnevenRoundedRectangle(
-                    bottomLeadingRadius: island.bottomRadius,
-                    bottomTrailingRadius: island.bottomRadius
-                )
-                .fill(Color(nsColor: island.color.nsColor))
-                .frame(width: size.width, height: size.height)
-                .overlay {
-                    UnevenRoundedRectangle(
-                        bottomLeadingRadius: island.bottomRadius,
-                        bottomTrailingRadius: island.bottomRadius
-                    )
-                    .strokeBorder(.white.opacity(0.15), lineWidth: 0.5)
-                }
-            }
-            .frame(height: size.height + 36)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .accessibilityLabel(L10n.Island.preview)
-
+            NotchPositionStrip()
             VStack(alignment: .leading, spacing: 6) {
                 Button(L10n.Island.tryIt, systemImage: "play.fill", action: toggleIsland)
                     .buttonStyle(.borderedProminent)
@@ -103,6 +76,149 @@ private struct IslandPreview: View {
                 GuBoxMessage.toggleIsland.post(to: GuBoxProcess.islandID)
             }
         }
+    }
+}
+
+/// The whole width of the screen, made small, with the camera if it has one. The real notch
+/// follows the one here.
+struct NotchPositionStrip: View {
+    @Environment(AppSettings.self) private var settings
+    /// How far from the middle the notch is held, in the strip, and where that began.
+    @State private var held: CGFloat?
+    @State private var start: CGFloat = 0
+
+    /// The notch is this much of its real height, and wide for the strip's scale.
+    private static let scale: CGFloat = 0.6
+
+    var body: some View {
+        let place = NotchPlace(settings.island)
+        VStack(spacing: 8) {
+            GeometryReader { strip in
+                ZStack(alignment: .top) {
+                    menuBar(place, small: strip.size.width / place.screen)
+                    notch(place, small: strip.size.width / place.screen)
+                }
+            }
+            .frame(height: place.size.height * Self.scale + 58)
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement()
+            .accessibilityLabel(L10n.Island.position)
+            .accessibilityValue(L10n.Island.position(place.percent))
+            .accessibilityAdjustableAction { direction in
+                settings.island.position = place.next(direction == .increment ? 1 : -1)
+            }
+            HStack {
+                Text(L10n.Island.position(place.percent))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(L10n.Island.center) {
+                    withAnimation(.snappy) { settings.island.position = 0 }
+                }
+                .controlSize(.small)
+                .disabled(place.offset == 0)
+            }
+            .font(.callout)
+        }
+    }
+
+    /// The top of the screen, with the camera in its middle.
+    @ViewBuilder
+    private func menuBar(_ place: NotchPlace, small: CGFloat) -> some View {
+        let height = place.size.height * Self.scale
+        Rectangle().fill(.quaternary)
+        Rectangle().fill(.tertiary).frame(height: height)
+        if let camera = place.camera {
+            shape(6).fill(.secondary).frame(width: camera * small, height: height)
+        }
+        // The middle.
+        Path { $0.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 0, y: 24)]) }
+            .stroke(.secondary, style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .frame(width: 1, height: 24)
+            .padding(.top, height + 4)
+        Text(L10n.Island.positionHint)
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .padding(.bottom, 10)
+    }
+
+    private func notch(_ place: NotchPlace, small: CGFloat) -> some View {
+        let outline = shape(settings.island.bottomRadius * Self.scale)
+        return outline
+            .fill(Color(nsColor: settings.island.color.nsColor))
+            .overlay { outline.strokeBorder(.white.opacity(0.3), lineWidth: 0.5) }
+            .frame(width: place.size.width * small, height: place.size.height * Self.scale)
+            // More to take hold of than what shows.
+            .padding([.horizontal, .bottom], 12)
+            .contentShape(Rectangle())
+            .offset(x: held ?? place.offset * small)
+            .gesture(drag(from: place.offset * small, furthest: place.furthest * small))
+    }
+
+    private func shape(_ radius: CGFloat) -> UnevenRoundedRectangle {
+        UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius)
+    }
+
+    /// The one here follows the pointer; the real one goes to the place it will have.
+    private func drag(from place: CGFloat, furthest: CGFloat) -> some Gesture {
+        DragGesture(coordinateSpace: .global)
+            .onChanged { drag in
+                if held == nil { start = place }
+                let now = min(max(start + drag.translation.width, -furthest), furthest)
+                held = now
+                let position = NotchPlace.position(now / max(furthest, 1))
+                if position != settings.island.position { settings.island.position = position }
+            }
+            .onEnded { _ in withAnimation(.snappy) { held = nil } }
+    }
+}
+
+/// Where the notch is on this Mac's screen, in points from the middle.
+struct NotchPlace {
+    let size: CGSize
+    let camera: CGFloat?
+    let screen: CGFloat
+    let furthest: CGFloat
+    let offset: CGFloat
+
+    @MainActor
+    init(_ island: IslandSettings) {
+        self.init(size: NotchGeometry.size(for: island), camera: NotchGeometry.detectedSize()?.width,
+                  screen: NotchGeometry.screen?.frame.width ?? 1512, position: island.position)
+    }
+
+    init(size: CGSize, camera: CGFloat?, screen: CGFloat, position: Double) {
+        self.size = size
+        self.camera = camera
+        self.screen = screen
+        furthest = NotchGeometry.furthest(width: size.width, screen: screen)
+        offset = NotchGeometry.offset(for: position, width: size.width, camera: camera, screen: screen)
+    }
+
+    /// Below 0 to the left of the middle.
+    var percent: Int { Int((offset / max(furthest, 1) * 100).rounded()) }
+
+    /// In whole percents, as every change goes to the real notch at once; the middle is easy
+    /// to find.
+    static func position(_ fraction: Double) -> Double {
+        let position = (fraction * 100).rounded() / 100
+        return abs(position) < 0.04 ? 0 : position
+    }
+
+    /// The position one step of 5% to the right (1) or left (-1); the camera is passed in one.
+    func next(_ direction: Int) -> Double {
+        var beside = 5
+        if let camera, furthest > 0 {
+            beside = Int((((camera + size.width) / 2 + NotchGeometry.side) / furthest * 100).rounded(.up))
+        }
+        var next = percent + 5 * direction
+        if percent == 0 {
+            next = direction * beside
+        } else if abs(next) < beside {
+            next = percent * direction < 0 ? 0 : percent
+        }
+        return Double(min(max(next, -100), 100)) / 100
     }
 }
 

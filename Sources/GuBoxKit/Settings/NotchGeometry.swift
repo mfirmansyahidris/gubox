@@ -31,16 +31,73 @@ public enum NotchGeometry {
         return NSSize(width: settings.notchWidth ?? base.width, height: settings.notchHeight ?? base.height)
     }
 
-    /// The notch's rectangle in screen coordinates, centred at the top of `screen`.
+    /// The notch's rectangle in screen coordinates, at the top of `screen`: in the middle, or
+    /// where the user put it.
     @MainActor
     public static func frame(for settings: IslandSettings, on screen: NSScreen) -> NSRect {
         let size = size(for: settings, on: screen)
+        let offset = offset(for: settings.position, width: size.width, camera: detectedSize(on: screen)?.width, screen: screen.frame.width)
         return NSRect(
-            x: screen.frame.midX - size.width / 2,
+            x: screen.frame.midX + offset - size.width / 2,
             y: screen.frame.maxY - size.height,
             width: size.width,
             height: size.height
         )
+    }
+
+    // MARK: Away from the middle
+
+    /// Kept free beside the notch, for its curved corners.
+    public static let side: CGFloat = 12
+
+    /// The furthest the notch goes from the middle.
+    public static func furthest(width: CGFloat, screen: CGFloat) -> CGFloat {
+        max(0, ((screen - width) / 2 - side).rounded(.down))
+    }
+
+    /// How far from the middle the notch is for `position`. It never covers a part of the
+    /// camera: near it, the notch goes back to the middle or clear of the camera.
+    public static func offset(for position: Double, width: CGFloat, camera: CGFloat?, screen: CGFloat) -> CGFloat {
+        let furthest = furthest(width: width, screen: screen)
+        let wanted = (furthest * position).rounded()
+        guard let camera else { return wanted }
+        let clear = (camera + width) / 2 + side
+        guard clear <= furthest, abs(wanted) >= clear / 2 else { return 0 }
+        return wanted < 0 ? min(wanted, -clear) : max(wanted, clear)
+    }
+
+    /// The camera's own rectangle on `screen`, or nil when it has none.
+    @MainActor
+    public static func camera(on screen: NSScreen) -> NSRect? {
+        detectedSize(on: screen).map {
+            NSRect(x: screen.frame.midX - $0.width / 2, y: screen.frame.maxY - $0.height, width: $0.width, height: $0.height)
+        }
+    }
+
+    /// The camera, when the notch was moved away from it: what shows in its row has to stay
+    /// clear of it.
+    @MainActor
+    public static func cameraLeft(by notch: NSRect, on screen: NSScreen) -> NSRect? {
+        camera(on: screen).flatMap { abs($0.midX - notch.midX) < 1 ? nil : $0 }
+    }
+
+    /// Where what grows out of `notch` can be, from left to right: on the screen, and beside
+    /// the camera with `avoiding`.
+    public static func room(beside notch: NSRect, on screen: NSRect, avoiding camera: NSRect? = nil) -> ClosedRange<CGFloat> {
+        var low = screen.minX + side, high = screen.maxX - side
+        if let camera {
+            if notch.midX < camera.midX { high = camera.minX - side } else { low = camera.maxX + side }
+        }
+        return low...max(low, high)
+    }
+}
+
+extension NSRect {
+    /// Moved sideways, no further than needed, until all of it is in `room`.
+    public func moved(into room: ClosedRange<CGFloat>) -> NSRect {
+        var rect = self
+        rect.origin.x = max(min(minX, room.upperBound - width), room.lowerBound)
+        return rect
     }
 }
 

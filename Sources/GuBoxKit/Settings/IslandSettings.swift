@@ -374,6 +374,9 @@ public struct IslandSettings: Equatable, Sendable {
     public var notchHeight: Double?
     public var bottomRadius: Double = 10
     public var color: HexColor = .black
+    /// Where the notch is along the top of the screen: 0 is the middle, -1 the left end and 1
+    /// the right end.
+    public var position: Double = 0
     /// The open island's width, and the height of its window below the tab icons.
     public var windowWidth: Double = 760
     public var windowHeight: Double = 270
@@ -430,6 +433,7 @@ public struct IslandSettings: Equatable, Sendable {
 
     public static let widthRange: ClosedRange<Double> = 120...400
     public static let heightRange: ClosedRange<Double> = 24...60
+    public static let positionRange: ClosedRange<Double> = -1...1
     public static let windowWidthRange: ClosedRange<Double> = 520...1200
     public static let windowHeightRange: ClosedRange<Double> = 160...600
     public static let animationPaceRange: ClosedRange<Double> = 0.5...3
@@ -462,6 +466,7 @@ public struct IslandSettings: Equatable, Sendable {
         static let height = "settings.island.notchHeight"
         static let radius = "settings.island.bottomRadius"
         static let color = "settings.island.color"
+        static let position = "settings.island.position"
         static let windowWidth = "settings.island.window.width"
         static let windowHeight = "settings.island.window.height"
         static let animation = "settings.island.animation"
@@ -507,6 +512,7 @@ public struct IslandSettings: Equatable, Sendable {
         settings.notchHeight = double(Keys.height).map { $0.clamped(to: heightRange) }
         if let value = double(Keys.radius) { settings.bottomRadius = value.clamped(to: radiusRange) }
         if let value = defaults.string(forKey: Keys.color).flatMap(HexColor.init(hex:)) { settings.color = value }
+        if let value = double(Keys.position) { settings.position = value.clamped(to: positionRange) }
         if let value = double(Keys.windowWidth) { settings.windowWidth = value.clamped(to: windowWidthRange) }
         if let value = double(Keys.windowHeight) { settings.windowHeight = value.clamped(to: windowHeightRange) }
         // One no longer offered (slide, fade) leaves the default.
@@ -593,6 +599,7 @@ public struct IslandSettings: Equatable, Sendable {
         set(notchHeight, Keys.height)
         defaults.set(bottomRadius, forKey: Keys.radius)
         defaults.set(color.hex, forKey: Keys.color)
+        defaults.set(position, forKey: Keys.position)
         defaults.set(windowWidth, forKey: Keys.windowWidth)
         defaults.set(windowHeight, forKey: Keys.windowHeight)
         defaults.set(openAnimation.rawValue, forKey: Keys.animation)

@@ -250,7 +250,13 @@ public enum L10n {
         public static var pageAppearance: String { tr("island.page.appearance") }
         public static var pageContent: String { tr("island.page.content") }
         public static var pageBehavior: String { tr("island.page.behavior") }
-        public static var preview: String { tr("island.preview") }
+        public static var position: String { tr("island.position") }
+        public static var positionHint: String { tr("island.position.hint") }
+        public static var center: String { tr("island.position.center") }
+        /// "30% to the left"
+        public static func position(_ percent: Int) -> String {
+            percent == 0 ? center : tr(percent < 0 ? "island.position.left" : "island.position.right", abs(percent))
+        }
         public static var tryIt: String { tr("island.tryIt") }
         public static var tryItCaption: String { tr("island.tryIt.caption") }
         public static var helperNotRunning: String { tr("island.helperNotRunning") }

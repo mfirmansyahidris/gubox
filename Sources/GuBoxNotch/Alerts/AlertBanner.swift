@@ -13,6 +13,8 @@ final class AlertBanner: NSPanel {
     var onHidden: (() -> Void)?
 
     private let notch: NSRect
+    /// Where the open shape can be, from left to right.
+    private let room: ClosedRange<CGFloat>
     private let style: NotchAlertStyle
     private let radius: CGFloat
     private let ear: CGFloat
@@ -27,21 +29,23 @@ final class AlertBanner: NSPanel {
     private(set) var isShowing = false
 
     /// Room round the shape inside the window, for its spring and the edge.
-    private static let room: CGFloat = 24
+    private static let margin: CGFloat = 24
     private static let wingMin: CGFloat = 56
     private static let wingMax: CGFloat = 130
     private static let cardHeight: CGFloat = 80
 
-    /// `notch`: the closed notch in screen coordinates.
-    init(notch: NSRect, style: NotchAlertStyle, color: NSColor, radius: CGFloat, ear: CGFloat, lightEdge: Bool) {
+    /// `notch`: the closed notch in screen coordinates. `room`: where the alert can be.
+    init(notch: NSRect, room: ClosedRange<CGFloat>, style: NotchAlertStyle, color: NSColor, radius: CGFloat, ear: CGFloat, lightEdge: Bool) {
         self.notch = notch
+        self.room = room
         self.style = style
         self.radius = radius
         self.ear = ear
         self.lightEdge = lightEdge
-        let width = notch.width + 2 * (Self.wingMax + Self.room + ear)
-        let height = notch.height + Self.cardHeight + Self.buttonRow + Self.room
-        let frame = NSRect(x: notch.midX - width / 2, y: notch.maxY - height, width: width, height: height)
+        // The notch, and the alert at its widest.
+        let widest = notch.union(notch.insetBy(dx: -Self.wingMax, dy: 0).moved(into: room)).insetBy(dx: -Self.margin - ear, dy: 0)
+        let height = notch.height + Self.cardHeight + Self.buttonRow + Self.margin
+        let frame = NSRect(x: widest.minX, y: notch.maxY - height, width: widest.width, height: height)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .statusBar
         animationBehavior = .none
@@ -73,19 +77,20 @@ final class AlertBanner: NSPanel {
 
     private var closedRect: NSRect {
         let bounds = contentView?.bounds ?? .zero
-        return NSRect(x: bounds.midX - notch.width / 2, y: bounds.maxY - notch.height, width: notch.width, height: notch.height)
+        return NSRect(x: notch.minX - frame.minX, y: bounds.maxY - notch.height, width: notch.width, height: notch.height)
     }
 
     private func openRect(wing: CGFloat) -> NSRect {
         let closed = closedRect
+        let room = room.lowerBound - frame.minX...room.upperBound - frame.minX
         switch style {
         case .pill:
-            return closed.insetBy(dx: -wing, dy: 0)
+            return closed.insetBy(dx: -wing, dy: 0).moved(into: room)
         case .card:
             let width = max(closed.width + 2 * LivePill.wing + 40, 300)
             let height = Self.cardHeight + extra
             return NSRect(x: closed.midX - width / 2, y: closed.maxY - closed.height - height,
-                          width: width, height: closed.height + height)
+                          width: width, height: closed.height + height).moved(into: room)
         }
     }
 
@@ -132,9 +137,11 @@ final class AlertBanner: NSPanel {
             MainActor.assumeIsolated {
                 guard let self, !self.isShowing else { return }
                 self.edge.opacity = 0
-                self.orderOut(nil)
                 completion?()
+                // The closed notch or the timer is back before the alert goes, unless another
+                // alert came meanwhile.
                 self.onHidden?()
+                if !self.isShowing { self.orderOut(nil) }
             }
         }
         Self.morph([fill, edge], to: path(closedRect), spring: false)
@@ -210,13 +217,13 @@ final class AlertBanner: NSPanel {
             let buttonRoom: CGFloat = button == nil ? 0 : 22
             let textWidth = min(ceil(text.intrinsicContentSize.width) + 4, Self.wingMax - 20 - buttonRoom)
             let wing = min(max(textWidth + 22 + buttonRoom, Self.wingMin), Self.wingMax)
-            let middle = closed.midY
-            icon.frame = NSRect(x: closed.minX - wing + 14, y: middle - 9, width: 18, height: 18)
-            text.frame = NSRect(x: closed.maxX + 8, y: middle - 8, width: textWidth, height: 16)
+            let middle = closed.midY, rect = openRect(wing: wing)
+            icon.frame = NSRect(x: rect.minX + 14, y: middle - 9, width: 18, height: 18)
+            text.frame = NSRect(x: rect.maxX - wing + 8, y: middle - 8, width: textWidth, height: 16)
             content.addSubview(icon)
             content.addSubview(text)
             if let button {
-                button.frame = NSRect(x: closed.maxX + wing - 26, y: middle - 9, width: 18, height: 18)
+                button.frame = NSRect(x: rect.maxX - 26, y: middle - 9, width: 18, height: 18)
                 content.addSubview(button)
             }
             return wing

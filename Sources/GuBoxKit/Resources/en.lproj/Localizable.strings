@@ -338,7 +338,11 @@
 "island.page.appearance" = "Appearance";
 "island.page.content" = "Content";
 "island.page.behavior" = "Behaviour";
-"island.preview" = "Preview";
+"island.position" = "Notch position";
+"island.position.hint" = "Drag to move the notch";
+"island.position.center" = "Center";
+"island.position.left" = "%ld%% to the left";
+"island.position.right" = "%ld%% to the right";
 "island.tryIt" = "Try in the notch";
 "island.tryIt.caption" = "Opens or closes the real panel with these settings.";
 "island.helperNotRunning" = "guBOX Notch is not running.";

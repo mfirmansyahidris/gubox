@@ -174,6 +174,9 @@ The terminal tab is the terminal alone.
   copied or moved into the shelf, as set. Right-click to pin or unpin. Draw a box
   around several, or ⌘- or ⇧-click them, to drag them out together.
 
+At the top of the Notch page the notch can be dragged along the top of the screen; what
+grows out of it follows and stays clear of the camera.
+
 The Notch page has three tabs:
 
 - **Appearance**: the closed shape (width, height and bottom radius, matched to this
