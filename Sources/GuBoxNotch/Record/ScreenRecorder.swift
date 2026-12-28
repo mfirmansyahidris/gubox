@@ -149,24 +149,3 @@ extension ScreenRecorder: SCStreamDelegate {
         }
     }
 }
-
-/// The Screen Recording permission, for recording and for Present's zoom.
-@MainActor
-enum ScreenAccess {
-    private static let askedKey = "island.present.zoomAsked"
-
-    /// macOS answers once and keeps to it until guBOX Notch is opened again.
-    static var isAllowed: Bool { CGPreflightScreenCaptureAccess() }
-    /// It may be allowed by now, which counts after opening again.
-    static var wasAsked: Bool { UserDefaults.standard.bool(forKey: askedKey) }
-
-    /// The first time macOS asks by itself; after that only its settings can allow it.
-    static func ask() {
-        if wasAsked {
-            IslandUI.openPrivacySettings("Privacy_ScreenCapture")
-        } else {
-            UserDefaults.standard.set(true, forKey: askedKey)
-            CGRequestScreenCaptureAccess()
-        }
-    }
-}

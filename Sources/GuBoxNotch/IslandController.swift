@@ -108,6 +108,10 @@ final class IslandController: NSObject, NSWindowDelegate {
             self.presentsNext = true
             self.close()
         }
+        ScreenAccess.onAllowed = { [weak self] in
+            // Otherwise the recorder's controls offer it.
+            if self?.isInUse == false { GuBoxProcess.reopen() }
+        }
         ActionControls.onRecord = { [weak self] quality in
             guard let self, self.isOpen else { return }
             self.recordsNext = quality
@@ -458,6 +462,12 @@ final class IslandController: NSObject, NSWindowDelegate {
     private var recordsNext: RecordQuality?
     /// Called when a recording has ended while guBOX Notch is quitting.
     private var afterRecording: (() -> Void)?
+
+    /// Something would end or start over if guBOX Notch was opened again.
+    private var isInUse: Bool {
+        actions.keepsAwake || actions.timerIsSet || actions.stopwatchIsSet || actions.keyboardLockedUntil != nil
+            || actions.recorder.isOn || (contents[.terminal] as? TerminalContent)?.isBusy == true
+    }
 
     /// Ends a recording before guBOX Notch quits. False when there is none.
     func endRecording(then done: @escaping () -> Void) -> Bool {

@@ -46,6 +46,13 @@ final class TerminalContent: NSObject, IslandContent, LocalProcessTerminalViewDe
                               execName: loginName, currentDirectory: NSHomeDirectory())
     }
 
+    /// A command runs in it, not just the shell waiting for one.
+    var isBusy: Bool {
+        guard let process = terminal?.process, process.running else { return false }
+        let group = tcgetpgrp(process.childfd)
+        return group > 0 && group != process.shellPid
+    }
+
     /// Ends the shell: the tab was switched off.
     func stop() {
         onExit = nil
