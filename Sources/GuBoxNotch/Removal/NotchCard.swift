@@ -147,8 +147,10 @@ final class NotchCard: NSPanel {
         CATransaction.begin()
         CATransaction.setCompletionBlock {
             MainActor.assumeIsolated {
-                self.orderOut(nil)
-                completion()
+                AlertBanner.vanish(self.fill, in: self.closed, ear: self.place.ear, while: { true }) {
+                    self.orderOut(nil)
+                    completion()
+                }
             }
         }
         AlertBanner.morph([fill], to: path(closed), spring: false)

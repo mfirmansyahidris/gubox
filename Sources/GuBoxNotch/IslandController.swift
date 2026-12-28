@@ -69,6 +69,9 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// The panel's middle in screen coordinates: the notch's, or less far out when the open
     /// island would not fit on the screen there.
     private var middle: CGFloat = 0
+    /// The notch is being moved along the top of the screen, and shows where it is.
+    private var isPlacing = false
+    private var placing: DispatchWorkItem?
 
     /// The open island's size now: the window as set, or what the Features tab needs.
     private var islandSize = NSSize(width: 760, height: 380)
@@ -192,6 +195,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func settingsChanged(from old: IslandSettings) {
         if !settings.isEnabled, isOpen { close() }
+        if settings.position != old.position { showPlace() }
         if !settings.isEnabled || !settings.isActive(.present) { presenter.end(animated: false) }
         if !settings.isEnabled || !settings.isActive(.recorder) { actions.recorder.stop() }
         installHitWindow()
@@ -323,7 +327,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         return notch.insetBy(dx: -LivePill.wing, dy: 0).moved(into: roomBesideNotch)
     }
 
-    /// The camera, when the notch was moved away from it. The notch is drawn then.
+    /// The camera, when the notch was moved away from it.
     private var cameraLeft: NSRect? {
         activeScreen.flatMap { NotchGeometry.cameraLeft(by: notch, on: $0) }
     }
@@ -569,7 +573,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         if litByHint {
             fadeShape(to: 1, duration: 0.15)
         } else {
-            fadeShape(to: lightFirst && cameraLeft == nil ? 0 : 1, duration: 0)
+            fadeShape(to: lightFirst ? 0 : 1, duration: 0)
         }
         panel.orderFrontRegardless()
         panel.makeKey()
@@ -720,8 +724,6 @@ final class IslandController: NSObject, NSWindowDelegate {
             startPresenting()
         }
         light?.hide()
-        // A notch away from the camera is there before the panel goes, with no gap.
-        refreshMarks()
         panel?.orderOut(nil)
         if let quality = recordsNext {
             recordsNext = nil
@@ -740,16 +742,15 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     // MARK: Zoom's start
 
-    /// The half circle would leave the notch where it is drawn away from the camera.
-    private var startsAsDot: Bool { settings.zoomStart == .dot && cameraLeft == nil }
-
     /// Zoom's start and end: the notch, or a small half circle hanging from the top
     /// edge, centred on the notch.
-    private var seedShape: NSRect { startsAsDot ? dotShape : notchShape }
+    private var seedShape: NSRect {
+        settings.zoomStart == .dot ? dotShape : notchShape
+    }
 
     private var dotShape: NSRect { NotchOutline.dot(midX: notchShape.midX, top: canvas.height) }
 
-    private var seedRadius: CGFloat { startsAsDot ? seedShape.height : notchRadius }
+    private var seedRadius: CGFloat { settings.zoomStart == .dot ? seedShape.height : notchRadius }
 
     /// Fades the island's shape (its colour) to `opacity`; at once when `duration` is 0.
     private func fadeShape(to opacity: Float, duration: CFTimeInterval,
@@ -774,10 +775,10 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     /// The end of closing, once the shape is back in the notch. With the light on it fades
     /// in `duration`, and the light goes back in round the notch. With the light off it
-    /// draws in to a small half circle at the middle, which fades; a timer's pill, or a notch
-    /// away from the camera, takes its place just as it is.
+    /// draws in to a small half circle at the middle, which fades; a timer's pill takes
+    /// its place just as it is.
     private func fadeAway(_ duration: CFTimeInterval, then next: @escaping @MainActor () -> Void) {
-        if cameraLeft != nil {
+        if actions.live != nil, cameraLeft != nil {
             next()
         } else if settings.lightEnabled, !reduceMotion {
             fadeShape(to: 0, duration: duration, completion: next)
@@ -789,7 +790,7 @@ final class IslandController: NSObject, NSWindowDelegate {
                 self.fadeShape(to: 0, duration: 0.2, completion: next)
             }
             // Zoom from the half circle has already gone back to it.
-            if animation == .zoom, startsAsDot { fade(); return }
+            if animation == .zoom, settings.zoomStart == .dot { fade(); return }
             morph(to: dotShape, radius: dotShape.height, duration: 0.2, spring: false, completion: fade)
         }
     }
@@ -899,24 +900,21 @@ final class IslandController: NSObject, NSWindowDelegate {
     private func closedRect(on screen: NSScreen) -> NSRect {
         let rect = screen.displayID == activeScreen?.displayID ? closedRect : NotchGeometry.frame(for: settings, on: screen)
         // Room for the drawn notch's curved top corners.
-        return NotchGeometry.cameraLeft(by: rect, on: screen) == nil ? rect : rect.insetBy(dx: -ear, dy: 0)
+        return isPlacing ? rect.insetBy(dx: -ear, dy: 0) : rect
     }
 
-    /// The thin mark on screens without a notch, and the notch itself where it was moved away
-    /// from the camera. Hidden while the island shows there; `pillGoes` when the live pill is
-    /// about to leave.
-    private func refreshMarks(pillGoes: Bool = false) {
+    /// The thin mark on screens without a notch, and the notch itself while it is moved.
+    /// Hidden while the island shows there.
+    private func refreshMarks() {
         let active = activeScreen?.displayID
         for (id, hit) in hits {
             let screen = NSScreen.screens.first { $0.displayID == id }
             let noNotch = screen.map { NotchGeometry.detectedSize(on: $0) == nil } ?? false
-            let covered = id == active && (isOpen || hinting || pill?.isVisible == true)
+            let covered = id == active && (isOpen || hinting || pill?.isShowing == true)
             hit.view.showsMark = settings.noNotch == .mark && noNotch && !covered
-            // What grew out of it stands in its place.
-            let replaced = id == active && (isOpen || presenter.isActive || (pill?.isVisible == true && !pillGoes)
-                || (banner?.isShowing == true && settings.alerts.style == .pill))
+            // At the camera, or marked already, there is nothing to draw.
             let isMoved = screen.map { NotchGeometry.cameraLeft(by: NotchGeometry.frame(for: settings, on: $0), on: $0) != nil } ?? false
-            hit.view.notch = isMoved && !replaced ? .init(color: settings.color.nsColor, radius: notchRadius, ear: ear) : nil
+            hit.view.notch = isPlacing && isMoved && !covered ? .init(color: settings.color.nsColor, radius: notchRadius, ear: ear) : nil
             // Near the screen's edge the open island has tabs where the notch was: they get
             // the clicks.
             if id == active, isOpen, takesClicks, abs(notch.midX - middle) >= 1 {
@@ -925,6 +923,31 @@ final class IslandController: NSObject, NSWindowDelegate {
                 hit.window.orderFrontRegardless()
             }
         }
+    }
+
+    /// Shows the notch where it goes, for as long as it is moved and a moment more. Otherwise
+    /// it is as invisible there as it is behind the camera.
+    private func showPlace() {
+        placing?.cancel()
+        isPlacing = true
+        hits.values.forEach { $0.view.alphaValue = 1 }
+        let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.hidePlace() } }
+        placing = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: work)
+    }
+
+    private func hidePlace() {
+        isPlacing = false
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.3
+            hits.values.forEach { $0.view.animator().alphaValue = 0 }
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.isPlacing else { return }
+                self.installHitWindow()
+                self.hits.values.forEach { $0.view.alphaValue = 1 }
+            }
+        })
     }
 
     /// The island on screen, open.
@@ -1275,7 +1298,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         panel.orderFrontRegardless()
         // The live pill stays above the hint's black shape, so its time keeps showing;
         // the light runs just outside it.
-        if pill?.isVisible == true { pill?.orderFrontRegardless() }
+        if pill?.isShowing == true { pill?.orderFrontRegardless() }
         light?.intro(on: notchShape, radius: notchRadius) { [weak self] in self?.holdHint() }
     }
 
@@ -1331,8 +1354,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         // A pill alert takes the live pill's spot; a card leaves it beside the camera.
         guard banner?.isShowing != true || settings.alerts.style == .card else { return }
         guard settings.isEnabled, !isOpen, !presenter.isActive, let live = actions.live, activeScreen != nil else {
-            refreshMarks(pillGoes: true)
-            pill?.orderOut(nil)
+            pill?.leave()
+            refreshMarks()
             return
         }
         let pill = self.pill ?? LivePill(frame: closedRect, color: settings.color.nsColor, radius: notchRadius)
@@ -1463,11 +1486,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         if settings.alerts.style == .pill {
             // The live pill sits on the same spot; it comes back when the alert has gone.
             pill?.orderOut(nil)
-            refreshMarks()
         } else {
             // The card hangs below; the timer stays beside the camera, above the card.
             updatePill()
-            if pill?.isVisible == true { pill?.orderFrontRegardless() }
+            if pill?.isShowing == true { pill?.orderFrontRegardless() }
         }
         banner.onHidden = { [weak self] in self?.alertHidden() }
     }
@@ -1560,15 +1582,9 @@ final class NotchHoverView: NSButton {
         let ear: CGFloat
     }
 
-    /// The notch itself, where it was moved away from the camera.
+    /// The notch itself, while it is moved.
     var notch: Notch? {
-        didSet {
-            guard notch != oldValue else { return }
-            needsDisplay = true
-            // On the screen at once: what stood in its place goes right after.
-            displayIfNeeded()
-            CATransaction.flush()
-        }
+        didSet { if notch != oldValue { needsDisplay = true } }
     }
 
     override init(frame: NSRect) {
@@ -1650,6 +1666,8 @@ final class NotchHoverView: NSButton {
 @MainActor
 final class LivePill: NSPanel {
     var onClick: (() -> Void)?
+    /// From when it shows until it starts to leave.
+    private(set) var isShowing = false
     private let icon = NSImageView()
     /// Keep awake is about to end: its icon, blinking.
     private let cup = NSImageView()
@@ -1714,7 +1732,29 @@ final class LivePill: NSPanel {
         // On its own it takes the icon's place; next to a timer or stopwatch it follows it.
         cup.frame.origin.x = icon.frame.minX + (live.symbol == nil ? 0 : 24)
         blink(awakeEnding)
-        if !isVisible { orderFrontRegardless() }
+        guard !isShowing else { return }
+        isShowing = true
+        contentView?.alphaValue = 1
+        orderFrontRegardless()
+    }
+
+    /// Fades out: away from the camera nothing stays in its place.
+    func leave() {
+        guard isShowing else { return }
+        isShowing = false
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.2
+            contentView?.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                if let self, !self.isShowing { self.orderOut(nil) }
+            }
+        })
+    }
+
+    override func orderOut(_ sender: Any?) {
+        isShowing = false
+        super.orderOut(sender)
     }
 
     /// Core Animation fades it, so nothing here runs per frame.

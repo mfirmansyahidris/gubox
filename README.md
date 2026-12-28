@@ -175,7 +175,8 @@ The terminal tab is the terminal alone.
   around several, or ⌘- or ⇧-click them, to drag them out together.
 
 At the top of the Notch page the notch can be dragged along the top of the screen; what
-grows out of it follows and stays clear of the camera.
+grows out of it follows and stays clear of the camera. The notch shows while it is
+dragged; after that its new place is invisible until something opens there.
 
 The Notch page has three tabs:
 

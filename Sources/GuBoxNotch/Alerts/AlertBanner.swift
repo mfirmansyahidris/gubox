@@ -108,6 +108,11 @@ final class AlertBanner: NSPanel {
         edge.strokeColor = alert.tone.color.cgColor
         if !isVisible { orderFrontRegardless() }
         isShowing = true
+        fill.removeAnimation(forKey: "vanish")
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fill.opacity = 1
+        CATransaction.commit()
         Self.morph([fill, edge], to: target, spring: true)
         CATransaction.begin()
         edge.opacity = lightEdge ? 1 : 0
@@ -138,10 +143,11 @@ final class AlertBanner: NSPanel {
                 guard let self, !self.isShowing else { return }
                 self.edge.opacity = 0
                 completion?()
-                // The closed notch or the timer is back before the alert goes, unless another
-                // alert came meanwhile.
+                // The timer is back before the alert goes, unless another alert came meanwhile.
                 self.onHidden?()
-                if !self.isShowing { self.orderOut(nil) }
+                Self.vanish(self.fill, in: self.closedRect, ear: self.ear, while: { [weak self] in self?.isShowing == false }) {
+                    [weak self] in self?.orderOut(nil)
+                }
             }
         }
         Self.morph([fill, edge], to: path(closedRect), spring: false)
@@ -170,6 +176,32 @@ final class AlertBanner: NSPanel {
         }
         button.toolTip = L10n.Alerts.dismiss
         return button
+    }
+
+    /// The end of closing where no camera hides the closed shape: it draws in to a small half
+    /// circle, which fades, as the panel does. Stops when `while` no longer holds.
+    static func vanish(_ fill: CAShapeLayer, in closed: NSRect, ear: CGFloat, while holds: @escaping @MainActor () -> Bool,
+                       then done: @escaping @MainActor () -> Void) {
+        guard holds() else { return }
+        let dot = NotchOutline.dot(midX: closed.midX, top: closed.maxY)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock {
+            MainActor.assumeIsolated {
+                guard holds() else { return }
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                CATransaction.setCompletionBlock { MainActor.assumeIsolated { if holds() { done() } } }
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 1
+                fade.toValue = 0
+                fade.duration = 0.2
+                fill.opacity = 0
+                fill.add(fade, forKey: "vanish")
+                CATransaction.commit()
+            }
+        }
+        morph([fill], to: NotchOutline.path(dot, radius: dot.height, ear: ear), spring: false)
+        CATransaction.commit()
     }
 
     static func morph(_ layers: [CAShapeLayer], to target: CGPath, spring: Bool) {
