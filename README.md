@@ -75,7 +75,8 @@ With Homebrew alone: `brew uninstall --cask gubox`, with `--zap` to delete the s
 | Overview | Available   | Live CPU, memory, network and disk, with hardware info, SSD health, data written per day, the battery's health and last 24 hours, temperatures and the fan, and the apps that use the most CPU, memory, network, disk and battery |
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for guBOX Scroll only |
-| Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch) |
+| Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch, screen recorder) |
+| Cleaner  | Available   | Clean up, uninstall, startup items, large files, duplicates, a disk map and a review of the Trash |
 
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
@@ -135,6 +136,23 @@ pane. Run it from `/Applications` (`make install`): macOS does not keep the
 permission for apps run from `build/`, and an ad-hoc signed build needs access
 again after every rebuild.
 
+### Cleaner
+
+Cleaner is part of the dashboard, so nothing of it runs while guBOX is closed. It scans only
+when asked. What it removes goes to the Trash together, with **Restore** to put it back and
+**Delete permanently** once it is there. Files of open apps and of macOS are left alone.
+
+- **Clean up**: leftovers of apps that are gone, logs, app caches, developer files, old
+  installers and iPhone backups
+- **Uninstall**: an app with everything it saved. Finder moves the apps, so macOS asks once
+  whether guBOX may control it
+- **Startup**: what opens at login or runs in the background, with a switch for each
+- **Large files** and **Duplicates**: your own files, by size and last use, or exactly the same
+- **Disk map**: which folders use the most space
+- **Trash review**: everything in the Trash with a reason. Exact copies, installers of installed
+  apps and the like are suggested; a file with no other copy never is. Needs Full Disk Access,
+  which also lets Clean up see more
+
 ### Notch
 
 guBOX Notch grows out of the notch. It opens when the pointer rests on the notch (or,
@@ -151,7 +169,8 @@ The terminal tab is the terminal alone.
   permission, which they ask for only when you press their button: Today (Calendar),
   Reminders, Now playing (control of Music or Spotify) and Screenshots.
 - **Features**: round buttons spread across the panel: keep awake (15 min to
-  indefinitely, and with the lid closed too while the charger is connected: that asks for
+  indefinitely, and with the lid closed too while the charger is connected, which can also be
+  turned on before it is: that asks for
   an administrator's password), a timer, a stopwatch, a lock for the
   built-in keyboard (30 s to 5 min, to clean it or to put another keyboard on it; other
   keyboards keep working; from macOS 15, with the Input Monitoring permission), and a button that opens Clock. A button's
@@ -160,6 +179,8 @@ The terminal tab is the terminal alone.
   unlocks it), and keep awake's icon blinks there in its
   last minute (adjustable), with an alert when it ends. Clock's own alarms and timers can't be
   read by other apps.
+- **Record screen**: records to a small HEVC file without sound. The time shows beside the
+  notch, a click there stops it, and the file goes to the file shelf. Needs Screen Recording.
 - **Present**: draw on the screen (pen, highlighter, arrow, box), highlight the pointer,
   dim all but a spotlight, or zoom in. The tools sit beside the camera; click the chosen
   one again to work in the app below. Esc clears the ink, then turns the
@@ -319,6 +340,7 @@ Sources/
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings
   GuBoxUpdate/            Finds, verifies and installs new releases; only the dashboard links it
+  GuBoxClean/             Finds what can go, moves it to the Trash and back; only the dashboard links it
   GuBoxBar/               Menu bar helper: status item and AppKit panel
   GuBoxScroll/            Scroll helper: event tap that flips scrolling per device
   GuBoxNotch/             Notch helper: notch windows, animation, light, buttons, tabs
@@ -331,6 +353,7 @@ Sources/
 Tests/GuBoxCoreTests/     Swift Testing unit tests for readers and calculations
 Tests/GuBoxKitTests/      Swift Testing unit tests for shared settings
 Tests/GuBoxUpdateTests/   Swift Testing tests that update made-up apps in a temporary folder
+Tests/GuBoxCleanTests/    Swift Testing tests that clean made-up homes in a temporary folder
 Scripts/bundle-app.sh     Builds guBOX into build/, and the DMG, cask and zip into build/dist/
 Scripts/release.sh        Builds a release: the DMG, and the signed files the dashboard updates from
 Scripts/release-key.swift Makes the release key and signs with it
