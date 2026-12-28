@@ -102,11 +102,12 @@ final class Cleaner {
         appPhase = .ready
     }
 
-    func uninstall(_ app: RemovableApp) async {
+    /// To the Trash, or deleted `forGood`.
+    func uninstall(_ app: RemovableApp, forGood: Bool = false) async {
         guard appPhase == .ready, !isBusy, !trash.isWorking, !app.hasSystemParts, !app.isOpen(Self.running) else { return }
         appPhase = .removing(id: app.app.id)
-        let outcome = await trash.remove([app.item], app: app.app.url, name: app.name, saysWhatStayed: true)
-        if outcome.removal != nil {
+        let outcome = await trash.remove([app.item], app: app.app.url, name: app.name, forGood: forGood, saysWhatStayed: true)
+        if outcome.removal != nil || outcome.isErased {
             apps.removeAll { $0.app == app.app }
             forgetScan()
             map.forget()

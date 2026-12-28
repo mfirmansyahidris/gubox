@@ -36,8 +36,8 @@ struct CleanerView: View {
             trash.refresh()
         }
         .alert(trash.problem?.title ?? "", isPresented: Binding(get: { trash.problem != nil }, set: { if !$0 { trash.problem = nil } }), presenting: trash.problem) { problem in
-            if problem.needsAutomation {
-                Button(L10n.Cleaner.openSettings) { Cleaner.openPrivacySettings("Privacy_Automation") }
+            if let settings = problem.settings {
+                Button(L10n.Cleaner.openSettings) { Cleaner.openPrivacySettings(settings) }
                 Button(L10n.Removal.cancel, role: .cancel) {}
             }
         } message: { Text($0.detail) }

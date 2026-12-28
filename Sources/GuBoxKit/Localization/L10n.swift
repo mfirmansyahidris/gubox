@@ -787,6 +787,15 @@ public enum L10n {
         public static var canRestore: String { tr("cleaner.canRestore") }
         public static var canRestorePassword: String { tr("cleaner.canRestore.password") }
 
+        public static var delete: String { tr("cleaner.delete") }
+        public static func deleteTitle(_ name: String) -> String { tr("cleaner.delete.title", name) }
+        public static func deleteDetail(_ size: String) -> String { tr("cleaner.delete.detail", size) }
+        public static var deleteConfirm: String { tr("cleaner.delete.confirm") }
+        public static func notDeleted(_ name: String) -> String { tr("cleaner.notDeleted", name) }
+        public static func deletedInPart(_ name: String) -> String { tr("cleaner.deletedInPart", name) }
+        public static var deletedInPartDetail: String { tr("cleaner.deletedInPart.detail") }
+        public static var restDeleted: String { tr("cleaner.restDeleted") }
+
         /// By the name of the group ("left") or kind ("login").
         public static func startupGroup(_ group: String) -> String { tr("cleaner.startup.group.\(group)") }
         public static func startupKind(_ kind: String) -> String { tr("cleaner.startup.kind.\(kind)") }

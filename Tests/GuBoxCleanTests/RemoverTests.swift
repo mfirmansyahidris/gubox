@@ -6,6 +6,12 @@ import Testing
 private struct TestMover: FileMover {
     let trash: URL
     var refused: @Sendable (URL) -> Bool = { _ in false }
+    var kept: @Sendable (URL) -> Bool = { _ in false }
+
+    func erase(_ url: URL) throws {
+        if kept(url) { throw MoveError.failed }
+        try SystemMover().erase(url)
+    }
 
     func move(_ url: URL, into folder: URL) throws {
         if refused(url) { throw MoveError.cancelled }
@@ -31,8 +37,8 @@ private struct TestMover: FileMover {
         store = home.url.appendingPathComponent("Store")
     }
 
-    private func remover(refusing refused: @escaping @Sendable (URL) -> Bool = { _ in false }) -> Remover {
-        Remover(home: home.url, store: store, mover: TestMover(trash: trash, refused: refused))
+    private func remover(refusing refused: @escaping @Sendable (URL) -> Bool = { _ in false }, keeping kept: @escaping @Sendable (URL) -> Bool = { _ in false }) -> Remover {
+        Remover(home: home.url, store: store, mover: TestMover(trash: trash, refused: refused, kept: kept))
     }
 
     private var item: CleanItem {
@@ -40,8 +46,8 @@ private struct TestMover: FileMover {
                   bytes: 16_384, owners: ["com.acme.app"])
     }
 
-    private func remove(_ remover: Remover, running: Set<String> = []) -> Remover.Outcome {
-        remover.remove([item], app: home.url.appendingPathComponent("Apps/Acme.app"), name: "Acme", folderName: "Acme, removed by guBOX", running: running)
+    private func remove(_ remover: Remover, running: Set<String> = [], forGood: Bool = false) -> Remover.Outcome {
+        remover.remove([item], app: home.url.appendingPathComponent("Apps/Acme.app"), name: "Acme", folderName: "Acme, removed by guBOX", running: running, forGood: forGood)
     }
 
     @Test func putsEverythingInOneNamedFolder() throws {
@@ -74,6 +80,37 @@ private struct TestMover: FileMover {
         try FileManager.default.removeItem(at: home.url.appendingPathComponent("Library/Caches/com.acme.App"))
         let rest = try #require(remover().removals().first)
         #expect(remover().restore(rest) == .init() && home.has("Library/Caches/com.acme.App/a"))
+    }
+
+    @Test func deletesForGood() throws {
+        // Links in the app lead to what is not its own.
+        try FileManager.default.createSymbolicLink(at: home.url.appendingPathComponent("Apps/Acme.app/Contents/link"),
+                                                   withDestinationURL: home.url.appendingPathComponent("Library/Caches/other"))
+        #expect(remove(remover(), forGood: true) == .init(isErased: true))
+        #expect(!home.has("Apps/Acme.app") && !home.has("Library/Caches/com.acme.App") && !home.has("Library/HTTPStorages/com.acme.App"))
+        #expect(home.has("Library/Caches/other/a"))
+        #expect(!home.has("Trash") && !home.has("Store/Removing") && remover().removals().isEmpty)
+    }
+
+    @Test func putsAnAppThatCannotBeDeletedInTheTrash() throws {
+        let outcome = remove(remover(keeping: { $0.pathExtension == "app" }), forGood: true)
+        #expect(!outcome.isErased && outcome.removal?.files.count == 3)
+        #expect(home.has("Trash/Acme, removed by guBOX/Apps/Acme.app/Contents/a"))
+        // With all its files, so it can be put back as it was.
+        #expect(remover().restore(try #require(remover().removals().first)) == .init())
+        #expect(home.has("Apps/Acme.app/Contents/a") && home.has("Library/Caches/com.acme.App/a") && home.has("Library/HTTPStorages/com.acme.App/a"))
+    }
+
+    @Test func putsFilesThatCannotBeDeletedInTheTrash() throws {
+        let outcome = remove(remover(keeping: { $0.path.contains("Caches") }), forGood: true)
+        #expect(!outcome.isErased && outcome.removal?.files.count == 1)
+        #expect(home.has("Trash/Acme, removed by guBOX/Library/Caches/com.acme.App/a") && !home.has("Trash/Acme, removed by guBOX/Apps/Acme.app"))
+        #expect(!home.has("Apps/Acme.app") && !home.has("Store/Removing"))
+    }
+
+    @Test func deletesNothingWhenTheAppStays() throws {
+        #expect(remove(remover { $0.pathExtension == "app" }, forGood: true) == .init(error: .cancelled))
+        #expect(home.has("Apps/Acme.app/Contents/a") && home.has("Library/Caches/com.acme.App/a"))
     }
 
     @Test func movesNothingWhenTheAppStays() throws {

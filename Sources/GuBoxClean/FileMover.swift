@@ -6,6 +6,8 @@ public protocol FileMover: Sendable {
     func move(_ url: URL, into folder: URL) throws
     /// Returns where it is now.
     func trash(_ url: URL) throws -> URL
+    /// For good. Follows no links.
+    func erase(_ url: URL) throws
 }
 
 public enum MoveError: Error, Equatable {
@@ -34,6 +36,9 @@ public struct SystemMover: FileMover {
         guard let place else { throw MoveError.failed }
         return place as URL
     }
+
+    /// macOS allows this for other apps only with App Management on.
+    public func erase(_ url: URL) throws { try FileManager.default.removeItem(at: url) }
 }
 
 private enum Finder {

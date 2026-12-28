@@ -11,7 +11,8 @@ final class TrashedFiles {
     struct Problem: Equatable {
         let title: String
         let detail: String
-        var needsAutomation = false
+        /// The list in Privacy & Security where guBOX can be allowed.
+        var settings: String?
     }
 
     private(set) var removals: [Removal] = []
@@ -33,20 +34,23 @@ final class TrashedFiles {
         removals = remover.removals()
     }
 
-    func remove(_ items: [CleanItem], app: URL? = nil, name: String, saysWhatStayed: Bool = false) async -> Remover.Outcome {
+    func remove(_ items: [CleanItem], app: URL? = nil, name: String, forGood: Bool = false, saysWhatStayed: Bool = false) async -> Remover.Outcome {
         isWorking = true
         let remover = remover, running = Cleaner.running, folder = L10n.Cleaner.folder(name)
         let outcome = await Task.detached(priority: .userInitiated) {
-            remover.remove(items, app: app, name: name, folderName: folder, running: running)
+            remover.remove(items, app: app, name: name, folderName: folder, running: running, forGood: forGood)
         }.value
         isWorking = false
         refresh()
+        let notDone = forGood ? L10n.Cleaner.notDeleted(name) : L10n.Cleaner.notMoved(name)
         if let error = outcome.error {
-            show(error, title: L10n.Cleaner.notMoved(name))
-        } else if saysWhatStayed, outcome.removal == nil {
-            show(.failed, title: L10n.Cleaner.notMoved(name))
+            show(error, title: notDone)
+        } else if saysWhatStayed, outcome.removal == nil, !outcome.isErased {
+            show(.failed, title: notDone)
+        } else if forGood, !outcome.isErased {
+            problem = Problem(title: L10n.Cleaner.deletedInPart(name), detail: L10n.Cleaner.deletedInPartDetail, settings: "Privacy_AppBundles")
         } else if saysWhatStayed, !outcome.failed.isEmpty {
-            problem = Problem(title: L10n.Cleaner.movedInPart(name), detail: L10n.Cleaner.movedInPartDetail)
+            problem = Problem(title: L10n.Cleaner.movedInPart(name), detail: forGood ? L10n.Cleaner.restDeleted : L10n.Cleaner.movedInPartDetail)
         }
         return outcome
     }
@@ -68,7 +72,7 @@ final class TrashedFiles {
     private func show(_ error: MoveError, title: String) {
         switch error {
         case .cancelled: break
-        case .notAllowed: problem = Problem(title: title, detail: L10n.Cleaner.needsFinder, needsAutomation: true)
+        case .notAllowed: problem = Problem(title: title, detail: L10n.Cleaner.needsFinder, settings: "Privacy_Automation")
         case .failed: problem = Problem(title: title, detail: L10n.Cleaner.nothingLost)
         }
     }

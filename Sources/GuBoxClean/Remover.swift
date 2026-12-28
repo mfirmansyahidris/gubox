@@ -1,13 +1,15 @@
 import Foundation
 
 /// Moves files to the Trash together, in one folder that says guBOX put them there, and puts
-/// them back where they were. Nothing is deleted for good.
+/// them back where they were. Only an app the user wants gone for good is deleted.
 public struct Remover: Sendable {
     public struct Outcome: Sendable, Equatable {
         /// Nil when nothing moved.
         public var removal: Removal?
         /// Names of what is still there, in part or whole.
         public var failed: [String] = []
+        /// Deleted for good, all that moved. With a removal instead, that part is in the Trash.
+        public var isErased = false
         public var error: MoveError?
     }
 
@@ -34,8 +36,9 @@ public struct Remover: Sendable {
     public func removals() -> [Removal] { log.read() }
 
     /// Moves an app, when there is one, and then the items. If the app cannot move, nothing does.
-    /// Leaves out what an app has opened since the scan.
-    public func remove(_ items: [CleanItem], app: URL? = nil, name: String, folderName: String, running: Set<String>) -> Outcome {
+    /// Leaves out what an app has opened since the scan. `forGood` deletes what moved; what macOS
+    /// keeps from being deleted goes to the Trash.
+    public func remove(_ items: [CleanItem], app: URL? = nil, name: String, folderName: String, running: Set<String>, forGood: Bool = false) -> Outcome {
         let running = Set(running.map { $0.lowercased() })
         var outcome = Outcome()
         let id = UUID()
@@ -73,9 +76,15 @@ public struct Remover: Sendable {
             log.forget(id)
             return outcome
         }
+        if forGood, erase(&removal, in: folder, hasApp: app != nil) {
+            clear(folder)
+            log.forget(id)
+            outcome.isErased = true
+            return outcome
+        }
         do {
             removal.folder = try mover.trash(folder).path
-            try? log.save(removal)
+            if removal.files.isEmpty { log.forget(id) } else { try? log.save(removal) }
             clear(folder)
             outcome.removal = removal
         } catch {
@@ -145,6 +154,28 @@ public struct Remover: Sendable {
             try? log.save(removal)
             throw error
         }
+    }
+
+    /// Deletes what was moved, the app first. If the app stays, so does the rest, to be put back
+    /// together. False when something is left.
+    private func erase(_ removal: inout Removal, in folder: URL, hasApp: Bool) -> Bool {
+        var isAllGone = true
+        var whole: [Removal.File] = []
+        for (index, file) in removal.files.enumerated() {
+            let url = folder.appendingPathComponent(file.place), bytes = FolderSize.bytes(of: url)
+            do {
+                try mover.erase(url)
+            } catch {
+                isAllGone = false
+                // Half of it is of no use where it was.
+                guard FolderSize.bytes(of: url) == bytes else { continue }
+                if hasApp, index == 0 { return false }
+                whole.append(file)
+            }
+        }
+        removal.files = whole
+        removal.bytes = whole.reduce(0) { $0 + FolderSize.bytes(of: folder.appendingPathComponent($1.place)) }
+        return isAllGone
     }
 
     private func putBack(_ removal: Removal, from folder: URL) -> RestoreOutcome {

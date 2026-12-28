@@ -794,6 +794,14 @@
 "cleaner.quitFirst" = "It is open now. Quit it first.";
 "cleaner.canRestore" = "You can put it back until you empty the Trash.";
 "cleaner.canRestore.password" = "macOS may ask for your password. You can put it back until you empty the Trash.";
+"cleaner.delete" = "Delete permanently…";
+"cleaner.delete.title" = "Delete %@ permanently?";
+"cleaner.delete.detail" = "This deletes the app and the files listed with it, %@ in all. They don't go to the Trash, so you can't put them back.";
+"cleaner.delete.confirm" = "Delete";
+"cleaner.notDeleted" = "Couldn't delete %@";
+"cleaner.deletedInPart" = "Couldn't delete all of %@ permanently";
+"cleaner.deletedInPart.detail" = "What is left is in the Trash. To let guBOX delete apps, allow it in Privacy & Security, App Management.";
+"cleaner.restDeleted" = "The rest was deleted.";
 "cleaner.folder" = "%@, removed by guBOX";
 "cleaner.inTrash" = "Moved to the Trash";
 "cleaner.restore" = "Restore";
