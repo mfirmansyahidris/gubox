@@ -112,9 +112,9 @@ final class IslandController: NSObject, NSWindowDelegate {
             // Otherwise the recorder's controls offer it.
             if self?.isInUse == false { GuBoxProcess.reopen() }
         }
-        ActionControls.onRecord = { [weak self] quality in
+        ActionControls.onRecord = { [weak self] source, quality in
             guard let self, self.isOpen else { return }
-            self.recordsNext = quality
+            self.recordsNext = (source, quality)
             self.close()
         }
         actions.recorder.onChange = { [weak self] in self?.actions.recorderChanged() }
@@ -201,7 +201,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         if !settings.isEnabled, isOpen { close() }
         if settings.position != old.position { showPlace() }
         if !settings.isEnabled || !settings.isActive(.present) { presenter.end(animated: false) }
-        if !settings.isEnabled || !settings.isActive(.recorder) { actions.recorder.stop() }
+        if !settings.isEnabled || !settings.isActive(.recorder) {
+            recordPicker.cancel()
+            actions.recorder.stop()
+        }
         installHitWindow()
         hits.values.forEach { configure($0.view) }
         updateHotKey()
@@ -239,6 +242,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func screenChanged() {
         presenter.end(animated: false)
+        recordPicker.cancel()
         installHitWindow()
         dropBanner()
         removal.placeAgain()
@@ -459,9 +463,18 @@ final class IslandController: NSObject, NSWindowDelegate {
     // MARK: Recording the screen
 
     /// A recording was started: it begins once the panel has closed, so it is not in it.
-    private var recordsNext: RecordQuality?
+    private var recordsNext: (source: RecordSource, quality: RecordQuality)?
+    private let recordPicker = RecordPicker()
     /// Called when a recording has ended while guBOX Notch is quitting.
     private var afterRecording: (() -> Void)?
+
+    private func startRecording(_ source: RecordSource, _ quality: RecordQuality) {
+        if source == .screen {
+            if let screen = activeScreen { actions.recorder.start(.screen(screen), quality: quality) }
+        } else {
+            recordPicker.start(source) { [weak self] target in self?.actions.recorder.start(target, quality: quality) }
+        }
+    }
 
     /// Something would end or start over if guBOX Notch was opened again.
     private var isInUse: Bool {
@@ -543,7 +556,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     // MARK: Open and close
 
     func open() {
-        guard !isOpen, !presenter.isActive, !removal.isShowing else { return }
+        guard !isOpen, !presenter.isActive, !recordPicker.isActive, !removal.isShowing else { return }
         presentsNext = false
         recordsNext = nil
         banner?.hide()
@@ -729,9 +742,9 @@ final class IslandController: NSObject, NSWindowDelegate {
         }
         light?.hide()
         panel?.orderOut(nil)
-        if let quality = recordsNext {
+        if let next = recordsNext {
             recordsNext = nil
-            if let screen = activeScreen { actions.recorder.start(on: screen, quality: quality) }
+            startRecording(next.source, next.quality)
         }
         fadeShape(to: 1, duration: 0)
         if let selectedTab { contents[selectedTab]?.didHide() }
@@ -1013,7 +1026,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         let width = normalSize.width, height = normalSize.height
         islandSize = normalSize
         // Room on each side for the curved top corners.
-        canvas = NSSize(width: width + 2 * IslandLight.ear, height: max(height, featuresSize.height))
+        canvas = NSSize(width: width + 2 * IslandLight.ear, height: max(height, recorderSize.height))
 
         let windowSize = NSSize(width: canvas.width + 2 * margin, height: canvas.height + margin)
         let open = NSRect(x: notch.midX - width / 2, y: 0, width: width, height: height)
@@ -1098,11 +1111,18 @@ final class IslandController: NSObject, NSWindowDelegate {
         return NSSize(width: normalSize.width, height: notch.height + gap + rows + bottomPadding)
     }
 
+    /// With the recorder open in it: its choices need more than one row of buttons.
+    private var recorderSize: NSSize {
+        NSSize(width: featuresSize.width,
+               height: max(featuresSize.height, notch.height + gap + ActionControls.recorderHeight + bottomPadding))
+    }
+
     private func size(for kind: IslandTabKind) -> NSSize {
         guard kind == .features else { return normalSize }
         // A tab opened inside Features gets the whole island.
-        if let open = (contents[.features] as? FeaturesContent)?.openKind, !open.isAction { return normalSize }
-        return featuresSize
+        let open = (contents[.features] as? FeaturesContent)?.openKind
+        if let open, !open.isAction { return normalSize }
+        return open == .recorder ? recorderSize : featuresSize
     }
 
     /// Gives the island the size the tab needs; animated while it shows. Only the shape

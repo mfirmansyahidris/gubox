@@ -10,6 +10,8 @@ enum IslandUI {
     static let tile = NSColor(white: 1, alpha: 0.07)
     static let tileHover = NSColor(white: 1, alpha: 0.13)
     static let accent = NSColor.systemBlue
+    /// The edge of a chosen button, and of what is chosen on the screen: guBOX's purple.
+    static let chosen = NSColor(srgbRed: 0.616, green: 0.525, blue: 0.941, alpha: 1)
 
     /// The height of a tab's title line: the Back button's, so the two line up.
     static let titleHeight: CGFloat = 26

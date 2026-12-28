@@ -11,10 +11,10 @@ struct VideoFileTests {
     }
 
     /// A grey picture, darker or lighter by `shade`, as the screen would send it at `time`.
-    private func picture(_ shade: UInt8, at time: Double) throws -> CMSampleBuffer {
+    private func picture(_ shade: UInt8, at time: Double, size: (width: Int, height: Int) = size) throws -> CMSampleBuffer {
         var buffer: CVPixelBuffer?
         let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as [String: Any]] as CFDictionary
-        CVPixelBufferCreate(nil, Self.size.width, Self.size.height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &buffer)
+        CVPixelBufferCreate(nil, size.width, size.height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, attributes, &buffer)
         let pixels = try #require(buffer)
         CVPixelBufferLockBaseAddress(pixels, [])
         for (plane, value) in [(0, shade), (1, UInt8(128))] {
@@ -59,6 +59,20 @@ struct VideoFileTests {
         #expect(try await track.load(.formatDescriptions).first?.mediaSubType == .hevc)
         #expect(try await brightness(of: asset, at: 0.5) < 0.3)
         #expect(try await brightness(of: asset, at: 11) > 0.6)
+    }
+
+    /// The smallest and the narrowest area that can be picked, on a screen with 1 pixel a point.
+    @Test(arguments: [(64, 64), (64, 1400), (3000, 64)])
+    func smallAreasCanBeRecorded(_ size: (width: Int, height: Int)) async throws {
+        let url = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = try VideoFile(url: url, width: size.width, height: size.height, quality: .small)
+        for time in [1.0, 2] {
+            let picture = try picture(200, at: time, size: size)
+            file.queue.sync { file.append(picture) }
+        }
+        #expect(await file.finish(at: CMTime(value: 3, timescale: 1)))
+        #expect(try await brightness(of: AVURLAsset(url: url), at: 1.5) > 0.6)
     }
 
     @Test func nothingRecordedIsNoFile() async throws {

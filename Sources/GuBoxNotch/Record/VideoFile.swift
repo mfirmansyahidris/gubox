@@ -1,4 +1,5 @@
 import AVFoundation
+import GuBoxKit
 import ScreenCaptureKit
 
 /// How small a recording gets.
@@ -7,6 +8,9 @@ enum RecordQuality: String, CaseIterable {
 
     /// The encoder's own scale. Much below a half, text smears while the screen scrolls.
     var level: Double { self == .small ? 0.5 : 0.75 }
+
+    var title: String { self == .small ? L10n.Recorder.small : L10n.Recorder.high }
+    var symbol: String { self == .small ? "doc.zipper" : "sparkles" }
 }
 
 /// The file of a screen recording: HEVC, written by the Mac's video hardware while

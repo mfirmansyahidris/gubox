@@ -278,12 +278,19 @@ final class ActionControls {
         set { UserDefaults.standard.set(newValue, forKey: Self.keyboardKey) }
     }
     private static let keyboardKey = "island.keyboardLock.last"
-    /// The kind of recording last picked, kept the same way.
+    /// The quality and what to record, as last picked, kept the same way.
     private var recordChoice: RecordQuality {
         get { UserDefaults.standard.string(forKey: Self.recordKey).flatMap(RecordQuality.init(rawValue:)) ?? .small }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.recordKey) }
     }
     private static let recordKey = "island.recorder.last"
+    private var recordSource: RecordSource {
+        get { UserDefaults.standard.string(forKey: Self.sourceKey).flatMap(RecordSource.init(rawValue:)) ?? .screen }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.sourceKey) }
+    }
+    private static let sourceKey = "island.recorder.source"
+    /// The height the recorder's choices need, more than one row of buttons has.
+    static let recorderHeight: CGFloat = 172
     /// What the keyboard's controls were built for: it unlocks by itself.
     private var keyboardShown = (locked: false, failed: false)
     /// What the recorder's controls were built for: macOS can end a recording too.
@@ -308,8 +315,8 @@ final class ActionControls {
 
     /// Closes the panel and starts the presentation tools.
     static var onPresent: (() -> Void)?
-    /// Closes the panel and starts recording the screen.
-    static var onRecord: ((RecordQuality) -> Void)?
+    /// Closes the panel, and starts recording or choosing what to record.
+    static var onRecord: ((RecordSource, RecordQuality) -> Void)?
 
     static func openClock() {
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.clock") {
@@ -554,27 +561,14 @@ final class ActionControls {
             stack.addArrangedSubview(action(L10n.Recorder.stop, color: .systemRed) { [weak self] in self?.actions.recorder.stop() })
             return
         }
-        stack.addArrangedSubview(IslandUI.label(L10n.Recorder.title, size: 15, weight: .medium))
-        let isAllowed = ScreenAccess.isAllowed
-        if isAllowed {
-            let choices = RecordQuality.allCases
-            stack.addArrangedSubview(options([L10n.Recorder.small, L10n.Recorder.high],
-                                             selected: choices.firstIndex(of: recordChoice) ?? 0) { [weak self] index in
-                self?.recordChoice = choices[index]
-            })
+        if ScreenAccess.isAllowed {
+            buildRecordChoices()
+            return
         }
+        stack.addArrangedSubview(IslandUI.label(L10n.Recorder.title, size: 15, weight: .medium))
         let wasAsked = ScreenAccess.wasAsked
-        let note = IslandUI.label(isAllowed ? L10n.Recorder.howTo : wasAsked ? L10n.Recorder.reopenDetail : L10n.Recorder.permission,
-                                  size: 11, color: IslandUI.secondary, lines: 2)
-        note.alignment = .center
-        note.preferredMaxLayoutWidth = 360
-        stack.addArrangedSubview(note)
-        if isAllowed {
-            stack.addArrangedSubview(action(L10n.Recorder.start, color: .systemRed) { [weak self] in
-                guard let self else { return }
-                Self.onRecord?(self.recordChoice)
-            })
-        } else if wasAsked {
+        stack.addArrangedSubview(note(wasAsked ? L10n.Recorder.reopenDetail : L10n.Recorder.permission))
+        if wasAsked {
             stack.addArrangedSubview(hstack([action(L10n.Recorder.reopen) { GuBoxProcess.reopen() },
                                              action(L10n.Island.openSettings, color: IslandUI.secondary) { ScreenAccess.ask() }]))
         } else {
@@ -585,7 +579,64 @@ final class ActionControls {
         }
     }
 
+    /// What to record and how well, side by side, over the button that starts.
+    private func buildRecordChoices() {
+        let sources = RecordSource.allCases, qualities = RecordQuality.allCases
+        let room = stack.superview?.bounds.size ?? .zero
+        // Clear of the Back button, and no wider than looks good.
+        let width = room.width > 0 ? min(104, floor((room.width - 52 - 46) / 5)) : 104
+        let line = NSView()
+        line.wantsLayer = true
+        line.layer?.backgroundColor = NSColor(white: 1, alpha: 0.14).cgColor
+        line.translatesAutoresizingMaskIntoConstraints = false
+        let choices = NSStackView(views: [
+            tiles(L10n.Recorder.source, sources.map { ($0.title, $0.symbol) }, width: width,
+                  selected: sources.firstIndex(of: recordSource) ?? 0) { [weak self] in self?.recordSource = sources[$0] },
+            line,
+            tiles(L10n.Recorder.quality, qualities.map { ($0.title, $0.symbol) }, width: width,
+                  selected: qualities.firstIndex(of: recordChoice) ?? 0) { [weak self] in self?.recordChoice = qualities[$0] }
+        ])
+        choices.spacing = 12
+        NSLayoutConstraint.activate([line.widthAnchor.constraint(equalToConstant: 1),
+                                     line.heightAnchor.constraint(equalTo: choices.heightAnchor)])
+        stack.spacing = 12
+        stack.addArrangedSubview(choices)
+        stack.addArrangedSubview(RecordButton { [weak self] in
+            guard let self else { return }
+            Self.onRecord?(self.recordSource, self.recordChoice)
+        })
+        // Left out where the panel is at its lowest.
+        if room.height == 0 || room.height >= Self.recorderHeight { stack.addArrangedSubview(note(L10n.Recorder.howTo)) }
+    }
+
+    /// Choices as buttons, under the name of what they choose.
+    private func tiles(_ name: String, _ choices: [(title: String, symbol: String)], width: CGFloat, selected: Int,
+                       onPick: @escaping (Int) -> Void) -> NSStackView {
+        let row = hstack([])
+        row.spacing = 7
+        for (index, choice) in choices.enumerated() {
+            let tile = ChoiceTile(title: choice.title, symbol: choice.symbol, width: width) { [weak row] in
+                onPick(index)
+                for (other, tile) in (row?.arrangedSubviews ?? []).enumerated() { (tile as? ChoiceTile)?.isChosen = other == index }
+            }
+            tile.isChosen = index == selected
+            row.addArrangedSubview(tile)
+        }
+        let group = NSStackView(views: [IslandUI.label(name, size: 12, color: IslandUI.secondary), row])
+        group.orientation = .vertical
+        group.alignment = .leading
+        group.spacing = 7
+        return group
+    }
+
     // MARK: Plain controls
+
+    private func note(_ text: String) -> NSTextField {
+        let note = IslandUI.label(text, size: 11, color: IslandUI.secondary, lines: 2)
+        note.alignment = .center
+        note.preferredMaxLayoutWidth = 360
+        return note
+    }
 
     private func time(_ text: String) -> NSTextField {
         let label = IslandUI.label(text)
@@ -741,8 +792,56 @@ final class ClosureSwitch: NSSwitch {
     @objc private func run() { handler(state == .on) }
 }
 
+/// A button with an icon over its text, one of a few to choose from: the chosen one is bright,
+/// in a coloured edge.
+final class ChoiceTile: ClosureButton {
+    private let icon: NSImageView
+    private let label: NSTextField
+
+    var isChosen = false { didSet { paint() } }
+
+    init(title: String, symbol: String, width: CGFloat, handler: @escaping () -> Void) {
+        icon = IslandUI.symbol(symbol, size: 18, weight: .regular)
+        label = IslandUI.label(title, size: width < 90 ? 11 : 12)
+        super.init(handler: handler)
+        self.title = ""
+        isBordered = false
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.borderColor = IslandUI.chosen.cgColor
+        setAccessibilityRole(.radioButton)
+        setAccessibilityLabel(title)
+        translatesAutoresizingMaskIntoConstraints = false
+        addSubview(icon)
+        addSubview(label)
+        NSLayoutConstraint.activate([
+            widthAnchor.constraint(equalToConstant: width),
+            heightAnchor.constraint(equalToConstant: 58),
+            icon.centerXAnchor.constraint(equalTo: centerXAnchor),
+            icon.centerYAnchor.constraint(equalTo: topAnchor, constant: 21),
+            label.centerXAnchor.constraint(equalTo: centerXAnchor),
+            label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8)
+        ])
+        paint()
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    private func paint() {
+        let color = isChosen ? IslandUI.primary : IslandUI.secondary
+        icon.contentTintColor = color
+        label.textColor = color
+        layer?.backgroundColor = (isChosen ? IslandUI.chosen.withAlphaComponent(0.27) : IslandUI.tile).cgColor
+        layer?.borderWidth = isChosen ? 1 : 0
+        setAccessibilityValue(isChosen)
+    }
+
+    /// Clicks on the icon and the text are the button's.
+    override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+}
+
 /// A button that runs a closure.
-final class ClosureButton: NSButton {
+class ClosureButton: NSButton {
     private let handler: () -> Void
 
     init(handler: @escaping () -> Void) {

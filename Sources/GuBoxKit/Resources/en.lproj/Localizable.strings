@@ -646,11 +646,19 @@
 "present.zoomPermission" = "Zoom needs Screen Recording. Allow guBOX in System Settings and the notch reopens by itself.";
 
 "recorder.title" = "Record screen";
-"recorder.caption" = "Records the screen to a small file, without sound. A click on the notch stops it, and the file goes to the file shelf. Needs the Screen Recording permission.";
-"recorder.small" = "Small file";
-"recorder.high" = "Sharper";
+"recorder.caption" = "Records the whole screen, a window or an area, without sound. A click on the notch stops it, and the file goes to the file shelf. Needs the Screen Recording permission.";
+"recorder.source" = "Record";
+"recorder.area" = "Custom area";
+"recorder.window" = "Window";
+"recorder.screen" = "Entire screen";
+"recorder.quality" = "Quality";
+"recorder.small" = "Smaller file";
+"recorder.high" = "Best quality";
 "recorder.howTo" = "Click the notch to stop. The file goes to the file shelf.";
 "recorder.start" = "Start recording";
+"recorder.area.hint" = "Drag over the area to record. Press Esc to cancel.";
+"recorder.window.hint" = "Click the window to record. Press Esc to cancel.";
+"recorder.window.pick" = "Click to record %@";
 "recorder.stop" = "Stop";
 "recorder.permission" = "Recording needs the Screen Recording permission. macOS lists it under guBOX.";
 "recorder.allow" = "Allow…";

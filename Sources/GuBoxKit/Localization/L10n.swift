@@ -167,14 +167,22 @@ public enum L10n {
         public static var zoomPermission: String { tr("present.zoomPermission") }
     }
 
-    /// Records the screen to a small file, from the notch.
+    /// Records the screen, a window or an area, from the notch.
     public enum Recorder {
         public static var title: String { tr("recorder.title") }
         public static var caption: String { tr("recorder.caption") }
+        public static var source: String { tr("recorder.source") }
+        public static var area: String { tr("recorder.area") }
+        public static var window: String { tr("recorder.window") }
+        public static var screen: String { tr("recorder.screen") }
+        public static var quality: String { tr("recorder.quality") }
         public static var small: String { tr("recorder.small") }
         public static var high: String { tr("recorder.high") }
         public static var howTo: String { tr("recorder.howTo") }
         public static var start: String { tr("recorder.start") }
+        public static var areaHint: String { tr("recorder.area.hint") }
+        public static var windowHint: String { tr("recorder.window.hint") }
+        public static func pickWindow(_ app: String) -> String { tr("recorder.window.pick", app) }
         public static var stop: String { tr("recorder.stop") }
         public static var permission: String { tr("recorder.permission") }
         public static var allow: String { tr("recorder.allow") }

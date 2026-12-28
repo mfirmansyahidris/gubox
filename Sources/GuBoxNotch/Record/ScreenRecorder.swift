@@ -3,7 +3,7 @@ import AVFoundation
 import GuBoxKit
 import ScreenCaptureKit
 
-/// Records one display to a small file, without the time shown beside the notch. Nothing
+/// Records a screen, a part of it or a window, without the time shown beside the notch. Nothing
 /// exists while it is off; macOS sends a picture only when something on screen changes.
 @MainActor
 final class ScreenRecorder: NSObject {
@@ -29,17 +29,16 @@ final class ScreenRecorder: NSObject {
         ShelfContent.folder.deletingLastPathComponent().appendingPathComponent("Recording", isDirectory: true)
     }
 
-    func start(on screen: NSScreen, quality: RecordQuality) {
+    func start(_ target: RecordTarget, quality: RecordQuality) {
         guard !isOn else { return }
         isOn = true
         (isEnding, isFinishing) = (false, false)
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled],
                                                          reason: "guBOX Notch: Screen recording")
         onChange?()
-        let display = screen.displayID, size = screen.frame.size, scale = screen.backingScaleFactor
         Task {
             do {
-                try await begin(display: display, size: size, scale: scale, quality: quality)
+                try await begin(target, quality: quality)
                 if isEnding { await finish() } else { startedAt = Date(); onChange?() }
             } catch {
                 await finish()
@@ -47,18 +46,39 @@ final class ScreenRecorder: NSObject {
         }
     }
 
-    private func begin(display: CGDirectDisplayID, size: CGSize, scale: CGFloat, quality: RecordQuality) async throws {
+    /// What macOS is to record, and the size of the video.
+    private func source(of target: RecordTarget, in setup: SCStreamConfiguration) async throws -> SCContentFilter {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        guard let shown = content.displays.first(where: { $0.displayID == display }) else { throw CocoaError(.featureUnsupported) }
-        // Only the time beside the notch stays out; what Present draws belongs in the recording.
-        let pill = content.windows.filter {
-            $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
-                && $0.windowLayer == NSWindow.Level.statusBar.rawValue
+        let filter: SCContentFilter, size: CGSize, scale: CGFloat
+        switch target {
+        case .screen(let screen), .area(_, let screen):
+            guard let shown = content.displays.first(where: { $0.displayID == screen.displayID }) else { throw CocoaError(.featureUnsupported) }
+            // Only the time beside the notch stays out; what Present draws belongs in the recording.
+            let pill = content.windows.filter {
+                $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+                    && $0.windowLayer == NSWindow.Level.statusBar.rawValue
+            }
+            filter = SCContentFilter(display: shown, excludingWindows: pill)
+            scale = screen.backingScaleFactor
+            if case .area(let area, _) = target {
+                size = area.size
+                setup.sourceRect = area
+            } else {
+                size = screen.frame.size
+            }
+        case .window(let id):
+            guard let window = content.windows.first(where: { $0.windowID == id }) else { throw CocoaError(.featureUnsupported) }
+            filter = SCContentFilter(desktopIndependentWindow: window)
+            setup.ignoreShadowsSingleWindow = true
+            (size, scale) = (window.frame.size, CGFloat(filter.pointPixelScale))
         }
+        (setup.width, setup.height) = RecordTarget.pixels(of: size, scale: scale)
+        return filter
+    }
+
+    private func begin(_ target: RecordTarget, quality: RecordQuality) async throws {
         let setup = SCStreamConfiguration()
-        // Video needs even sizes.
-        setup.width = Int(size.width * scale) / 2 * 2
-        setup.height = Int(size.height * scale) / 2 * 2
+        let filter = try await source(of: target, in: setup)
         setup.minimumFrameInterval = CMTime(value: 1, timescale: 30)
         // The encoder's own format: less than half the memory of plain colours.
         setup.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
@@ -69,7 +89,7 @@ final class ScreenRecorder: NSObject {
         let file = try VideoFile(url: Self.folder.appendingPathComponent(Self.name(at: Date())),
                                  width: setup.width, height: setup.height, quality: quality)
         self.file = file
-        let stream = SCStream(filter: SCContentFilter(display: shown, excludingWindows: pill), configuration: setup, delegate: self)
+        let stream = SCStream(filter: filter, configuration: setup, delegate: self)
         try stream.addStreamOutput(file, type: .screen, sampleHandlerQueue: file.queue)
         try await stream.startCapture()
         self.stream = stream
