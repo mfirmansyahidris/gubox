@@ -2,49 +2,45 @@ import GuBoxKit
 import SwiftUI
 
 /// The Cleaner's first page: Clean up, ready to scan, and a card for each of the other tools.
-/// It fills the window, and what is in it grows along.
 struct CleanerStart: View {
-    let window: CGSize
+    /// Room for the tools' cards in one row.
+    let isWide: Bool
     let open: (CleanTool) -> Void
     @Environment(Cleaner.self) private var cleaner
 
     var body: some View {
         VStack(spacing: Layout.gridSpacing) {
-            CleanUpCard(scale: scale) { open(.cleanUp) }
-            VStack(spacing: Layout.gridSpacing) {
-                ForEach(CleanTool.cards, id: \.self) { row in
-                    HStack(spacing: Layout.gridSpacing) {
-                        ForEach(row, id: \.self) { tool in
-                            ToolCard(tool: tool, scale: scale) { open(tool) }
-                        }
+            CleanUpCard { open(.cleanUp) }
+            ForEach(isWide ? [CleanTool.cards.flatMap(\.self)] : CleanTool.cards, id: \.self) { row in
+                HStack(spacing: Layout.gridSpacing) {
+                    ForEach(row, id: \.self) { tool in
+                        ToolCard(tool: tool) { open(tool) }
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            if !cleaner.trash.removals.isEmpty { TrashedCard().fixedSize(horizontal: false, vertical: true) }
+            if !cleaner.trash.removals.isEmpty { TrashedCard() }
         }
         .padding(Layout.pagePadding)
-        .frame(minHeight: window.height)
+        .frame(maxWidth: 1000)
+        .frame(maxWidth: .infinity)
     }
-
-    /// 1 in a small window, up to 2 in full screen.
-    private var scale: CGFloat { min(max(min(window.width / 700, window.height / 520), 1), 2) }
 }
 
 /// What Clean up is for, or what it found, and how full the disk is.
 private struct CleanUpCard: View {
-    let scale: CGFloat
     let open: () -> Void
     @Environment(Cleaner.self) private var cleaner
 
     var body: some View {
         CardContainer(minHeight: 0) {
-            VStack(alignment: .leading, spacing: 18 * scale) {
-                HStack(spacing: 16 * scale) {
-                    ToolIcon(tool: .cleanUp, size: 52 * scale)
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    ToolIcon(tool: .cleanUp, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(CleanTool.cleanUp.title).font(.system(size: 17 * scale, weight: .semibold))
+                        Text(CleanTool.cleanUp.title).font(.headline)
                         Text(cleaner.phase == .start ? CleanTool.cleanUp.detail : cleaner.status)
-                            .font(.system(size: 6 + 7 * scale))
+                            .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -60,31 +56,27 @@ private struct CleanUpCard: View {
                         Button(L10n.Cleaner.showResults, action: open).buttonStyle(.borderedProminent)
                     }
                 }
-                .controlSize(scale > 1.4 ? .extraLarge : .large)
-                DiskBar(scale: scale)
+                DiskBar()
             }
-            .padding(12 * scale - 8)
         }
-        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
 /// On its own, as the figures are new every second.
 private struct DiskBar: View {
-    let scale: CGFloat
     @Environment(SystemMonitor.self) private var monitor
 
     var body: some View {
         if let disk = monitor.disk {
-            VStack(spacing: 6 * scale) {
-                BarMeter(segments: [BarSegment(id: "used", label: "", value: disk.usedFraction, tint: CleanTool.cleanUp.tint)], height: 10 * scale, showsLegend: false)
+            VStack(spacing: 6) {
+                BarMeter(segments: [BarSegment(id: "used", label: "", value: disk.usedFraction, tint: CleanTool.cleanUp.tint)], height: 8, showsLegend: false)
                     .accessibilityHidden(true)
                 HStack {
                     Text(L10n.Disk.usedAmount(Formatters.storage(disk.usedCapacity)))
                     Spacer()
                     Text(L10n.Disk.free(Formatters.storage(disk.availableCapacity)))
                 }
-                .font(.system(size: 6 + 6 * scale))
+                .font(.callout)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
             }
@@ -94,23 +86,20 @@ private struct DiskBar: View {
 
 private struct ToolCard: View {
     let tool: CleanTool
-    let scale: CGFloat
     let open: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: open) {
             CardContainer(minHeight: 0) {
-                VStack(alignment: .leading, spacing: 0) {
-                    ToolIcon(tool: tool, size: 40 * scale)
-                    Spacer(minLength: 14)
-                    Text(tool.title).font(.system(size: 13 * scale, weight: .semibold))
+                VStack(alignment: .leading, spacing: 2) {
+                    ToolIcon(tool: tool, size: 32).padding(.bottom, 8)
+                    Text(tool.title).font(.headline)
                     Text(tool.detail)
-                        .font(.system(size: 6 + 6 * scale))
+                        .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(8 * scale - 8)
             }
             .overlay {
                 RoundedRectangle(cornerRadius: Layout.cardCornerRadius)

@@ -25,7 +25,7 @@ struct CleanerView: View {
                     .frame(maxWidth: 640)
                     .frame(maxWidth: .infinity)
                 } else {
-                    CleanerStart(window: window.size) { self.tool = $0 }
+                    CleanerStart(isWide: window.size.width >= 860) { self.tool = $0 }
                 }
             }
         }
