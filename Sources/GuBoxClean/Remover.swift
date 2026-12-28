@@ -1,15 +1,13 @@
 import Foundation
 
 /// Moves files to the Trash together, in one folder that says guBOX put them there, and puts
-/// them back where they were. Only an app the user wants gone for good is deleted.
+/// them back where they were. From there, and only from there, they can be deleted for good.
 public struct Remover: Sendable {
     public struct Outcome: Sendable, Equatable {
         /// Nil when nothing moved.
         public var removal: Removal?
         /// Names of what is still there, in part or whole.
         public var failed: [String] = []
-        /// Deleted for good, all that moved. With a removal instead, that part is in the Trash.
-        public var isErased = false
         public var error: MoveError?
     }
 
@@ -36,9 +34,8 @@ public struct Remover: Sendable {
     public func removals() -> [Removal] { log.read() }
 
     /// Moves an app, when there is one, and then the items. If the app cannot move, nothing does.
-    /// Leaves out what an app has opened since the scan. `forGood` deletes what moved; what macOS
-    /// keeps from being deleted goes to the Trash.
-    public func remove(_ items: [CleanItem], app: URL? = nil, name: String, folderName: String, running: Set<String>, forGood: Bool = false) -> Outcome {
+    /// Leaves out what an app has opened since the scan.
+    public func remove(_ items: [CleanItem], app: URL? = nil, name: String, folderName: String, running: Set<String>) -> Outcome {
         let running = Set(running.map { $0.lowercased() })
         var outcome = Outcome()
         let id = UUID()
@@ -76,15 +73,9 @@ public struct Remover: Sendable {
             log.forget(id)
             return outcome
         }
-        if forGood, erase(&removal, in: folder, hasApp: app != nil) {
-            clear(folder)
-            log.forget(id)
-            outcome.isErased = true
-            return outcome
-        }
         do {
             removal.folder = try mover.trash(folder).path
-            if removal.files.isEmpty { log.forget(id) } else { try? log.save(removal) }
+            try? log.save(removal)
             clear(folder)
             outcome.removal = removal
         } catch {
@@ -96,26 +87,26 @@ public struct Remover: Sendable {
     }
 
     public func restore(_ removal: Removal) -> RestoreOutcome {
-        guard removal.isThere else {
-            log.forget(removal.id)
-            return RestoreOutcome(error: .failed)
+        do {
+            let (removal, folder) = try takeOut(removal)
+            return putBack(removal, from: folder)
+        } catch {
+            return RestoreOutcome(error: error as? MoveError ?? .failed)
         }
-        let source = URL(fileURLWithPath: removal.folder, isDirectory: true)
-        let place = work.appendingPathComponent(removal.id.uuidString, isDirectory: true)
-        let folder = place.appendingPathComponent(source.lastPathComponent, isDirectory: true)
-        if source.path != folder.path {
-            do {
-                try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
-                try mover.move(source, into: place)
-            } catch {
-                clear(folder)
-                return RestoreOutcome(error: error as? MoveError ?? .failed)
-            }
+    }
+
+    /// Deletes for good what is in the Trash. Nil when all of it is gone; what macOS keeps from
+    /// being deleted is in the Trash again.
+    public func erase(_ removal: Removal) -> MoveError? {
+        do {
+            var (removal, folder) = try takeOut(removal)
+            let isAllGone = erase(&removal, in: folder)
+            clear(folder)
+            if Self.exists(folder) { backToTrash(removal, from: folder) } else { log.forget(removal.id) }
+            return isAllGone ? nil : .failed
+        } catch {
+            return error as? MoveError ?? .failed
         }
-        var removal = removal
-        removal.folder = folder.path
-        try? log.save(removal)
-        return putBack(removal, from: folder)
     }
 
     // MARK: - Steps
@@ -156,25 +147,58 @@ public struct Remover: Sendable {
         }
     }
 
-    /// Deletes what was moved, the app first. If the app stays, so does the rest, to be put back
+    /// Out of the Trash, where only Finder may work, into guBOX's own folder.
+    private func takeOut(_ removal: Removal) throws -> (Removal, URL) {
+        guard removal.isThere else {
+            log.forget(removal.id)
+            throw MoveError.failed
+        }
+        let source = URL(fileURLWithPath: removal.folder, isDirectory: true)
+        let place = work.appendingPathComponent(removal.id.uuidString, isDirectory: true)
+        let folder = place.appendingPathComponent(source.lastPathComponent, isDirectory: true)
+        if source.path != folder.path {
+            do {
+                try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+                try mover.move(source, into: place)
+            } catch {
+                clear(folder)
+                throw error
+            }
+        }
+        var removal = removal
+        removal.folder = folder.path
+        try? log.save(removal)
+        return (removal, folder)
+    }
+
+    /// What is left goes to the Trash again, and can be tried again.
+    private func backToTrash(_ removal: Removal, from folder: URL) {
+        var removal = removal
+        removal.bytes = removal.files.reduce(0) { $0 + FolderSize.bytes(of: folder.appendingPathComponent($1.place)) }
+        if let place = try? mover.trash(folder) { removal.folder = place.path }
+        if removal.files.isEmpty { log.forget(removal.id) } else { try? log.save(removal) }
+        clear(folder)
+    }
+
+    /// Deletes each file, the app first. If the app stays, so does the rest, to be put back
     /// together. False when something is left.
-    private func erase(_ removal: inout Removal, in folder: URL, hasApp: Bool) -> Bool {
+    private func erase(_ removal: inout Removal, in folder: URL) -> Bool {
         var isAllGone = true
         var whole: [Removal.File] = []
         for (index, file) in removal.files.enumerated() {
             let url = folder.appendingPathComponent(file.place), bytes = FolderSize.bytes(of: url)
+            guard Self.exists(url) else { continue }
             do {
                 try mover.erase(url)
             } catch {
                 isAllGone = false
                 // Half of it is of no use where it was.
                 guard FolderSize.bytes(of: url) == bytes else { continue }
-                if hasApp, index == 0 { return false }
+                if index == 0, url.pathExtension == "app" { return false }
                 whole.append(file)
             }
         }
         removal.files = whole
-        removal.bytes = whole.reduce(0) { $0 + FolderSize.bytes(of: folder.appendingPathComponent($1.place)) }
         return isAllGone
     }
 
@@ -202,13 +226,9 @@ public struct Remover: Sendable {
             log.forget(removal.id)
             return outcome
         }
-        // The rest goes to the Trash again, and can be tried again.
         var removal = removal
         removal.files = rest
-        removal.bytes = rest.reduce(0) { $0 + FolderSize.bytes(of: folder.appendingPathComponent($1.place)) }
-        if let place = try? mover.trash(folder) { removal.folder = place.path }
-        try? log.save(removal)
-        clear(folder)
+        backToTrash(removal, from: folder)
         return outcome
     }
 

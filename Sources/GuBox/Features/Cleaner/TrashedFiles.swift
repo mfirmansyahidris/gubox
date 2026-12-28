@@ -34,23 +34,20 @@ final class TrashedFiles {
         removals = remover.removals()
     }
 
-    func remove(_ items: [CleanItem], app: URL? = nil, name: String, forGood: Bool = false, saysWhatStayed: Bool = false) async -> Remover.Outcome {
+    func remove(_ items: [CleanItem], app: URL? = nil, name: String, saysWhatStayed: Bool = false) async -> Remover.Outcome {
         isWorking = true
         let remover = remover, running = Cleaner.running, folder = L10n.Cleaner.folder(name)
         let outcome = await Task.detached(priority: .userInitiated) {
-            remover.remove(items, app: app, name: name, folderName: folder, running: running, forGood: forGood)
+            remover.remove(items, app: app, name: name, folderName: folder, running: running)
         }.value
         isWorking = false
         refresh()
-        let notDone = forGood ? L10n.Cleaner.notDeleted(name) : L10n.Cleaner.notMoved(name)
         if let error = outcome.error {
-            show(error, title: notDone)
-        } else if saysWhatStayed, outcome.removal == nil, !outcome.isErased {
-            show(.failed, title: notDone)
-        } else if forGood, !outcome.isErased {
-            problem = Problem(title: L10n.Cleaner.deletedInPart(name), detail: L10n.Cleaner.deletedInPartDetail, settings: "Privacy_AppBundles")
+            show(error, title: L10n.Cleaner.notMoved(name))
+        } else if saysWhatStayed, outcome.removal == nil {
+            show(.failed, title: L10n.Cleaner.notMoved(name))
         } else if saysWhatStayed, !outcome.failed.isEmpty {
-            problem = Problem(title: L10n.Cleaner.movedInPart(name), detail: forGood ? L10n.Cleaner.restDeleted : L10n.Cleaner.movedInPartDetail)
+            problem = Problem(title: L10n.Cleaner.movedInPart(name), detail: L10n.Cleaner.movedInPartDetail)
         }
         return outcome
     }
@@ -69,7 +66,18 @@ final class TrashedFiles {
         }
     }
 
-    /// From the Trash, for good.
+    /// What guBOX put in the Trash, for good.
+    func erase(_ removal: Removal) async {
+        guard !isWorking else { return }
+        isWorking = true
+        let remover = remover
+        let error = await Task.detached(priority: .userInitiated) { remover.erase(removal) }.value
+        isWorking = false
+        refresh()
+        if error == .failed { showStayed(removal.name) } else if let error { show(error, title: L10n.Cleaner.notDeleted(removal.name)) }
+    }
+
+    /// Anything in the Trash, for good.
     func erase(_ items: [TrashItem]) async {
         isWorking = true
         let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleURL?.path)
@@ -78,10 +86,11 @@ final class TrashedFiles {
         }.value
         isWorking = false
         refresh()
-        if !stayed.isEmpty {
-            problem = Problem(title: L10n.Cleaner.notDeleted(stayed.count == 1 ? stayed[0] : L10n.Cleaner.itemCount(stayed.count)),
-                              detail: L10n.Cleaner.trashStays, settings: "Privacy_AppBundles")
-        }
+        if !stayed.isEmpty { showStayed(stayed.count == 1 ? stayed[0] : L10n.Cleaner.itemCount(stayed.count)) }
+    }
+
+    private func showStayed(_ name: String) {
+        problem = Problem(title: L10n.Cleaner.notDeleted(name), detail: L10n.Cleaner.trashStays, settings: "Privacy_AppBundles")
     }
 
     private func show(_ error: MoveError, title: String) {

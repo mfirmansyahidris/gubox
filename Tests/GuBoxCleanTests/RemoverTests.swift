@@ -46,8 +46,8 @@ private struct TestMover: FileMover {
                   bytes: 16_384, owners: ["com.acme.app"])
     }
 
-    private func remove(_ remover: Remover, running: Set<String> = [], forGood: Bool = false) -> Remover.Outcome {
-        remover.remove([item], app: home.url.appendingPathComponent("Apps/Acme.app"), name: "Acme", folderName: "Acme, removed by guBOX", running: running, forGood: forGood)
+    private func remove(_ remover: Remover, running: Set<String> = []) -> Remover.Outcome {
+        remover.remove([item], app: home.url.appendingPathComponent("Apps/Acme.app"), name: "Acme", folderName: "Acme, removed by guBOX", running: running)
     }
 
     @Test func putsEverythingInOneNamedFolder() throws {
@@ -82,35 +82,45 @@ private struct TestMover: FileMover {
         #expect(remover().restore(rest) == .init() && home.has("Library/Caches/com.acme.App/a"))
     }
 
-    @Test func deletesForGood() throws {
+    @Test func deletesForGoodFromTheTrash() throws {
         // Links in the app lead to what is not its own.
         try FileManager.default.createSymbolicLink(at: home.url.appendingPathComponent("Apps/Acme.app/Contents/link"),
                                                    withDestinationURL: home.url.appendingPathComponent("Library/Caches/other"))
-        #expect(remove(remover(), forGood: true) == .init(isErased: true))
-        #expect(!home.has("Apps/Acme.app") && !home.has("Library/Caches/com.acme.App") && !home.has("Library/HTTPStorages/com.acme.App"))
-        #expect(home.has("Library/Caches/other/a"))
-        #expect(!home.has("Trash") && !home.has("Store/Removing") && remover().removals().isEmpty)
+        let removal = try #require(remove(remover()).removal)
+        try home.add("Trash/Something else/a")
+        #expect(remover().erase(removal) == nil)
+        #expect(!home.has("Trash/Acme, removed by guBOX") && !home.has("Apps/Acme.app") && !home.has("Library/Caches/com.acme.App"))
+        #expect(home.has("Trash/Something else/a") && home.has("Library/Caches/other/a"))
+        #expect(!home.has("Store/Removing") && remover().removals().isEmpty)
     }
 
-    @Test func putsAnAppThatCannotBeDeletedInTheTrash() throws {
-        let outcome = remove(remover(keeping: { $0.pathExtension == "app" }), forGood: true)
-        #expect(!outcome.isErased && outcome.removal?.files.count == 3)
-        #expect(home.has("Trash/Acme, removed by guBOX/Apps/Acme.app/Contents/a"))
+    @Test func keepsAnAppThatCannotBeDeletedInTheTrash() throws {
+        let removal = try #require(remove(remover()).removal)
+        #expect(remover(keeping: { $0.pathExtension == "app" }).erase(removal) == .failed)
+        #expect(home.has("Trash/Acme, removed by guBOX/Apps/Acme.app/Contents/a") && !home.has("Store/Removing"))
         // With all its files, so it can be put back as it was.
         #expect(remover().restore(try #require(remover().removals().first)) == .init())
         #expect(home.has("Apps/Acme.app/Contents/a") && home.has("Library/Caches/com.acme.App/a") && home.has("Library/HTTPStorages/com.acme.App/a"))
     }
 
-    @Test func putsFilesThatCannotBeDeletedInTheTrash() throws {
-        let outcome = remove(remover(keeping: { $0.path.contains("Caches") }), forGood: true)
-        #expect(!outcome.isErased && outcome.removal?.files.count == 1)
+    @Test func keepsFilesThatCannotBeDeletedInTheTrash() throws {
+        let removal = try #require(remove(remover()).removal)
+        #expect(remover(keeping: { $0.path.contains("Caches") }).erase(removal) == .failed)
         #expect(home.has("Trash/Acme, removed by guBOX/Library/Caches/com.acme.App/a") && !home.has("Trash/Acme, removed by guBOX/Apps/Acme.app"))
-        #expect(!home.has("Apps/Acme.app") && !home.has("Store/Removing"))
+        #expect(remover().removals().map(\.files.count) == [1] && !home.has("Store/Removing"))
     }
 
-    @Test func deletesNothingWhenTheAppStays() throws {
-        #expect(remove(remover { $0.pathExtension == "app" }, forGood: true) == .init(error: .cancelled))
-        #expect(home.has("Apps/Acme.app/Contents/a") && home.has("Library/Caches/com.acme.App/a"))
+    @Test func deletesNothingThatFinderKeeps() throws {
+        let removal = try #require(remove(remover()).removal)
+        #expect(remover { $0.path.contains("/Trash/") }.erase(removal) == .cancelled)
+        #expect(home.has("Trash/Acme, removed by guBOX/Apps/Acme.app/Contents/a") && remover().removals().count == 1)
+    }
+
+    @Test func leavesWhatSomeoneAddedToTheFolder() throws {
+        let removal = try #require(remove(remover()).removal)
+        try home.add("Trash/Acme, removed by guBOX/mine")
+        #expect(remover().erase(removal) == nil)
+        #expect(home.has("Trash/Acme, removed by guBOX/mine") && !home.has("Trash/Acme, removed by guBOX/Apps/Acme.app") && !home.has("Store/Removing"))
     }
 
     @Test func movesNothingWhenTheAppStays() throws {

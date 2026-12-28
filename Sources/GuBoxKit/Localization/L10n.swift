@@ -789,12 +789,8 @@ public enum L10n {
 
         public static var delete: String { tr("cleaner.delete") }
         public static func deleteTitle(_ name: String) -> String { tr("cleaner.delete.title", name) }
-        public static func deleteDetail(_ size: String) -> String { tr("cleaner.delete.detail", size) }
         public static var deleteConfirm: String { tr("cleaner.delete.confirm") }
         public static func notDeleted(_ name: String) -> String { tr("cleaner.notDeleted", name) }
-        public static func deletedInPart(_ name: String) -> String { tr("cleaner.deletedInPart", name) }
-        public static var deletedInPartDetail: String { tr("cleaner.deletedInPart.detail") }
-        public static var restDeleted: String { tr("cleaner.restDeleted") }
 
         /// "23 items, 9.4 GB"
         public static func items(_ count: Int, _ size: String) -> String { tr("cleaner.files", itemCount(count), size) }
@@ -811,7 +807,7 @@ public enum L10n {
         public static func trashOnlyOne(_ time: String) -> String { tr("cleaner.trash.onlyOne", time) }
         public static func trashOther(_ time: String) -> String { tr("cleaner.trash.other", time) }
         public static var trashRest: String { tr("cleaner.trash.rest") }
-        public static func trashDelete(_ count: Int) -> String { tr("cleaner.trash.delete", itemCount(count)) }
+        public static func trashDelete(_ name: String) -> String { tr("cleaner.trash.delete", name) }
         public static func trashDeleteDetail(_ size: String) -> String { tr("cleaner.trash.delete.detail", size) }
         public static var trashStays: String { tr("cleaner.trash.stays") }
         public static var trashEmpty: String { tr("cleaner.trash.empty") }

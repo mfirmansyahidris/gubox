@@ -78,9 +78,10 @@ struct CleanerView: View {
     }
 }
 
-/// What guBOX moved to the Trash, until the Trash is emptied.
+/// What guBOX moved to the Trash, until the Trash is emptied: back where it was, or gone for good.
 struct TrashedCard: View {
     @Environment(Cleaner.self) private var cleaner
+    @State private var asked: Removal?
 
     var body: some View {
         CardContainer(minHeight: 0) {
@@ -98,12 +99,20 @@ struct TrashedCard: View {
                         Text(Formatters.storage(removal.bytes))
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
-                        Button(L10n.Cleaner.restore) { Task { await cleaner.restore(removal) } }
-                            .accessibilityLabel(L10n.Cleaner.restoreName(removal.name))
-                            .disabled(cleaner.trash.isWorking || cleaner.isBusy)
+                        Group {
+                            Button(L10n.Cleaner.restore) { Task { await cleaner.restore(removal) } }
+                                .accessibilityLabel(L10n.Cleaner.restoreName(removal.name))
+                            Button(L10n.Cleaner.delete) { asked = removal }
+                                .accessibilityLabel(L10n.Cleaner.trashDelete(removal.name))
+                        }
+                        .disabled(cleaner.trash.isWorking || cleaner.isBusy)
                     }
                 }
             }
         }
+        .alert(L10n.Cleaner.deleteTitle(asked?.name ?? ""), isPresented: Binding(get: { asked != nil }, set: { if !$0 { asked = nil } }), presenting: asked) { removal in
+            Button(L10n.Cleaner.deleteConfirm, role: .destructive) { Task { await cleaner.erase(removal) } }
+            Button(L10n.Removal.cancel, role: .cancel) {}
+        } message: { Text(L10n.Cleaner.trashDeleteDetail(Formatters.storage($0.bytes))) }
     }
 }

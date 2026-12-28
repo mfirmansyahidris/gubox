@@ -62,7 +62,7 @@ struct TrashReviewView: View {
                 .foregroundStyle(.secondary)
             Spacer()
             if cleaner.trash.isWorking { ProgressView().controlSize(.small) }
-            Button(items.isEmpty ? L10n.Cleaner.nothingSelected : L10n.Cleaner.trashDelete(items.count)) { asksToDelete = true }
+            Button(items.isEmpty ? L10n.Cleaner.nothingSelected : L10n.Cleaner.trashDelete(L10n.Cleaner.itemCount(items.count))) { asksToDelete = true }
                 .buttonStyle(.borderedProminent)
                 .disabled(items.isEmpty || cleaner.isBusy || cleaner.trash.isWorking)
         }

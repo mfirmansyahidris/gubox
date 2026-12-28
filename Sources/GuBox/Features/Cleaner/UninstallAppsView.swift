@@ -52,7 +52,6 @@ private struct AppRow: View {
     let isRunning: Bool
     let toggle: () -> Void
     @Environment(Cleaner.self) private var cleaner
-    @State private var asksToDelete = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -108,22 +107,12 @@ private struct AppRow: View {
                 Spacer()
                 if cleaner.appPhase == .removing(id: app.app.id) { ProgressView().controlSize(.small) }
                 if !app.hasSystemParts {
-                    Group {
-                        // guBOX may not delete what belongs to macOS or another user.
-                        if !app.mayNeedPassword {
-                            Button(L10n.Cleaner.delete) { asksToDelete = true }
-                        }
-                        Button(L10n.Cleaner.move(app.name)) { Task { await cleaner.uninstall(app) } }
-                            .buttonStyle(.borderedProminent)
-                    }
-                    .disabled(isRunning || cleaner.appPhase != .ready || cleaner.trash.isWorking || cleaner.isBusy)
+                    Button(L10n.Cleaner.move(app.name)) { Task { await cleaner.uninstall(app) } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isRunning || cleaner.appPhase != .ready || cleaner.trash.isWorking || cleaner.isBusy)
                 }
             }
             .padding(.top, 5)
-            .alert(L10n.Cleaner.deleteTitle(app.name), isPresented: $asksToDelete) {
-                Button(L10n.Cleaner.deleteConfirm, role: .destructive) { Task { await cleaner.uninstall(app, forGood: true) } }
-                Button(L10n.Removal.cancel, role: .cancel) {}
-            } message: { Text(L10n.Cleaner.deleteDetail(Formatters.storage(app.bytes))) }
         }
         .font(.callout)
         .foregroundStyle(.secondary)
