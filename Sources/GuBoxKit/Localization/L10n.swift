@@ -182,7 +182,7 @@ public enum L10n {
         public static var start: String { tr("recorder.start") }
         public static var areaHint: String { tr("recorder.area.hint") }
         public static var windowHint: String { tr("recorder.window.hint") }
-        public static func pickWindow(_ app: String) -> String { tr("recorder.window.pick", app) }
+        public static var noWindows: String { tr("recorder.window.none") }
         public static var stop: String { tr("recorder.stop") }
         public static var permission: String { tr("recorder.permission") }
         public static var allow: String { tr("recorder.allow") }

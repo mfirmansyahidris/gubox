@@ -41,14 +41,23 @@ enum RecordTarget {
 /// A window that can be recorded.
 struct PickableWindow: Equatable {
     let id: CGWindowID
+    let owner: pid_t
     let app: String
+    let title: String
     /// In points from the top left corner of the main screen.
     let frame: CGRect
 
-    /// The windows on the screen, the front one first. This needs no permission.
+    /// "Safari: guBOX", or the app alone when the window has no name of its own.
+    var name: String { title.isEmpty || title == app ? app : "\(app): \(title)" }
+
+    /// The windows on the screen, the front one first, those behind others too. macOS gives
+    /// their titles only with the Screen Recording permission.
     static func onScreen() -> [PickableWindow] {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-        return (list as? [[String: Any]] ?? []).compactMap(PickableWindow.init)
+        return (list as? [[String: Any]] ?? []).compactMap(PickableWindow.init).filter {
+            // Not those of services without a window to see.
+            NSRunningApplication(processIdentifier: $0.owner).map { $0.activationPolicy != .prohibited } ?? false
+        }
     }
 
     /// Nil for what isn't an app's window (the Dock, menus, the notch) and for tiny ones.
@@ -56,11 +65,27 @@ struct PickableWindow: Equatable {
         guard info[kCGWindowLayer as String] as? Int == 0,
               (info[kCGWindowAlpha as String] as? Double ?? 1) > 0,
               let id = info[kCGWindowNumber as String] as? NSNumber,
+              let owner = info[kCGWindowOwnerPID as String] as? NSNumber,
               let bounds = info[kCGWindowBounds as String] as? NSDictionary,
               let frame = CGRect(dictionaryRepresentation: bounds),
               min(frame.width, frame.height) >= RecordTarget.smallest else { return nil }
         self.id = id.uint32Value
+        self.owner = owner.int32Value
         self.frame = frame
         app = info[kCGWindowOwnerName as String] as? String ?? ""
+        title = info[kCGWindowName as String] as? String ?? ""
+    }
+
+    /// The windows for each screen: those mostly on it.
+    static func split(_ windows: [PickableWindow], over screens: [CGRect]) -> [[PickableWindow]] {
+        var shares = screens.map { _ in [PickableWindow]() }
+        for window in windows {
+            let parts = screens.map { screen in
+                let part = screen.intersection(window.frame)
+                return part.isNull ? 0 : part.width * part.height
+            }
+            if let most = parts.indices.max(by: { parts[$0] < parts[$1] }), parts[most] > 0 { shares[most].append(window) }
+        }
+        return shares
     }
 }
