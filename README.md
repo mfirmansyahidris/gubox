@@ -180,8 +180,10 @@ The terminal tab is the terminal alone.
   last minute (adjustable), with an alert when it ends. Clock's own alarms and timers can't be
   read by other apps.
 - **Record screen**: records the entire screen, a window or an area you drag, as a smaller
-  file or in the best quality (HEVC, without sound). The time shows beside the notch, a
-  click there stops it, and the file goes to the file shelf. Needs Screen Recording.
+  file or in the best quality (HEVC). Mac audio and Microphone are off until you turn them
+  on, one or both; with a window, Mac audio is only what its app plays. The time shows
+  beside the notch, a click there stops it, and the file goes to the file shelf. Needs
+  Screen Recording, and Microphone for your voice.
 - **Present**: draw on the screen (pen, highlighter, arrow, box), highlight the pointer,
   dim all but a spotlight, or zoom in. The tools sit beside the camera; click the chosen
   one again to work in the app below. Esc clears the ink, then turns the

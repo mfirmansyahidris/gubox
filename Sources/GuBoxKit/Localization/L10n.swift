@@ -176,6 +176,8 @@ public enum L10n {
         public static var window: String { tr("recorder.window") }
         public static var screen: String { tr("recorder.screen") }
         public static var quality: String { tr("recorder.quality") }
+        public static var macSound: String { tr("recorder.macSound") }
+        public static var microphone: String { tr("recorder.microphone") }
         public static var small: String { tr("recorder.small") }
         public static var high: String { tr("recorder.high") }
         public static var howTo: String { tr("recorder.howTo") }

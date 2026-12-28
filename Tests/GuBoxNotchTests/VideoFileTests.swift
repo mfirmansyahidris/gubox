@@ -61,6 +61,48 @@ struct VideoFileTests {
         #expect(try await brightness(of: asset, at: 11) > 0.6)
     }
 
+    /// The screen stays the same for 20 s while the Mac plays a sound: all of it is there.
+    @Test func soundGoesOnWhileTheScreenStaysTheSame() async throws {
+        let url = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = try VideoFile(url: url, width: Self.size.width, height: Self.size.height, quality: .small, sound: RecordSound(mac: true, microphone: true))
+        let picture = try picture(200, at: 100)
+        file.queue.sync { file.append(picture) }
+        // Quiet, but loud from 15 s on.
+        for index in 0..<200 {
+            let level: Float = index >= 150 ? 0.4 : 0.01
+            // Never still, or there is nothing to hear.
+            let mac = try soundPiece([level, level], count: 4800), voice = try soundPiece([level], count: 4800)
+            let time = CMTime(value: CMTimeValue(1000 + index), timescale: 10)
+            file.queue.sync {
+                file.hear(mac, at: time, from: .mac)
+                file.hear(voice, at: time, from: .microphone)
+            }
+            // Faster than real, but not all at once.
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await file.finish(at: CMTime(value: 120, timescale: 1)))
+
+        let asset = AVURLAsset(url: url)
+        #expect(abs(try await asset.load(.duration).seconds - 20) < 0.1)
+        #expect(try await asset.loadTracks(withMediaType: .audio).count == 1)
+        #expect(try await brightness(of: asset, at: 19) > 0.6)
+        let track = try #require(try await asset.loadTracks(withMediaType: .audio).first)
+        #expect(abs(try await track.load(.timeRange).duration.seconds - 20) < 0.1)
+        let audio = try AVAudioFile(forReading: url)
+        #expect(audio.fileFormat.channelCount == 2 && abs(Double(audio.length) / 48_000 - 20) < 0.1)
+        #expect(try peak(of: audio, at: 5) < 0.1)
+        #expect(try peak(of: audio, at: 15) > 0.3)
+    }
+
+    /// The loudest sample in the half second round `time`.
+    private func peak(of audio: AVAudioFile, at time: Double) throws -> Float {
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: audio.processingFormat, frameCapacity: 24_000))
+        audio.framePosition = AVAudioFramePosition((time - 0.25) * 48_000)
+        try audio.read(into: buffer, frameCount: 24_000)
+        return (0..<Int(buffer.frameLength)).map { abs(buffer.floatChannelData![0][$0]) }.max() ?? 0
+    }
+
     /// The smallest and the narrowest area that can be picked, on a screen with 1 pixel a point.
     @Test(arguments: [(64, 64), (64, 1400), (3000, 64)])
     func smallAreasCanBeRecorded(_ size: (width: Int, height: Int)) async throws {

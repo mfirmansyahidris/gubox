@@ -25,8 +25,15 @@ final class VideoFile: NSObject, @unchecked Sendable {
     private var waiting: CMSampleBuffer?
     private var last = CMTime.invalid
 
-    init(url: URL, width: Int, height: Int, quality: RecordQuality) throws {
+    private let sound: RecordSound
+    private var soundInput: AVAssetWriterInput?
+    /// From the first picture on.
+    private var mixer: SoundMixer?
+    private var soundWaiting: [CMSampleBuffer] = []
+
+    init(url: URL, width: Int, height: Int, quality: RecordQuality, sound: RecordSound = RecordSound()) throws {
         self.url = url
+        self.sound = sound
         writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
         // Cut short, by a crash or a power cut, it still plays up to here.
         writer.movieFragmentInterval = CMTime(value: 5, timescale: 1)
@@ -48,6 +55,14 @@ final class VideoFile: NSObject, @unchecked Sendable {
         input.expectsMediaDataInRealTime = true
         super.init()
         writer.add(input)
+        if sound.isOn {
+            let soundInput = AVAssetWriterInput(mediaType: .audio, outputSettings: [
+                AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: SoundMixer.rate, AVNumberOfChannelsKey: 2, AVEncoderBitRateKey: 128_000
+            ])
+            soundInput.expectsMediaDataInRealTime = true
+            writer.add(soundInput)
+            self.soundInput = soundInput
+        }
     }
 
     func append(_ picture: CMSampleBuffer) {
@@ -61,6 +76,7 @@ final class VideoFile: NSObject, @unchecked Sendable {
         if writer.status == .unknown {
             guard writer.startWriting() else { return }
             writer.startSession(atSourceTime: time)
+            mixer = SoundMixer(from: time, for: sound)
         }
         guard writer.status == .writing else { return }
         guard input.isReadyForMoreMediaData else {
@@ -70,6 +86,21 @@ final class VideoFile: NSObject, @unchecked Sendable {
         waiting = nil
         guard !last.isValid || time > last else { return }
         if input.append(picture) { last = time }
+    }
+
+    /// A piece of sound, heard at `time`. What comes before the first picture is left out.
+    func hear(_ piece: CMSampleBuffer, at time: CMTime, from source: SoundMixer.Source) {
+        guard let mixer else { return }
+        mixer.add(piece, at: time, from: source)
+        if let mixed = mixer.take() { soundWaiting.append(mixed) }
+        flushSound()
+    }
+
+    private func flushSound() {
+        while let next = soundWaiting.first, let soundInput, soundInput.isReadyForMoreMediaData, writer.status == .writing {
+            soundInput.append(next)
+            soundWaiting.removeFirst()
+        }
     }
 
     /// Ends the file at `end`, as nothing arrives while the screen stays the same. False
@@ -84,7 +115,10 @@ final class VideoFile: NSObject, @unchecked Sendable {
                     done.resume(returning: false)
                     return
                 }
+                if let rest = mixer?.take(until: end) { soundWaiting.append(rest) }
+                flushSound()
                 input.markAsFinished()
+                soundInput?.markAsFinished()
                 writer.endSession(atSourceTime: max(end, last + CMTime(value: 1, timescale: 30)))
                 writer.finishWriting { [self] in done.resume(returning: writer.status == .completed) }
             }
@@ -94,7 +128,11 @@ final class VideoFile: NSObject, @unchecked Sendable {
 
 extension VideoFile: SCStreamOutput {
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
-        // No picture when nothing changed.
-        if sampleBuffer.imageBuffer != nil { append(sampleBuffer) }
+        if type == .audio {
+            hear(sampleBuffer, at: sampleBuffer.presentationTimeStamp, from: .mac)
+        } else if sampleBuffer.imageBuffer != nil {
+            // No picture when nothing changed.
+            append(sampleBuffer)
+        }
     }
 }

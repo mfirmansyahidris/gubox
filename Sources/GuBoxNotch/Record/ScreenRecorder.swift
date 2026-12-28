@@ -18,6 +18,7 @@ final class ScreenRecorder: NSObject {
 
     private var stream: SCStream?
     private var file: VideoFile?
+    private var microphone: Microphone?
     /// Asked to end, and doing so.
     private var isEnding = false, isFinishing = false
     /// Keeps the display on: without it a recording of something being watched would end.
@@ -29,7 +30,7 @@ final class ScreenRecorder: NSObject {
         ShelfContent.folder.deletingLastPathComponent().appendingPathComponent("Recording", isDirectory: true)
     }
 
-    func start(_ target: RecordTarget, quality: RecordQuality) {
+    func start(_ target: RecordTarget, quality: RecordQuality, sound: RecordSound) {
         guard !isOn else { return }
         isOn = true
         (isEnding, isFinishing) = (false, false)
@@ -38,7 +39,7 @@ final class ScreenRecorder: NSObject {
         onChange?()
         Task {
             do {
-                try await begin(target, quality: quality)
+                try await begin(target, quality: quality, sound: sound)
                 if isEnding { await finish() } else { startedAt = Date(); onChange?() }
             } catch {
                 await finish()
@@ -76,7 +77,7 @@ final class ScreenRecorder: NSObject {
         return filter
     }
 
-    private func begin(_ target: RecordTarget, quality: RecordQuality) async throws {
+    private func begin(_ target: RecordTarget, quality: RecordQuality, sound: RecordSound) async throws {
         let setup = SCStreamConfiguration()
         let filter = try await source(of: target, in: setup)
         setup.minimumFrameInterval = CMTime(value: 1, timescale: 30)
@@ -85,12 +86,21 @@ final class ScreenRecorder: NSObject {
         setup.colorSpaceName = CGColorSpace.itur_709
         setup.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
         setup.queueDepth = 5
+        // Of a window: only what its app plays.
+        setup.capturesAudio = sound.mac
+        setup.sampleRate = SoundMixer.rate
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let file = try VideoFile(url: Self.folder.appendingPathComponent(Self.name(at: Date())),
-                                 width: setup.width, height: setup.height, quality: quality)
+                                 width: setup.width, height: setup.height, quality: quality, sound: sound)
         self.file = file
+        if sound.microphone {
+            let microphone = try Microphone(on: file.queue) { [weak file] in file?.hear($0, at: $1, from: .microphone) }
+            self.microphone = microphone
+            await microphone.start()
+        }
         let stream = SCStream(filter: filter, configuration: setup, delegate: self)
         try stream.addStreamOutput(file, type: .screen, sampleHandlerQueue: file.queue)
+        if sound.mac { try stream.addStreamOutput(file, type: .audio, sampleHandlerQueue: file.queue) }
         try await stream.startCapture()
         self.stream = stream
     }
@@ -109,6 +119,8 @@ final class ScreenRecorder: NSObject {
         let end = CMClockGetTime(CMClockGetHostTimeClock())
         if let stream { try? await stream.stopCapture() }
         stream = nil
+        await microphone?.stop()
+        microphone = nil
         var finished: URL?
         if let file, await file.finish(at: end) { finished = Self.moveToShelf(file.url) }
         file = nil

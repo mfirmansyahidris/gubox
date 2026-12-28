@@ -38,6 +38,8 @@
 	<string>guBOX Notch's Now playing tab shows and controls what Music or Spotify is playing. Cleaner asks Finder to move apps to the Trash and back.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>guBOX Notch's Mirror shows your camera, only while it is open.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>guBOX Notch's Record screen adds your voice to a recording, only while it records with Microphone on.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>guBOX Notch's Screenshots tab shows your latest screenshots. Cleaner looks for large and duplicate files.</string>
 	<key>NSDocumentsFolderUsageDescription</key>

@@ -112,9 +112,9 @@ final class IslandController: NSObject, NSWindowDelegate {
             // Otherwise the recorder's controls offer it.
             if self?.isInUse == false { GuBoxProcess.reopen() }
         }
-        ActionControls.onRecord = { [weak self] source, quality in
+        ActionControls.onRecord = { [weak self] source, quality, sound in
             guard let self, self.isOpen else { return }
-            self.recordsNext = (source, quality)
+            self.recordsNext = (source, quality, sound)
             self.close()
         }
         actions.recorder.onChange = { [weak self] in self?.actions.recorderChanged() }
@@ -463,16 +463,16 @@ final class IslandController: NSObject, NSWindowDelegate {
     // MARK: Recording the screen
 
     /// A recording was started: it begins once the panel has closed, so it is not in it.
-    private var recordsNext: (source: RecordSource, quality: RecordQuality)?
+    private var recordsNext: (source: RecordSource, quality: RecordQuality, sound: RecordSound)?
     private let recordPicker = RecordPicker()
     /// Called when a recording has ended while guBOX Notch is quitting.
     private var afterRecording: (() -> Void)?
 
-    private func startRecording(_ source: RecordSource, _ quality: RecordQuality) {
+    private func startRecording(_ source: RecordSource, _ quality: RecordQuality, _ sound: RecordSound) {
         if source == .screen {
-            if let screen = activeScreen { actions.recorder.start(.screen(screen), quality: quality) }
+            if let screen = activeScreen { actions.recorder.start(.screen(screen), quality: quality, sound: sound) }
         } else {
-            recordPicker.start(source) { [weak self] target in self?.actions.recorder.start(target, quality: quality) }
+            recordPicker.start(source) { [weak self] target in self?.actions.recorder.start(target, quality: quality, sound: sound) }
         }
     }
 
@@ -744,7 +744,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         panel?.orderOut(nil)
         if let next = recordsNext {
             recordsNext = nil
-            startRecording(next.source, next.quality)
+            startRecording(next.source, next.quality, next.sound)
         }
         fadeShape(to: 1, duration: 0)
         if let selectedTab { contents[selectedTab]?.didHide() }

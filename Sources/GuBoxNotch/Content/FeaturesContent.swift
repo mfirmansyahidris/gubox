@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import GuBoxCore
 import GuBoxKit
 
@@ -289,12 +290,27 @@ final class ActionControls {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.sourceKey) }
     }
     private static let sourceKey = "island.recorder.source"
+    /// Both off until picked. The microphone only counts while macOS allows it.
+    private var recordSound: RecordSound {
+        get {
+            RecordSound(mac: UserDefaults.standard.bool(forKey: Self.macSoundKey),
+                        microphone: UserDefaults.standard.bool(forKey: Self.microphoneKey) && Microphone.isAllowed)
+        }
+        set {
+            UserDefaults.standard.set(newValue.mac, forKey: Self.macSoundKey)
+            UserDefaults.standard.set(newValue.microphone, forKey: Self.microphoneKey)
+        }
+    }
+    private static let macSoundKey = "island.recorder.macSound"
+    private static let microphoneKey = "island.recorder.microphone"
     /// The height the recorder's choices need, more than one row of buttons has.
     static let recorderHeight: CGFloat = 172
     /// What the keyboard's controls were built for: it unlocks by itself.
     private var keyboardShown = (locked: false, failed: false)
     /// What the recorder's controls were built for: macOS can end a recording too.
     private var recordingShown = false
+    private weak var macSoundTile: ChoiceTile?
+    private weak var microphoneTile: ChoiceTile?
     private var bigTime: NSTextField?
     private var lidSwitch: NSSwitch?
     /// Redraws the stopwatch's milliseconds while it runs and shows.
@@ -316,7 +332,7 @@ final class ActionControls {
     /// Closes the panel and starts the presentation tools.
     static var onPresent: (() -> Void)?
     /// Closes the panel, and starts recording or choosing what to record.
-    static var onRecord: ((RecordSource, RecordQuality) -> Void)?
+    static var onRecord: ((RecordSource, RecordQuality, RecordSound) -> Void)?
 
     static func openClock() {
         if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.clock") {
@@ -579,7 +595,7 @@ final class ActionControls {
         }
     }
 
-    /// What to record and how well, side by side, over the button that starts.
+    /// What to record and how well, side by side, over the sound and the button that starts.
     private func buildRecordChoices() {
         let sources = RecordSource.allCases, qualities = RecordQuality.allCases
         let room = stack.superview?.bounds.size ?? .zero
@@ -599,14 +615,50 @@ final class ActionControls {
         choices.spacing = 12
         NSLayoutConstraint.activate([line.widthAnchor.constraint(equalToConstant: 1),
                                      line.heightAnchor.constraint(equalTo: choices.heightAnchor)])
+        let macSound = ChoiceTile(title: L10n.Recorder.macSound, symbol: "speaker.wave.2") { [weak self] in
+            self?.recordSound.mac.toggle()
+            self?.showSound()
+        }
+        let microphone = ChoiceTile(title: L10n.Recorder.microphone, symbol: "mic") { [weak self] in self?.pickMicrophone() }
+        (macSoundTile, microphoneTile) = (macSound, microphone)
+        let sounds = hstack([macSound, microphone])
+        sounds.spacing = 7
+        let bottom = NSStackView(views: [sounds, RecordButton { [weak self] in
+            guard let self else { return }
+            Self.onRecord?(self.recordSource, self.recordChoice, self.recordSound)
+        }])
+        bottom.distribution = .equalSpacing
         stack.spacing = 12
         stack.addArrangedSubview(choices)
-        stack.addArrangedSubview(RecordButton { [weak self] in
-            guard let self else { return }
-            Self.onRecord?(self.recordSource, self.recordChoice)
-        })
+        stack.addArrangedSubview(bottom)
+        bottom.widthAnchor.constraint(equalTo: choices.widthAnchor).isActive = true
         // Left out where the panel is at its lowest.
         if room.height == 0 || room.height >= Self.recorderHeight { stack.addArrangedSubview(note(L10n.Recorder.howTo)) }
+        showSound()
+    }
+
+    private func showSound() {
+        macSoundTile?.isChosen = recordSound.mac
+        microphoneTile?.isChosen = recordSound.microphone
+    }
+
+    /// The first time, macOS asks whether guBOX may listen; once refused, only its settings
+    /// can allow it.
+    private func pickMicrophone() {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized:
+            recordSound.microphone.toggle()
+            showSound()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { isAllowed in
+                DispatchQueue.main.async { [weak self] in
+                    self?.recordSound.microphone = isAllowed
+                    self?.showSound()
+                }
+            }
+        default:
+            IslandUI.openPrivacySettings("Privacy_Microphone")
+        }
     }
 
     /// Choices as buttons, under the name of what they choose.
@@ -792,35 +844,43 @@ final class ClosureSwitch: NSSwitch {
     @objc private func run() { handler(state == .on) }
 }
 
-/// A button with an icon over its text, one of a few to choose from: the chosen one is bright,
-/// in a coloured edge.
+/// A button with an icon over its text, or before it when no width is given: a chosen one is
+/// bright, in a coloured edge.
 final class ChoiceTile: ClosureButton {
     private let icon: NSImageView
     private let label: NSTextField
 
     var isChosen = false { didSet { paint() } }
 
-    init(title: String, symbol: String, width: CGFloat, handler: @escaping () -> Void) {
-        icon = IslandUI.symbol(symbol, size: 18, weight: .regular)
-        label = IslandUI.label(title, size: width < 90 ? 11 : 12)
+    init(title: String, symbol: String, width: CGFloat? = nil, handler: @escaping () -> Void) {
+        icon = IslandUI.symbol(symbol, size: width == nil ? 14 : 18, weight: .regular)
+        label = IslandUI.label(title, size: width ?? 90 < 90 ? 11 : 12)
         super.init(handler: handler)
         self.title = ""
         isBordered = false
         wantsLayer = true
         layer?.cornerRadius = 10
         layer?.borderColor = IslandUI.chosen.cgColor
-        setAccessibilityRole(.radioButton)
+        setAccessibilityRole(width == nil ? .checkBox : .radioButton)
         setAccessibilityLabel(title)
         translatesAutoresizingMaskIntoConstraints = false
         addSubview(icon)
         addSubview(label)
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: width),
+        NSLayoutConstraint.activate(width.map { [
+            widthAnchor.constraint(equalToConstant: $0),
             heightAnchor.constraint(equalToConstant: 58),
             icon.centerXAnchor.constraint(equalTo: centerXAnchor),
             icon.centerYAnchor.constraint(equalTo: topAnchor, constant: 21),
             label.centerXAnchor.constraint(equalTo: centerXAnchor),
             label.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8)
+        ] } ?? [
+            heightAnchor.constraint(equalToConstant: 32),
+            // The same place for the text, whatever the icon's width.
+            icon.centerXAnchor.constraint(equalTo: leadingAnchor, constant: 21),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 36),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            trailingAnchor.constraint(equalTo: label.trailingAnchor, constant: 13)
         ])
         paint()
     }
