@@ -796,6 +796,27 @@ public enum L10n {
         public static var deletedInPartDetail: String { tr("cleaner.deletedInPart.detail") }
         public static var restDeleted: String { tr("cleaner.restDeleted") }
 
+        /// "23 items, 9.4 GB"
+        public static func items(_ count: Int, _ size: String) -> String { tr("cleaner.files", itemCount(count), size) }
+        public static func itemCount(_ count: Int) -> String { count == 1 ? tr("cleaner.trash.item") : tr("cleaner.trash.items", count) }
+        public static var trashGo: String { tr("cleaner.trash.go") }
+        public static var trashLook: String { tr("cleaner.trash.look") }
+        public static func trashInstaller(_ app: String) -> String { tr("cleaner.trash.installer", app) }
+        public static func trashCopy(_ place: String) -> String { tr("cleaner.trash.copy", place) }
+        public static var trashInstalledApp: String { tr("cleaner.trash.installedApp") }
+        public static var trashUnfinished: String { tr("cleaner.trash.unfinished") }
+        public static var trashMadeAgain: String { tr("cleaner.trash.madeAgain") }
+        /// With a time such as "5 weeks ago".
+        public static func trashRemoved(_ time: String) -> String { tr("cleaner.trash.removed", time) }
+        public static func trashOnlyOne(_ time: String) -> String { tr("cleaner.trash.onlyOne", time) }
+        public static func trashOther(_ time: String) -> String { tr("cleaner.trash.other", time) }
+        public static var trashRest: String { tr("cleaner.trash.rest") }
+        public static func trashDelete(_ count: Int) -> String { tr("cleaner.trash.delete", itemCount(count)) }
+        public static func trashDeleteDetail(_ size: String) -> String { tr("cleaner.trash.delete.detail", size) }
+        public static var trashStays: String { tr("cleaner.trash.stays") }
+        public static var trashEmpty: String { tr("cleaner.trash.empty") }
+        public static var trashAccess: String { tr("cleaner.trash.access") }
+
         /// By the name of the group ("left") or kind ("login").
         public static func startupGroup(_ group: String) -> String { tr("cleaner.startup.group.\(group)") }
         public static func startupKind(_ kind: String) -> String { tr("cleaner.startup.kind.\(kind)") }

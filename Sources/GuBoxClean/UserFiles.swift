@@ -55,15 +55,15 @@ public struct UserFiles: Sendable {
     public init(home: URL) { self.home = home }
 
     /// The largest first. With `skipsProjects` also not the folders of code, where a file may
-    /// be there twice for a reason.
-    public func scan(in folders: [String]? = nil, atLeast minimum: Int64, skipsProjects: Bool = false, where isWanted: (String) -> Bool = { _ in true }) -> Found {
+    /// be there twice for a reason. `sizes` leaves out files of any other size.
+    public func scan(in folders: [String]? = nil, atLeast minimum: Int64, sizes: Set<Int64>? = nil, skipsProjects: Bool = false, where isWanted: (String) -> Bool = { _ in true }) -> Found {
         var found = Found()
         var links: Set<UInt64> = []
         for folder in folders ?? Self.folders {
             let url = home.appendingPathComponent(folder)
             guard Files.isPlain(url) else { continue }
             let isRead = walk(url, skipsProjects: skipsProjects) { path, name, info in
-                guard info.st_size >= minimum, info.st_flags & Self.isInCloud == 0, isWanted(name()) else { return }
+                guard info.st_size >= minimum, sizes?.contains(info.st_size) ?? true, info.st_flags & Self.isInCloud == 0, isWanted(name()) else { return }
                 // A second name of the same file takes no space.
                 guard info.st_nlink == 1 || links.insert(info.st_ino).inserted else { return }
                 found.files.append(UserFile(url: URL(fileURLWithPath: path()), info: info))
@@ -110,7 +110,7 @@ public struct UserFiles: Sendable {
         "xcodeproj", "xcworkspace", "xcassets", "sparsebundle", "pvm", "utm", "vmwarevm"
     ]
     /// Made again by a tool, or part of what it needs.
-    private static let builds: Set<String> = ["node_modules", "Pods", "DerivedData", "venv", "__pycache__"]
+    static let builds: Set<String> = ["node_modules", "Pods", "DerivedData", "venv", "__pycache__"]
     private static let projectBuilds: Set<String> = ["build", "dist", "target", "vendor"]
     private static let projectFiles = [
         ".git", ".hg", ".svn", "package.json", "Package.swift", "pubspec.yaml", "Cargo.toml", "go.mod", "pom.xml", "build.gradle",

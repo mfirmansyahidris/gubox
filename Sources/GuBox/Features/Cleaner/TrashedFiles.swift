@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import GuBoxClean
 import GuBoxKit
 import Observation
@@ -66,6 +66,21 @@ final class TrashedFiles {
             show(error, title: L10n.Cleaner.notRestored(removal.name))
         } else if !outcome.inTheWay.isEmpty {
             problem = Problem(title: L10n.Cleaner.restoredInPart(removal.name), detail: L10n.Cleaner.inTheWay(outcome.inTheWay))
+        }
+    }
+
+    /// From the Trash, for good.
+    func erase(_ items: [TrashItem]) async {
+        isWorking = true
+        let running = NSWorkspace.shared.runningApplications.compactMap(\.bundleURL?.path)
+        let stayed = await Task.detached(priority: .userInitiated) {
+            TrashReview.erase(items, in: FileManager.default.homeDirectoryForCurrentUser, running: running)
+        }.value
+        isWorking = false
+        refresh()
+        if !stayed.isEmpty {
+            problem = Problem(title: L10n.Cleaner.notDeleted(stayed.count == 1 ? stayed[0] : L10n.Cleaner.itemCount(stayed.count)),
+                              detail: L10n.Cleaner.trashStays, settings: "Privacy_AppBundles")
         }
     }
 

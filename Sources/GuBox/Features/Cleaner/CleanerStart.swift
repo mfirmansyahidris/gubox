@@ -3,15 +3,13 @@ import SwiftUI
 
 /// The Cleaner's first page: Clean up, ready to scan, and a card for each of the other tools.
 struct CleanerStart: View {
-    /// Room for the tools' cards in one row.
-    let isWide: Bool
     let open: (CleanTool) -> Void
     @Environment(Cleaner.self) private var cleaner
 
     var body: some View {
         VStack(spacing: Layout.gridSpacing) {
             CleanUpCard { open(.cleanUp) }
-            ForEach(isWide ? [CleanTool.cards.flatMap(\.self)] : CleanTool.cards, id: \.self) { row in
+            ForEach(CleanTool.cards, id: \.self) { row in
                 HStack(spacing: Layout.gridSpacing) {
                     ForEach(row, id: \.self) { tool in
                         ToolCard(tool: tool) { open(tool) }
@@ -36,7 +34,7 @@ private struct CleanUpCard: View {
         CardContainer(minHeight: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 12) {
-                    ToolIcon(tool: .cleanUp, size: 40)
+                    CleanerIcon(symbol: CleanTool.cleanUp.symbol, tint: CleanTool.cleanUp.tint, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(CleanTool.cleanUp.title).font(.headline)
                         Text(cleaner.phase == .start ? CleanTool.cleanUp.detail : cleaner.status)
@@ -93,7 +91,7 @@ private struct ToolCard: View {
         Button(action: open) {
             CardContainer(minHeight: 0) {
                 VStack(alignment: .leading, spacing: 2) {
-                    ToolIcon(tool: tool, size: 32).padding(.bottom, 8)
+                    CleanerIcon(symbol: tool.symbol, tint: tool.tint, size: 32).padding(.bottom, 8)
                     Text(tool.title).font(.headline)
                     Text(tool.detail)
                         .font(.callout)
@@ -112,16 +110,17 @@ private struct ToolCard: View {
     }
 }
 
-private struct ToolIcon: View {
-    let tool: CleanTool
+struct CleanerIcon: View {
+    let symbol: String
+    let tint: Color
     let size: CGFloat
 
     var body: some View {
-        Image(systemName: tool.symbol)
+        Image(systemName: symbol)
             .font(.system(size: size * 0.48))
-            .foregroundStyle(tool.tint)
+            .foregroundStyle(tint)
             .frame(width: size, height: size)
-            .background(tool.tint.opacity(0.14), in: RoundedRectangle(cornerRadius: size * 0.26))
+            .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: size * 0.26))
             .accessibilityHidden(true)
     }
 }

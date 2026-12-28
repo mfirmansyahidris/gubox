@@ -13,6 +13,7 @@ final class Cleaner {
     let largeFiles = LargeFiles()
     let duplicates = DuplicateFiles()
     let map = DiskMapModel()
+    let trashReview = TrashReviewModel()
     private(set) var phase: Phase = .start
     private(set) var groups: [CleanGroup] = []
     var selection = Set(CleanKind.allCases.filter(\.isSelectedAtFirst))
@@ -123,6 +124,16 @@ final class Cleaner {
         let items = check(files).filter(\.isUnchanged).map { CleanItem($0) }
         _ = await trash.remove(items, name: files.count == 1 ? files[0].name : L10n.Cleaner.fileCount(files.count), saysWhatStayed: true)
         map.forget()
+    }
+
+    // MARK: - The Trash
+
+    /// Deletes these for good.
+    func erase(_ items: [TrashItem]) async {
+        guard !isBusy, !trash.isWorking, !items.isEmpty else { return }
+        await trash.erase(items)
+        map.forget()
+        trashReview.reload()
     }
 
     // MARK: - Restore

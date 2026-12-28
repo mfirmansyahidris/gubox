@@ -12,21 +12,19 @@ struct CleanerView: View {
 
     var body: some View {
         @Bindable var trash = cleaner.trash
-        GeometryReader { window in
-            ScrollView {
-                if let tool {
-                    VStack(alignment: .leading, spacing: 14) {
-                        header(tool)
-                        if tool.movesFiles, !trash.removals.isEmpty { TrashedCard() }
-                        page(tool)
-                        if tool.readsLibrary, !hasAccess { access }
-                    }
-                    .padding(Layout.pagePadding)
-                    .frame(maxWidth: 640)
-                    .frame(maxWidth: .infinity)
-                } else {
-                    CleanerStart(isWide: window.size.width >= 860) { self.tool = $0 }
+        ScrollView {
+            if let tool {
+                VStack(alignment: .leading, spacing: 14) {
+                    header(tool)
+                    if tool.movesFiles, !trash.removals.isEmpty { TrashedCard() }
+                    page(tool)
+                    if tool.readsLibrary, !hasAccess { access }
                 }
+                .padding(Layout.pagePadding)
+                .frame(maxWidth: 640)
+                .frame(maxWidth: .infinity)
+            } else {
+                CleanerStart { self.tool = $0 }
             }
         }
         .navigationTitle(L10n.Section.cleaner)
@@ -63,6 +61,7 @@ struct CleanerView: View {
         case .largeFiles: LargeFilesView()
         case .duplicates: DuplicatesView()
         case .diskMap: DiskMapView()
+        case .trashReview: TrashReviewView(hasAccess: hasAccess)
         }
     }
 

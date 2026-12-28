@@ -147,7 +147,7 @@ extension InstalledApps {
         (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
     }
 
-    private static func info(of bundle: URL) -> [String: Any]? {
+    static func info(of bundle: URL) -> [String: Any]? {
         let candidates = ["Contents/Info.plist", "Info.plist"].map(bundle.appendingPathComponent)
         return candidates.lazy.compactMap { NSDictionary(contentsOf: $0) as? [String: Any] }.first
     }
