@@ -178,6 +178,8 @@ public enum L10n {
         public static var stop: String { tr("recorder.stop") }
         public static var permission: String { tr("recorder.permission") }
         public static var allow: String { tr("recorder.allow") }
+        public static var reopen: String { tr("recorder.reopen") }
+        public static var reopenDetail: String { tr("recorder.reopen.detail") }
         public static var failed: String { tr("recorder.failed") }
         public static var failedDetail: String { tr("recorder.failedDetail") }
     }

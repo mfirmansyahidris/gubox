@@ -563,16 +563,26 @@ final class ActionControls {
                 self?.recordChoice = choices[index]
             })
         }
-        let note = IslandUI.label(isAllowed ? L10n.Recorder.howTo : L10n.Recorder.permission, size: 11, color: IslandUI.secondary, lines: 2)
+        let wasAsked = ScreenAccess.wasAsked
+        let note = IslandUI.label(isAllowed ? L10n.Recorder.howTo : wasAsked ? L10n.Recorder.reopenDetail : L10n.Recorder.permission,
+                                  size: 11, color: IslandUI.secondary, lines: 2)
         note.alignment = .center
         note.preferredMaxLayoutWidth = 360
         stack.addArrangedSubview(note)
-        stack.addArrangedSubview(isAllowed
-            ? action(L10n.Recorder.start, color: .systemRed) { [weak self] in
+        if isAllowed {
+            stack.addArrangedSubview(action(L10n.Recorder.start, color: .systemRed) { [weak self] in
                 guard let self else { return }
                 Self.onRecord?(self.recordChoice)
-            }
-            : action(L10n.Recorder.allow) { ScreenAccess.ask() })
+            })
+        } else if wasAsked {
+            stack.addArrangedSubview(hstack([action(L10n.Recorder.reopen) { GuBoxProcess.reopen() },
+                                             action(L10n.Island.openSettings, color: IslandUI.secondary) { ScreenAccess.ask() }]))
+        } else {
+            stack.addArrangedSubview(action(L10n.Recorder.allow) { [weak self] in
+                ScreenAccess.ask()
+                self?.rebuild()
+            })
+        }
     }
 
     // MARK: Plain controls

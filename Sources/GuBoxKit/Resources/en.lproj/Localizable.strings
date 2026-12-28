@@ -643,7 +643,7 @@
 "present.undo" = "Undo";
 "present.clear" = "Clear all";
 "present.done" = "Done";
-"present.zoomPermission" = "Zoom needs Screen Recording. Allow guBOX Notch in System Settings, then open it again.";
+"present.zoomPermission" = "Zoom needs Screen Recording. Allow guBOX in System Settings, then click Reopen in the notch, under Record screen.";
 
 "recorder.title" = "Record screen";
 "recorder.caption" = "Records the screen to a small file, without sound. A click on the notch stops it, and the file goes to the file shelf. Needs the Screen Recording permission.";
@@ -652,8 +652,10 @@
 "recorder.howTo" = "Click the notch to stop. The file goes to the file shelf.";
 "recorder.start" = "Start recording";
 "recorder.stop" = "Stop";
-"recorder.permission" = "Recording needs Screen Recording. Allow guBOX Notch in System Settings, then open it again.";
+"recorder.permission" = "Recording needs the Screen Recording permission. macOS lists it under guBOX.";
 "recorder.allow" = "Allow…";
+"recorder.reopen" = "Reopen";
+"recorder.reopen.detail" = "Allow guBOX under Screen Recording in System Settings, then reopen the notch here. Its terminal and timers start over.";
 "recorder.failed" = "Not recorded";
 "recorder.failedDetail" = "macOS did not let guBOX Notch record the screen.";
 
