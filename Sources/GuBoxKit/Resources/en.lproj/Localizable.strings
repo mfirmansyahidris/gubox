@@ -344,7 +344,8 @@
 "island.position.left" = "%ld%% to the left";
 "island.position.right" = "%ld%% to the right";
 "island.tryIt" = "Try in the notch";
-"island.tryIt.caption" = "Opens or closes the real panel with these settings.";
+"island.tryAnimation" = "Try the animation";
+"island.tryAnimation.caption" = "Opens and closes the notch in the preview, with these settings.";
 "island.helperNotRunning" = "guBOX Notch is not running.";
 "island.shape" = "Shape";
 "island.matchNotch" = "Match this Mac's notch";

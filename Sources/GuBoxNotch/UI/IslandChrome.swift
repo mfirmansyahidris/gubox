@@ -11,10 +11,7 @@ final class TabIconBand: NSView {
     private var dots: [IslandTabKind: NSView] = [:]
     /// Left to right, for ⌘1 to ⌘9.
     private(set) var order: [IslandTabKind] = []
-    private static let size: CGFloat = 24
-    /// Room kept clear at the island's edges, clear of the rounded corners.
-    private static let edge: CGFloat = 18
-    private static let gap: CGFloat = 10
+    private static let size = NotchGeometry.tabSize
     private static let idle = NSColor(white: 1, alpha: 0.32)
     private static let active = NSColor(white: 1, alpha: 0.78)
 
@@ -22,21 +19,8 @@ final class TabIconBand: NSView {
     init(frame: NSRect, left: [IslandTabKind], right: [IslandTabKind], camera: NSRect? = nil) {
         super.init(frame: frame)
         order = left + right
-        // The left icons sit packed against the island's left edge, the right icons
-        // against its right edge.
-        let hidden = camera.map { $0.minX - Self.gap - Self.size...$0.maxX + Self.gap }
-        var x = Self.edge
-        for kind in left {
-            if let hidden, hidden.contains(x) { x = hidden.upperBound }
-            add(kind, x: x)
-            x += Self.size + Self.gap
-        }
-        x = frame.width - Self.edge - Self.size
-        for kind in right.reversed() {
-            if let hidden, hidden.contains(x) { x = hidden.lowerBound }
-            add(kind, x: x)
-            x -= Self.size + Self.gap
-        }
+        let places = NotchGeometry.tabPlaces(left: left.count, right: right.count, width: frame.width, camera: camera.map { $0.minX...$0.maxX })
+        for (kind, x) in zip(order, places) { add(kind, x: x) }
     }
 
     required init?(coder: NSCoder) { nil }

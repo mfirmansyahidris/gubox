@@ -258,7 +258,8 @@ public enum L10n {
             percent == 0 ? center : tr(percent < 0 ? "island.position.left" : "island.position.right", abs(percent))
         }
         public static var tryIt: String { tr("island.tryIt") }
-        public static var tryItCaption: String { tr("island.tryIt.caption") }
+        public static var tryAnimation: String { tr("island.tryAnimation") }
+        public static var tryAnimationCaption: String { tr("island.tryAnimation.caption") }
         public static var helperNotRunning: String { tr("island.helperNotRunning") }
         public static var shape: String { tr("island.shape") }
         public static var matchNotch: String { tr("island.matchNotch") }

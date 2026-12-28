@@ -45,6 +45,46 @@ public enum NotchGeometry {
         )
     }
 
+    // MARK: The open panel
+
+    /// Room round the panel in its window, for the light and the spring.
+    public static let panelMargin: CGFloat = 40
+    /// Between the notch's row and the tab, and below the tab.
+    public static let panelGap: CGFloat = 8, panelBottom: CGFloat = 14
+
+    /// The open panel with its notch's row: as set, kept on the screen and wider than the notch
+    /// with its icons.
+    public static func panelSize(for settings: IslandSettings, notch: CGSize, screen: CGSize) -> CGSize {
+        let content = settings.visibleTabs.isEmpty ? 24 : min(settings.windowHeight, screen.height * 0.8)
+        return CGSize(width: min(max(settings.windowWidth, notch.width + 160), screen.width - 2 * panelMargin - 8),
+                      height: notch.height + panelGap + content + panelBottom)
+    }
+
+    /// A tab's icon in the notch's row.
+    public static let tabSize: CGFloat = 24
+
+    /// Where the tabs' icons start in a row `width` wide, from the left: the left ones sit packed
+    /// against the left edge, the right ones against the right edge, all clear of `camera` (nil
+    /// when the notch is at the camera).
+    public static func tabPlaces(left: Int, right: Int, width: CGFloat, camera: ClosedRange<CGFloat>?) -> [CGFloat] {
+        // Clear of the rounded corners.
+        let edge: CGFloat = 18, gap: CGFloat = 10
+        let hidden = camera.map { $0.lowerBound - gap - tabSize...$0.upperBound + gap }
+        var x = edge
+        let lefts = (0..<left).map { _ in
+            if let hidden, hidden.contains(x) { x = hidden.upperBound }
+            defer { x += tabSize + gap }
+            return x
+        }
+        x = width - edge - tabSize
+        let rights = (0..<right).map { _ in
+            if let hidden, hidden.contains(x) { x = hidden.lowerBound }
+            defer { x -= tabSize + gap }
+            return x
+        }
+        return lefts + rights.reversed()
+    }
+
     // MARK: Away from the middle
 
     /// Kept free beside the notch, for its curved corners.

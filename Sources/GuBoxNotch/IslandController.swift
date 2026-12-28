@@ -88,7 +88,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// Room around the island so the light along its sides and bottom is not cut off.
     /// Clear room round the island in its window: the light's glow, and the island's
     /// spring going past its size, are drawn there.
-    private let margin: CGFloat = 40
+    private let margin = NotchGeometry.panelMargin
 
     init(settings: IslandSettings) {
         self.settings = settings
@@ -389,13 +389,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         CATransaction.setCompletionBlock { MainActor.assumeIsolated { completion?() } }
         let animation: CABasicAnimation
         if spring {
-            let springAnimation = CASpringAnimation(keyPath: "path")
-            springAnimation.mass = 1
-            // Slower or faster by the pace, with the same bounce.
-            springAnimation.stiffness = 260 / (pace * pace)
-            springAnimation.damping = 22 / pace
-            springAnimation.duration = springAnimation.settlingDuration
-            animation = springAnimation
+            animation = NotchOutline.spring(pace: pace)
         } else {
             animation = CABasicAnimation(keyPath: "path")
             animation.duration = duration * pace
@@ -807,12 +801,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     }
 
     /// How long the shape's spring takes to come to rest, at a pace of 1.
-    private static let springSettles: TimeInterval = {
-        let spring = CASpringAnimation(keyPath: "path")
-        spring.stiffness = 260
-        spring.damping = 22
-        return spring.settlingDuration
-    }()
+    private static let springSettles: TimeInterval = NotchOutline.spring(pace: 1).settlingDuration
 
     private func after(_ seconds: TimeInterval, _ work: @escaping @MainActor () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds * pace) {
@@ -1005,16 +994,13 @@ final class IslandController: NSObject, NSWindowDelegate {
     }
 
     // From the top: the notch with the tab icons beside the camera, then the tab.
-    private let gap: CGFloat = 8
-    private let bottomPadding: CGFloat = 14
+    private let gap = NotchGeometry.panelGap
+    private let bottomPadding = NotchGeometry.panelBottom
 
     private func makePanel(on screen: NSScreen) -> IslandPanel {
         let tabs = settings.visibleTabs
-        // The window as set, kept on the screen and wider than the notch with its icons.
-        let width = min(max(settings.windowWidth, notch.width + 160), screen.frame.width - 2 * margin - 8)
-        let content = min(settings.windowHeight, screen.frame.height * 0.8)
-        let height = notch.height + gap + (tabs.isEmpty ? 24 : content) + bottomPadding
-        normalSize = NSSize(width: width, height: height)
+        normalSize = NotchGeometry.panelSize(for: settings, notch: notch.size, screen: screen.frame.size)
+        let width = normalSize.width, height = normalSize.height
         islandSize = normalSize
         // Room on each side for the curved top corners.
         canvas = NSSize(width: width + 2 * IslandLight.ear, height: max(height, featuresSize.height))

@@ -38,7 +38,6 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate {
             GuBoxMessage.settingsChanged.observe { [weak self] _ in
                 self?.controller?.settings = IslandSettings.load()
             },
-            GuBoxMessage.toggleIsland.observe { [weak self] _ in self?.controller?.toggle() },
             GuBoxMessage.previewAlert.observe { [weak self] kind in self?.controller?.previewAlert(kind ?? "") },
             GuBoxMessage.startAtLoginChanged.observe { _ in FeatureLoginItem.apply(for: .island) },
             GuBoxMessage.quitAll.observe { _ in NSApp.terminate(nil) }

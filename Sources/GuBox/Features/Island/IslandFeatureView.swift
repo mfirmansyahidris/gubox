@@ -53,53 +53,49 @@ struct IslandFeatureView: View {
 // MARK: - Preview
 
 /// The top of the screen, where the notch is dragged to its place, and a button that opens
-/// the real island so animation and light can be seen where they happen.
+/// and closes the notch there.
 private struct IslandPreview: View {
+    @State private var isPlaying = false
+
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
-            NotchPositionStrip()
+            NotchPositionStrip(isPlaying: $isPlaying)
             VStack(alignment: .leading, spacing: 6) {
-                Button(L10n.Island.tryIt, systemImage: "play.fill", action: toggleIsland)
+                Button(L10n.Island.tryAnimation, systemImage: "play.fill") { isPlaying = true }
                     .buttonStyle(.borderedProminent)
-                PanelCaption(L10n.Island.tryItCaption)
+                    .disabled(isPlaying)
+                PanelCaption(L10n.Island.tryAnimationCaption)
             }
             .frame(width: 200, alignment: .leading)
         }
-    }
-
-    private func toggleIsland() {
-        if GuBoxProcess.isRunning(GuBoxProcess.islandID) {
-            GuBoxMessage.toggleIsland.post(to: GuBoxProcess.islandID)
-        } else if let url = GuBoxFeature.island.appURL {
-            GuBoxProcess.launch(url)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                GuBoxMessage.toggleIsland.post(to: GuBoxProcess.islandID)
-            }
-        }
+        .frame(maxWidth: 860)
+        .frame(maxWidth: .infinity)
     }
 }
 
-/// The whole width of the screen, made small, with the camera if it has one. The real notch
-/// follows the one here.
+/// The top of the screen made small, over its whole width, with the camera if it has one.
+/// The real notch follows the one here.
 struct NotchPositionStrip: View {
+    @Binding var isPlaying: Bool
     @Environment(AppSettings.self) private var settings
     /// How far from the middle the notch is held, in the strip, and where that began.
     @State private var held: CGFloat?
     @State private var start: CGFloat = 0
 
-    /// The notch is this much of its real height, and wide for the strip's scale.
-    private static let scale: CGFloat = 0.6
-
     var body: some View {
         let place = NotchPlace(settings.island)
         VStack(spacing: 8) {
             GeometryReader { strip in
+                let small = strip.size.width / place.screenSize.width
                 ZStack(alignment: .top) {
-                    menuBar(place, small: strip.size.width / place.screen)
-                    notch(place, small: strip.size.width / place.screen)
+                    menuBar(place, small: small)
+                    notch(place, small: small)
+                    NotchStage(island: settings.island, place: place, isPlaying: $isPlaying)
+                        .allowsHitTesting(false)
                 }
             }
-            .frame(height: place.size.height * Self.scale + 58)
+            // As high as the open panel, with a little of the screen below it.
+            .aspectRatio(place.screenSize.width / (place.panelSize(for: settings.island).height + 40), contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .accessibilityElement()
             .accessibilityLabel(L10n.Island.position)
@@ -125,11 +121,11 @@ struct NotchPositionStrip: View {
     /// The top of the screen, with the camera in its middle.
     @ViewBuilder
     private func menuBar(_ place: NotchPlace, small: CGFloat) -> some View {
-        let height = place.size.height * Self.scale
+        let height = place.size.height * small
         Rectangle().fill(.quaternary)
         Rectangle().fill(.tertiary).frame(height: height)
         if let camera = place.camera {
-            shape(6).fill(.secondary).frame(width: camera * small, height: height)
+            shape(10 * small).fill(.secondary).frame(width: camera * small, height: height)
         }
         // The middle.
         Path { $0.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 0, y: 24)]) }
@@ -141,18 +137,24 @@ struct NotchPositionStrip: View {
             .foregroundStyle(.secondary)
             .frame(maxHeight: .infinity, alignment: .bottom)
             .padding(.bottom, 10)
+            .opacity(isPlaying ? 0 : 1)
+            .animation(.easeInOut(duration: 0.2), value: isPlaying)
     }
 
     private func notch(_ place: NotchPlace, small: CGFloat) -> some View {
-        let outline = shape(settings.island.bottomRadius * Self.scale)
+        let outline = shape(settings.island.bottomRadius * small)
         return outline
             .fill(Color(nsColor: settings.island.color.nsColor))
             .overlay { outline.strokeBorder(.white.opacity(0.3), lineWidth: 0.5) }
-            .frame(width: place.size.width * small, height: place.size.height * Self.scale)
+            .frame(width: place.size.width * small, height: place.size.height * small)
             // More to take hold of than what shows.
-            .padding([.horizontal, .bottom], 12)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 16)
             .contentShape(Rectangle())
             .offset(x: held ?? place.offset * small)
+            // Away from the camera the real one shows only when something opens there.
+            .opacity(isPlaying && (place.camera == nil || place.offset != 0) ? 0 : 1)
+            .animation(.easeInOut(duration: 0.2), value: isPlaying)
             .gesture(drag(from: place.offset * small, furthest: place.furthest * small))
     }
 
@@ -165,6 +167,7 @@ struct NotchPositionStrip: View {
         DragGesture(coordinateSpace: .global)
             .onChanged { drag in
                 if held == nil { start = place }
+                isPlaying = false
                 let now = min(max(start + drag.translation.width, -furthest), furthest)
                 held = now
                 let position = NotchPlace.position(now / max(furthest, 1))
@@ -178,22 +181,27 @@ struct NotchPositionStrip: View {
 struct NotchPlace {
     let size: CGSize
     let camera: CGFloat?
-    let screen: CGFloat
+    let screenSize: CGSize
     let furthest: CGFloat
     let offset: CGFloat
 
     @MainActor
     init(_ island: IslandSettings) {
         self.init(size: NotchGeometry.size(for: island), camera: NotchGeometry.detectedSize()?.width,
-                  screen: NotchGeometry.screen?.frame.width ?? 1512, position: island.position)
+                  screen: NotchGeometry.screen?.frame.size ?? CGSize(width: 1512, height: 982), position: island.position)
     }
 
-    init(size: CGSize, camera: CGFloat?, screen: CGFloat, position: Double) {
+    init(size: CGSize, camera: CGFloat?, screen: CGSize, position: Double) {
         self.size = size
         self.camera = camera
-        self.screen = screen
-        furthest = NotchGeometry.furthest(width: size.width, screen: screen)
-        offset = NotchGeometry.offset(for: position, width: size.width, camera: camera, screen: screen)
+        screenSize = screen
+        furthest = NotchGeometry.furthest(width: size.width, screen: screen.width)
+        offset = NotchGeometry.offset(for: position, width: size.width, camera: camera, screen: screen.width)
+    }
+
+    /// The open panel's size, with the notch's row.
+    func panelSize(for island: IslandSettings) -> CGSize {
+        NotchGeometry.panelSize(for: island, notch: size, screen: screenSize)
     }
 
     /// Below 0 to the left of the middle.

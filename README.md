@@ -191,8 +191,8 @@ The Notch page has three tabs:
 - **Behaviour**: start at login, the panel on or off (off: the notch does nothing),
   the trigger, the light hint and its delay, closing when focus moves, and ⌃`.
 
-"Try in the notch" on the page opens the real panel with the current settings.
-Only the clipping shape and the light animate; the content keeps its size, so
+"Try the animation" on the page opens and closes the notch in the preview, with the
+current settings and the real one's shapes, light and timing. Only the clipping shape and the light animate; the content keeps its size, so
 opening costs a brief 1–9% of one core. Measured on an M-series Mac: about 10 MB
 before the first opening, about 28 MB with the terminal open.
 

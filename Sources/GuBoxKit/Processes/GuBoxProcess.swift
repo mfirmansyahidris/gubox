@@ -90,8 +90,6 @@ public enum GuBoxMessage: String, Sendable {
     case requestAccessibility
     /// A helper reported a change in its permissions.
     case permissionChanged
-    /// The dashboard asks the island helper to open or close the island, to try settings.
-    case toggleIsland
     /// The dashboard asks the island helper to show a sample alert; the section names it.
     case previewAlert
 

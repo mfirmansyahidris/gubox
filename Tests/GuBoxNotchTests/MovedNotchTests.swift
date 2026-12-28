@@ -36,6 +36,6 @@ struct MovedNotchTests {
         }
         // As before when the notch is at the camera.
         let band = TabIconBand(frame: NSRect(x: 0, y: 0, width: 760, height: 32), left: left, right: right)
-        #expect(band.subviews.compactMap { $0 as? NSButton }.map(\.frame.minX) == [18, 52, 86, 120, 718, 684])
+        #expect(band.subviews.compactMap { $0 as? NSButton }.map(\.frame.minX) == [18, 52, 86, 120, 684, 718])
     }
 }

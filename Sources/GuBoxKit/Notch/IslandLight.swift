@@ -1,5 +1,4 @@
 import AppKit
-import GuBoxKit
 
 /// The light along the island's edge while it opens and closes.
 ///
@@ -8,8 +7,8 @@ import GuBoxKit
 /// are in the island's coordinates (origin bottom left, the top edge at the screen's top)
 /// and sit just outside the island, so around the notch they show beside the camera.
 @MainActor
-final class IslandLight {
-    let layer = CAGradientLayer()
+public final class IslandLight {
+    public let layer = CAGradientLayer()
     private let mask = CALayer()
     private let style: IslandLightStyle
     /// Every duration is multiplied by this (the animation duration setting).
@@ -28,17 +27,17 @@ final class IslandLight {
     /// Wide enough for the island's spring going past its size too.
     private static let pad: CGFloat = 36
     /// The curved top corners' size, as the island's own shape has them.
-    static let ear: CGFloat = 10
+    public static let ear: CGFloat = 10
 
     /// The curved top corner for a shape `height` tall with bottom corners of `radius`:
     /// smaller on a shape too short for it, so it never meets the bottom corner.
-    static func earSize(_ ear: CGFloat, height: CGFloat, radius: CGFloat) -> CGFloat {
+    public static func earSize(_ ear: CGFloat, height: CGFloat, radius: CGFloat) -> CGFloat {
         min(ear, max(0, height - radius) / 2)
     }
     /// Shimmer's dim edge, against the full light.
     private static let dimEdge: Float = 0.3
 
-    init(settings: IslandSettings, frame: NSRect) {
+    public init(settings: IslandSettings, frame: NSRect) {
         style = settings.lightStyle
         let ear = settings.curvedTop ? IslandLight.ear : 0
         pace = settings.animationPace
@@ -98,12 +97,12 @@ final class IslandLight {
     }
 
     /// The paths for the island at `rect`, for animating alongside its shape.
-    func paths(for rect: NSRect, radius: CGFloat) -> [(CAShapeLayer, CGPath)] {
+    public func paths(for rect: NSRect, radius: CGFloat) -> [(CAShapeLayer, CGPath)] {
         lines.map { ($0.layer, $0.path(rect, radius)) }
     }
 
     /// Puts the lines on `rect` at once, without the intro.
-    func place(_ rect: NSRect, radius: CGFloat) {
+    public func place(_ rect: NSRect, radius: CGFloat) {
         for line in lines {
             line.layer.removeAllAnimations()
             line.layer.path = line.path(rect, radius)
@@ -118,7 +117,7 @@ final class IslandLight {
     /// - split, bottom: it grows from below the camera out to both sides and up.
     /// - orbit: a dash on each side runs up from below the camera and rests at the top.
     /// - shimmer: the glint slides down once to the bottom centre over a dim edge.
-    func intro(on rect: NSRect, radius: CGFloat, reverse: Bool = false, completion: @escaping @MainActor () -> Void) {
+    public func intro(on rect: NSRect, radius: CGFloat, reverse: Bool = false, completion: @escaping @MainActor () -> Void) {
         place(rect, radius: radius)
         layer.removeAnimation(forKey: "fade")
         layer.opacity = 1
@@ -162,7 +161,7 @@ final class IslandLight {
     /// - orbit: a dash on each side runs down and meets the other at the bottom centre.
     /// - shimmer: the edge lights dimly and a bright glint slides down to the bottom centre.
     /// - bottom: the bottom edge draws in from both corners to the centre.
-    func sweep(on rect: NSRect, reverse: Bool = false, duration: CFTimeInterval,
+    public func sweep(on rect: NSRect, reverse: Bool = false, duration: CFTimeInterval,
                completion: (@MainActor () -> Void)? = nil) {
         layer.removeAnimation(forKey: "fade")
         layer.opacity = 1
@@ -206,7 +205,7 @@ final class IslandLight {
     /// The light held still: the hint while the pointer stays, or the moment between the
     /// notch and the island. Nothing keeps running. Split and bottom light the whole
     /// edge, shimmer its dim edge alone, and orbit's dashes stay where they are.
-    func lightWholeEdge() {
+    public func lightWholeEdge() {
         for line in lines {
             let layer = line.layer
             if style == .orbit {
@@ -231,7 +230,7 @@ final class IslandLight {
         return (length, min(length * (style == .orbit ? 0.35 : 0.14), style == .orbit ? 400 : 90))
     }
 
-    func fade(to opacity: Float, duration: CFTimeInterval) {
+    public func fade(to opacity: Float, duration: CFTimeInterval) {
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = layer.presentation()?.opacity ?? layer.opacity
         fade.toValue = opacity
@@ -240,7 +239,7 @@ final class IslandLight {
         layer.add(fade, forKey: "fade")
     }
 
-    func hide() {
+    public func hide() {
         layer.removeAllAnimations()
         layer.opacity = 0
         for line in lines {
