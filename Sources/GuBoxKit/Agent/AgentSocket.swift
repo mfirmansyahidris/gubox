@@ -98,10 +98,9 @@ public final class AgentListener {
         guard descriptor >= 0 else { return nil }
         // One left by a process that is gone, or by a copy that this one replaces.
         unlink(url.path)
-        let old = umask(0o177)
-        let isBound = AgentSocket.withAddress(url) { bind(descriptor, $0, $1) } == 0
-        umask(old)
-        guard isBound, listen(descriptor, 8) == 0 else { close(descriptor); return nil }
+        // Nobody can connect before `listen`, so nobody gets in before it is private. Not with
+        // `umask`: that also changes the files other threads make meanwhile.
+        guard AgentSocket.withAddress(url, { bind(descriptor, $0, $1) }) == 0, chmod(url.path, 0o600) == 0, listen(descriptor, 8) == 0 else { close(descriptor); return nil }
         _ = fcntl(descriptor, F_SETFL, O_NONBLOCK)
         let source = DispatchSource.makeReadSource(fileDescriptor: descriptor, queue: .main)
         source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.accept(on: descriptor) } }
