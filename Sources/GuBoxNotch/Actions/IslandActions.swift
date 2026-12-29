@@ -39,15 +39,38 @@ final class IslandActions {
         keepAwakeEnding = left > 0 && left < TimeInterval(keepAwakeWarning)
     }
 
+    /// The agents that asked for it, and until when. Empty when the user turned it on.
+    private var agentsAwake: [String: Date] = [:]
+
+    /// For an agent, never with the lid closed. What the user turned on stays as it is.
+    func keepAwake(minutes: Int?, agent: String) -> AgentReply {
+        if keepsAwake, agentsAwake.isEmpty {
+            guard minutes != nil else { return .done("The user keeps the Mac awake; that stays on.") }
+            let end = keepAwakeUntil.map { "for \(max(1, Int(($0.timeIntervalSinceNow / 60).rounded()))) more minutes" } ?? "until the user turns it off"
+            return .done("The user already keeps the Mac awake, \(end). That was left as it is.")
+        }
+        var agents = agentsAwake.filter { $0.value > Date() }
+        agents[agent] = minutes.map { Date().addingTimeInterval(TimeInterval($0 * 60)) }
+        guard let end = agents.values.max() else {
+            stopKeepingAwake()
+            return .done("The Mac may sleep again.")
+        }
+        // Rounded up, as the time that is left is never a whole minute.
+        keepAwake(minutes: Int((end.timeIntervalSinceNow / 60).rounded(.up)), lid: false)
+        guard keepsAwake else { return .failed("macOS refused to stay awake.") }
+        agentsAwake = agents
+        return .done(minutes == nil ? "Another session still keeps the Mac awake." : "The Mac stays awake with its lid open. The user can turn it off in the Notch.")
+    }
+
     /// `minutes` nil: until turned off.
-    func keepAwake(minutes: Int?) {
+    func keepAwake(minutes: Int?, lid keepsWithLidClosed: Bool = true) {
         stopKeepingAwake()
         let reason = "guBOX Notch: Keep awake" as CFString
         guard IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleDisplaySleep as CFString,
                                           IOPMAssertionLevel(kIOPMAssertionLevelOn), reason, &assertion) == kIOReturnSuccess
         else { return }
         keepsAwake = true
-        lid.isNeeded = true
+        lid.isNeeded = keepsWithLidClosed
         keepAwakeUntil = minutes.map { Date().addingTimeInterval(TimeInterval($0 * 60)) }
         keepAwakeLength = (minutes ?? 0) * 60
         updateKeepAwakeEnding()
@@ -58,6 +81,7 @@ final class IslandActions {
     func stopKeepingAwake() {
         if keepsAwake { IOPMAssertionRelease(assertion) }
         keepsAwake = false
+        agentsAwake = [:]
         lid.isNeeded = false
         keepAwakeUntil = nil
         keepAwakeEnding = false

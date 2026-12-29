@@ -61,7 +61,7 @@ struct AlertLink: Equatable {
     }
 
     /// Without line breaks and characters that show nothing or turn the text around.
-    private static func oneLine(_ text: String) -> String {
+    static func oneLine(_ text: String) -> String {
         let shown = text.unicodeScalars.map { scalar -> Character in
             switch scalar.properties.generalCategory {
             case .control, .lineSeparator, .paragraphSeparator: " "

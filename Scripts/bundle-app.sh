@@ -103,6 +103,9 @@ for feature in $FEATURES; do
         *) echo "Unknown feature: $feature" >&2; exit 1 ;;
     esac
 done
+# The MCP server, which agents start on their own.
+cp "$BIN_DIR/GuBoxMCP" "$APP/Contents/MacOS/"
+codesign --force --sign "$SIGN_IDENTITY" --identifier "$BUNDLE_ID.mcp" "$APP/Contents/MacOS/GuBoxMCP" >/dev/null
 codesign --force --sign "$SIGN_IDENTITY" "$APP" >/dev/null
 codesign --verify --strict --deep "$APP"
 rm -f "$DIST/gubox-$VERSION.zip"

@@ -100,6 +100,7 @@ final class FeatureCatalog {
         guard found != installed else { return }
         let added = found.subtracting(installed)
         installed = found
+        if hasChecked { GuBoxMessage.agentChanged.post() }
         // At launch, startHelpers() starts everything instead.
         if hasChecked {
             Task { await start(added) }

@@ -103,6 +103,9 @@ public enum GuBoxMessage: String, Sendable {
     /// on the next line, the server.
     case suspiciousConnection
 
+    /// The dashboard changed what agents may use; the Notch and the MCP servers read it again.
+    case agentChanged
+
     /// Asks the dashboard for the Network page with only those connections.
     public static let suspiciousSection = "network.suspicious"
 

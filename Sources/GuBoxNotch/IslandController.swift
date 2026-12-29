@@ -121,7 +121,10 @@ final class IslandController: NSObject, NSWindowDelegate {
         actions.recorder.onEnd = { [weak self] file in self?.recordingEnded(file) }
         keepCutShortRecordings()
         presenter.closedNotch = { [weak self] in self?.closedRect ?? .zero }
-        presenter.onEnd = { [weak self] in self?.updatePill() }
+        presenter.onEnd = { [weak self] in
+            self?.updatePill()
+            self?.showQuestion()
+        }
         actions.onKeepAwakeFinished = { [weak self] in self?.keepAwakeFinished() }
         installHitWindow()
         updateHotKey()
@@ -129,6 +132,7 @@ final class IslandController: NSObject, NSWindowDelegate {
         updateDragWatch()
         applyTimeChoices()
         updateAlerts()
+        startAgentDesk()
         startRemovalNotice()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -755,6 +759,7 @@ final class IslandController: NSObject, NSWindowDelegate {
             needsRebuild = false
             discardPanel()
         }
+        showQuestion()
     }
 
     // MARK: Zoom's start
@@ -1368,7 +1373,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     /// island is closed.
     private func updatePill() {
         // A pill alert takes the live pill's spot; a card leaves it beside the camera.
-        guard banner?.isShowing != true || settings.alerts.style == .card else { return }
+        guard banner?.isShowing != true || banner?.isCard == true else { return }
         guard settings.isEnabled, !isOpen, !presenter.isActive, let live = actions.live, activeScreen != nil else {
             pill?.leave()
             refreshMarks()
@@ -1452,6 +1457,48 @@ final class IslandController: NSObject, NSWindowDelegate {
         if banner?.isWaiting == true { nextAlert = alert } else { showAlert(alert) }
     }
 
+    // MARK: Agents
+
+    /// Alerts, questions, files and keep awake, for Claude and other agents.
+    private let agentDesk = AgentDesk()
+    /// The alert last shown.
+    private var shownAlert: UUID?
+
+    private func startAgentDesk() {
+        agentDesk.obstacle = { [weak self] in
+            guard let self, self.settings.isEnabled, self.activeScreen != nil else { return "the Notch is switched off." }
+            return self.isOpen ? "the user has the Notch open." : self.presenter.isActive ? "the user is presenting." : nil
+        }
+        agentDesk.onAlert = { [weak self] in self?.showInTurn($0) }
+        agentDesk.onQuestions = { [weak self] in self?.questionsChanged() }
+        agentDesk.addToShelf = { [weak self] files in
+            guard let self, self.settings.isActive(.shelf), let shelf = self.content(for: .shelf) as? ShelfContent else { return false }
+            shelf.add(files, moves: false)
+            return true
+        }
+        agentDesk.keepAwake = { [weak self] in self?.actions.keepAwake(minutes: $0, agent: $1) ?? .failed("The Notch is closing.") }
+        agentDesk.update()
+    }
+
+    /// The user changed what agents may use.
+    func updateAgents() { agentDesk.update() }
+
+    private func questionsChanged() {
+        // The agent stopped waiting for the one that shows.
+        if let banner, banner.isQuestion, banner.isShowing, !agentDesk.questions.contains(where: { $0.alert.id == shownAlert }) {
+            banner.hide()
+        } else {
+            showQuestion()
+        }
+    }
+
+    /// The first question that waits, once nothing else shows. One that another alert or the
+    /// panel took the place of comes back this way.
+    private func showQuestion() {
+        guard let question = agentDesk.questions.first, banner?.isShowing != true else { return }
+        showAlert(question.alert)
+    }
+
     private func press(_ button: NotchAlert.Button) {
         switch button.action {
         case .page(let url): NSWorkspace.shared.open(url)
@@ -1466,6 +1513,7 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     private func alertHidden() {
         updatePill()
+        defer { showQuestion() }
         guard awakeAlertWaits else {
             if let next = nextAlert {
                 nextAlert = nil
@@ -1515,6 +1563,8 @@ final class IslandController: NSObject, NSWindowDelegate {
         awakeAlertWaits = false
         banner?.orderOut(nil)
         banner = nil
+        // Once the change that took it away is done.
+        if !agentDesk.questions.isEmpty { DispatchQueue.main.async { [weak self] in self?.showQuestion() } }
     }
 
     /// Alerts are left out while the island is open (it is in the way, and the user is
@@ -1535,11 +1585,14 @@ final class IslandController: NSObject, NSWindowDelegate {
             self?.stopChime()
             // The timer's alert takes "0:00" with it.
             if alert.symbol == "timer" { self?.actions.clearFinishedTimer() }
+            self?.agentDesk.answer(alert.id, choice: nil)
         }
+        banner.onChoice = { [weak self] in self?.agentDesk.answer(alert.id, choice: $0) }
+        shownAlert = alert.id
         banner.onButton = { [weak self] in if let button = alert.button { self?.press(button) } }
         self.banner = banner
         banner.show(alert, seconds: settings.alerts.seconds)
-        if settings.alerts.style == .pill, alert.button == nil {
+        if !banner.isCard {
             // The live pill sits on the same spot; it comes back when the alert has gone.
             pill?.orderOut(nil)
         } else {

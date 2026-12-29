@@ -49,6 +49,8 @@ struct RootView: View {
             NetworkView()
         case .cleaner:
             CleanerView()
+        case .agent:
+            AgentView()
         }
     }
 }

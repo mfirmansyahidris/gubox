@@ -15,6 +15,8 @@ struct NotchAlert: Equatable {
         case warning
         /// Act now.
         case critical
+        /// Waits for an answer.
+        case question
 
         var color: NSColor {
             switch self {
@@ -22,6 +24,7 @@ struct NotchAlert: Equatable {
             case .neutral: .systemGray
             case .warning: .systemOrange
             case .critical: .systemRed
+            case .question: .systemPurple
             }
         }
     }
@@ -44,6 +47,12 @@ struct NotchAlert: Equatable {
     var dismissible = false
     /// A button beside Dismiss. The alert is then a card, as the pill has no room for it.
     var button: Button?
+    /// The buttons of an agent's question, in place of `button` and Dismiss.
+    var choices: [String] = []
+    /// From an agent: a card, whose title may take two lines.
+    var isFromAgent = false
+    let id = UUID()
+    var needsCard: Bool { button != nil || isFromAgent }
 
     struct Button: Equatable {
         enum Action: Equatable {
@@ -63,6 +72,29 @@ struct NotchAlert: Equatable {
         self.button = button
         sticky = true
         dismissible = true
+    }
+
+    static func agent(_ title: String, level: AlertLink.Level, source: String) -> NotchAlert {
+        let symbol = switch level {
+        case .none: "bell.fill"
+        case .good: "checkmark.circle.fill"
+        case .warning: "exclamationmark.circle.fill"
+        case .critical: "exclamationmark.triangle.fill"
+        }
+        var alert = NotchAlert(symbol: symbol, title: title, value: "", detail: source, tone: level.tone)
+        alert.isFromAgent = true
+        alert.sticky = level == .critical
+        alert.dismissible = level == .critical
+        return alert
+    }
+
+    static func question(_ title: String, choices: [String], source: String) -> NotchAlert {
+        var alert = NotchAlert(symbol: "questionmark.bubble.fill", title: title, value: "", detail: source, tone: .question)
+        alert.isFromAgent = true
+        alert.choices = choices
+        alert.sticky = true
+        alert.dismissible = true
+        return alert
     }
 
     static func suspicious(app: String, server: String) -> NotchAlert {

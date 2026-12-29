@@ -11,6 +11,8 @@ final class AlertBanner: NSPanel {
     var onDismiss: (() -> Void)?
     /// The alert's own button was pressed.
     var onButton: (() -> Void)?
+    /// One of a question's buttons was pressed.
+    var onChoice: ((Int) -> Void)?
     /// Gone back into the notch.
     var onHidden: (() -> Void)?
 
@@ -28,7 +30,13 @@ final class AlertBanner: NSPanel {
     private var hideWork: DispatchWorkItem?
     /// Added below the card's text for the Dismiss button.
     private var extra: CGFloat = 0
+    /// A question's buttons can need more than the usual width.
+    private var cardWidth: CGFloat = 0
+    /// A click outside its buttons does nothing, so that no answer is lost.
+    private(set) var isQuestion = false
+    var isCard: Bool { style == .card }
     private static let buttonRow: CGFloat = 38
+    private static let titleLine: CGFloat = 16
     private(set) var isShowing = false
     /// The alert showing stays until it is clicked or dismissed.
     private(set) var isWaiting = false
@@ -50,7 +58,7 @@ final class AlertBanner: NSPanel {
         self.lightEdge = lightEdge
         // The notch, and the alert at its widest.
         let widest = notch.union(notch.insetBy(dx: -Self.wingMax, dy: 0).moved(into: room)).insetBy(dx: -Self.margin - ear, dy: 0)
-        let height = notch.height + Self.cardHeight + Self.buttonRow + Self.margin
+        let height = notch.height + Self.cardHeight + Self.titleLine + Self.buttonRow + Self.margin
         let frame = NSRect(x: widest.minX, y: notch.maxY - height, width: widest.width, height: height)
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         level = .statusBar
@@ -93,12 +101,14 @@ final class AlertBanner: NSPanel {
         case .pill:
             return closed.insetBy(dx: -wing, dy: 0).moved(into: room)
         case .card:
-            let width = max(closed.width + 2 * LivePill.wing + 40, 300)
+            let width = max(usualCardWidth, cardWidth)
             let height = Self.cardHeight + extra
             return NSRect(x: closed.midX - width / 2, y: closed.maxY - closed.height - height,
                           width: width, height: closed.height + height).moved(into: room)
         }
     }
+
+    private var usualCardWidth: CGFloat { max(closedRect.width + 2 * LivePill.wing + 40, 300) }
 
     private func path(_ rect: NSRect) -> CGPath { NotchOutline.path(rect, radius: radius, ear: ear) }
 
@@ -108,9 +118,16 @@ final class AlertBanner: NSPanel {
     /// replaces the one showing.
     func show(_ alert: NotchAlert, seconds: Int) {
         hideWork?.cancel()
-        style = alert.button == nil ? usualStyle : .card
+        style = alert.needsCard ? .card : usualStyle
+        isQuestion = !alert.choices.isEmpty
         extra = style == .card && alert.dismissible ? Self.buttonRow : 0
-        let wing = layOut(alert)
+        let choices = choiceButtons(alert)
+        let widest = min(contentView!.bounds.width - 2 * Self.margin, room.upperBound - room.lowerBound)
+        cardWidth = min(Self.rowWidth(choices) + 32, widest)
+        if alert.isFromAgent, titleField(alert).intrinsicContentSize.width > max(usualCardWidth, cardWidth) - 32 {
+            extra += Self.titleLine
+        }
+        let wing = layOut(alert, choices: choices)
         let target = path(openRect(wing: wing))
         edge.strokeColor = alert.tone.color.cgColor
         if !isVisible { orderFrontRegardless() }
@@ -164,6 +181,7 @@ final class AlertBanner: NSPanel {
     }
 
     private func clicked() {
+        guard !isQuestion else { return }
         hide()
         onClick?()
     }
@@ -176,6 +194,31 @@ final class AlertBanner: NSPanel {
     @objc private func buttonPressed() {
         hide()
         onButton?()
+    }
+
+    @objc private func choicePressed(_ sender: NSButton) {
+        let choice = sender.tag
+        hide()
+        onChoice?(choice)
+    }
+
+    private func choiceButtons(_ alert: NotchAlert) -> [NSButton] {
+        alert.choices.enumerated().map { index, title in
+            let button = HoverTextButton(title: title, color: index == 0 ? alert.tone.color : .white, target: self, action: #selector(choicePressed(_:)))
+            button.tag = index
+            return button
+        }
+    }
+
+    private static func rowWidth(_ buttons: [NSButton]) -> CGFloat {
+        buttons.map(\.intrinsicContentSize.width).reduce(0, +) + 8 * CGFloat(max(buttons.count - 1, 0))
+    }
+
+    private func titleField(_ alert: NotchAlert) -> NSTextField {
+        let title = NSTextField(labelWithString: alert.value.isEmpty ? alert.title : "\(alert.title) · \(alert.value)")
+        title.font = .systemFont(ofSize: 13, weight: .semibold)
+        title.textColor = .white
+        return title
     }
 
     private func dismissButton(compact: Bool, color: NSColor = .white) -> NSButton {
@@ -243,7 +286,7 @@ final class AlertBanner: NSPanel {
     // MARK: Content
 
     /// Puts the alert's icon and text in place; returns the pill's wing width.
-    private func layOut(_ alert: NotchAlert) -> CGFloat {
+    private func layOut(_ alert: NotchAlert, choices: [NSButton]) -> CGFloat {
         content.subviews.forEach { $0.removeFromSuperview() }
         let closed = closedRect
         let icon = NSImageView()
@@ -275,9 +318,7 @@ final class AlertBanner: NSPanel {
             return wing
         case .card:
             let rect = openRect(wing: 0)
-            let title = NSTextField(labelWithString: alert.value.isEmpty ? alert.title : "\(alert.title) · \(alert.value)")
-            title.font = .systemFont(ofSize: 13, weight: .semibold)
-            title.textColor = .white
+            let title = titleField(alert)
             let detail = NSTextField(labelWithString: alert.detail)
             detail.font = .systemFont(ofSize: 12)
             detail.textColor = NSColor.white.withAlphaComponent(0.6)
@@ -286,26 +327,37 @@ final class AlertBanner: NSPanel {
             // then the detail.
             let width = rect.width - 32
             for field in [title, detail] { field.alignment = .center }
+            let second = extra > (alert.dismissible ? Self.buttonRow : 0) ? Self.titleLine : 0
+            if second > 0 {
+                title.maximumNumberOfLines = 2
+                title.lineBreakMode = .byWordWrapping
+                title.cell?.truncatesLastVisibleLine = true
+            }
             // One tight block, right under the camera.
             let top = rect.maxY - closedRect.height
             icon.frame = NSRect(x: rect.midX - 10, y: top - 20, width: 20, height: 20)
-            title.frame = NSRect(x: rect.midX - width / 2, y: top - 39, width: width, height: 16)
-            detail.frame = NSRect(x: rect.midX - width / 2, y: top - 57, width: width, height: 15)
+            title.frame = NSRect(x: rect.midX - width / 2, y: top - 39 - second, width: width, height: 16 + second)
+            detail.frame = NSRect(x: rect.midX - width / 2, y: top - 57 - second, width: width, height: 15)
             content.addSubview(icon)
             content.addSubview(title)
             content.addSubview(detail)
+            if isQuestion {
+                let button = dismissButton(compact: true)
+                button.frame = NSRect(x: rect.maxX - 30, y: top - 22, width: 18, height: 18)
+                content.addSubview(button)
+            }
             if alert.dismissible {
-                var buttons = [dismissButton(compact: false, color: alert.button == nil ? alert.tone.color : .lightGray)]
+                var buttons = isQuestion ? choices : [dismissButton(compact: false, color: alert.button == nil ? alert.tone.color : .lightGray)]
                 if let own = alert.button {
                     let button = HoverTextButton(title: own.title, color: alert.tone.color, target: self, action: #selector(buttonPressed))
                     // Where it leads, as the title is another app's word.
                     if case .page(let url) = own.action { button.toolTip = url.absoluteString }
                     buttons.insert(button, at: 0)
                 }
-                var x = rect.midX - (buttons.map(\.intrinsicContentSize.width).reduce(0, +) + 8 * CGFloat(buttons.count - 1)) / 2
+                var x = rect.midX - Self.rowWidth(buttons) / 2
                 for button in buttons {
                     let size = button.intrinsicContentSize
-                    button.frame = NSRect(x: x, y: top - 69 - size.height, width: size.width, height: size.height)
+                    button.frame = NSRect(x: x, y: top - 69 - second - size.height, width: size.width, height: size.height)
                     content.addSubview(button)
                     x += size.width + 8
                 }

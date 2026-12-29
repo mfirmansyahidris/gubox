@@ -179,13 +179,7 @@ final class Cleaner {
         Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
     }
 
-    /// Only an app with Full Disk Access can open this file. Trying does not make macOS ask.
-    static var hasFullDiskAccess: Bool {
-        let descriptor = open(library.appendingPathComponent("Application Support/com.apple.TCC/TCC.db").path, O_RDONLY)
-        guard descriptor >= 0 else { return false }
-        close(descriptor)
-        return true
-    }
+    static var hasFullDiskAccess: Bool { FullDiskAccess.isOn }
 
     static func openLoginItems() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.LoginItems-Settings.extension") else { return }

@@ -10,12 +10,14 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case voice
     case network
     case cleaner
+    /// Shown as "MCP".
+    case agent
     case settings
 
     var id: String { rawValue }
 
     /// Every section listed in the sidebar above Settings, in order.
-    static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .voice, .network, .cleaner]
+    static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .voice, .network, .cleaner, .agent]
 
     /// Usable on this Mac: part of the dashboard, or its feature app is installed.
     @MainActor
@@ -32,6 +34,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .voice: L10n.Section.voice
         case .network: L10n.Section.network
         case .cleaner: L10n.Section.cleaner
+        case .agent: L10n.Section.agent
         case .settings: L10n.Section.settings
         }
     }
@@ -42,7 +45,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: L10n.Section.menuBarDescription
         case .island: L10n.Section.islandDescription
         case .voice: L10n.Section.voiceDescription
-        case .home, .network, .cleaner, .settings: ""
+        case .home, .network, .cleaner, .agent, .settings: ""
         }
     }
 
@@ -55,19 +58,20 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .voice: "person.wave.2"
         case .network: "network"
         case .cleaner: "wind"
+        case .agent: "powerplug"
         case .settings: "gearshape"
         }
     }
 
     /// The separately installed app behind this section, if it has one. Sections without
-    /// one (Home, Network, Cleaner, Settings) are part of the dashboard itself.
+    /// one (Home, Network, Cleaner, MCP, Settings) are part of the dashboard itself.
     var feature: GuBoxFeature? {
         switch self {
         case .menuBar: .menuBar
         case .scroll: .scroll
         case .island: .island
         case .voice: .voice
-        case .home, .network, .cleaner, .settings: nil
+        case .home, .network, .cleaner, .agent, .settings: nil
         }
     }
 }

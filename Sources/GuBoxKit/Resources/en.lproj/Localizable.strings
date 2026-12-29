@@ -114,6 +114,7 @@
 "section.voice" = "Voice";
 "section.network" = "Network";
 "section.cleaner" = "Cleaner";
+"section.agent" = "MCP";
 "section.settings" = "Settings";
 
 /* Section descriptions */
@@ -1014,3 +1015,35 @@
 "networkAnalyzer.suspicious.count" = "Suspicious (%@)";
 "networkAnalyzer.reported" = "This server was reported for malware, phishing, scams or spam. That is a sign, not proof. guBOX did not block it.";
 "networkAnalyzer.needsList" = "Suspicious connections can't be checked right now";
+
+/* MCP page */
+"agent.access" = "Let Claude use guBOX";
+"agent.off" = "Off";
+"agent.connecting" = "Connecting…";
+"agent.connected" = "Connected to Claude Code";
+"agent.notConnected" = "Not connected to Claude Code";
+"agent.otherCopy" = "Claude Code uses another copy of guBOX";
+"agent.noClaude" = "On. Claude Code is not on this Mac";
+"agent.failed" = "Claude Code could not add guBOX";
+"agent.connect" = "Connect";
+"agent.others" = "Other agents";
+"agent.othersDetail" = "Any agent that supports MCP can connect";
+"agent.copySetup" = "Copy setup";
+"agent.copied" = "Copied";
+"agent.inNotch" = "In the notch";
+"agent.addNotch" = "Add Notch";
+"agent.readOnly" = "Read only";
+"agent.alert" = "Show an alert";
+"agent.alertDetail" = "When a long task ends or needs you";
+"agent.question" = "Ask you a question";
+"agent.questionDetail" = "With up to three buttons, and wait for your answer";
+"agent.shelf" = "Put files on the File shelf";
+"agent.shelfDetail" = "Ready for you to drag where you need them";
+"agent.awake" = "Keep the Mac awake";
+"agent.awakeDetail" = "For up to 4 hours. Not with the lid closed";
+"agent.figures" = "The Mac's figures";
+"agent.figuresDetail" = "CPU, memory, disk, battery, temperature and busiest apps";
+"agent.disk" = "What fills the disk";
+"agent.diskDetail" = "Sizes of folders, caches and leftovers. Nothing can be moved";
+"agent.connections" = "Network connections";
+"agent.connectionsDetail" = "Which app connects where, while Network records. Shows your habits online";

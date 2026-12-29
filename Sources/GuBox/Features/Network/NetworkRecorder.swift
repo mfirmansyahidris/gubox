@@ -76,6 +76,8 @@ final class NetworkRecorder {
     @ObservationIgnored private var ticks = 0
     @ObservationIgnored private var knowsProcess = false
     @ObservationIgnored private var stoppedAt: Date?
+    /// Answers an agent that asks for the connections, while recording.
+    @ObservationIgnored private var agents: AgentListener?
 
     private static let folderKey = "network.folder"
 
@@ -209,6 +211,12 @@ final class NetworkRecorder {
         alerted = []
         stoppedAt = nil
         isRecording = true
+        agents = AgentListener(at: AgentSocket.dashboard) { [weak self] call in
+            guard let self, case .connections(let app) = call.request, AgentTool.connections.isOffered(hasNotch: false) else {
+                return call.answer(.failed("The user switched this off in guBOX."))
+            }
+            call.answer(.done(self.log.connections(app: app)))
+        }
         activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Recording requests")
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -234,6 +242,8 @@ final class NetworkRecorder {
         activity = nil
         stoppedAt = Date()
         isRecording = false
+        agents?.stop()
+        agents = nil
         message = reason ?? (mode == .log
             ? L10n.NetworkAnalyzer.stoppedLog
             : L10n.NetworkAnalyzer.stoppedApps(target.name))

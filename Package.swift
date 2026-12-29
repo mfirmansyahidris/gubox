@@ -10,7 +10,8 @@ let package = Package(
         .executable(name: "GuBoxBar", targets: ["GuBoxBar"]),
         .executable(name: "GuBoxScroll", targets: ["GuBoxScroll"]),
         .executable(name: "GuBoxNotch", targets: ["GuBoxNotch"]),
-        .executable(name: "GuBoxVoice", targets: ["GuBoxVoice"])
+        .executable(name: "GuBoxVoice", targets: ["GuBoxVoice"]),
+        .executable(name: "GuBoxMCP", targets: ["GuBoxMCP"])
     ],
     dependencies: [
         // Terminal emulator for the notch panel (MIT). Only the Notch helper links it.
@@ -36,7 +37,7 @@ let package = Package(
             name: "GuBoxUpdate",
             path: "Sources/GuBoxUpdate"
         ),
-        // Finds files that can go and moves them to the Trash. Only the dashboard links it.
+        // Finds files that can go and moves them to the Trash. The dashboard and the MCP server link it.
         .target(
             name: "GuBoxClean",
             path: "Sources/GuBoxClean"
@@ -78,6 +79,23 @@ let package = Package(
             name: "GuBoxVoice",
             dependencies: ["GuBoxKit"],
             path: "Sources/GuBoxVoice"
+        ),
+        // What Claude and other agents can use, over MCP. Started by the agent, for as long as
+        // its session runs.
+        .target(
+            name: "GuBoxAgent",
+            dependencies: ["GuBoxClean", "GuBoxCore", "GuBoxKit"],
+            path: "Sources/GuBoxAgent"
+        ),
+        .executableTarget(
+            name: "GuBoxMCP",
+            dependencies: ["GuBoxAgent", "GuBoxKit"],
+            path: "Sources/GuBoxMCP"
+        ),
+        .testTarget(
+            name: "GuBoxAgentTests",
+            dependencies: ["GuBoxAgent"],
+            path: "Tests/GuBoxAgentTests"
         ),
         .testTarget(
             name: "GuBoxKitTests",

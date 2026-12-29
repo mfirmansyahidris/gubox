@@ -79,6 +79,7 @@ With Homebrew alone: `brew uninstall --cask gubox`, with `--zap` to delete the s
 | Voice    | Available   | guBOX Mic, a microphone for calls that passes only your voice and leaves out other people. Needs Microphone access for guBOX Voice only |
 | Network  | Available   | Network Analyzer, a running log with filters. Apps opens one app and shows each of its requests, with no network change. Log shows the new HTTPS connections of every app; it adds firewall rules after your password and removes them when you stop. With lists that guBOX downloads once a day while you use Network ([HaGeZi TIF Mini](https://github.com/hagezi/dns-blocklists), GPL-3.0, and [Feodo Tracker](https://feodotracker.abuse.ch)), connections to servers reported for malware, phishing, scams or spam are marked and shown on the notch; the check is made on your Mac and blocks nothing |
 | Cleaner  | Available   | Clean up, uninstall, startup items, large files, duplicates, a disk map and a review of the Trash |
+| MCP      | Available   | Lets Claude Code, and other agents that support MCP, show alerts and questions in the notch, put files on the File shelf, keep the Mac awake, and read the Mac's figures and disk use. Off until you switch it on |
 
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.
@@ -267,6 +268,26 @@ The models are [WeSpeaker ResNet34](https://huggingface.co/FluidInference/speake
 (CC BY 4.0), cut down by `Scripts/shrink-voice-model.py` to one voice and 1.6 seconds at a
 time, and [Silero VAD](https://huggingface.co/FluidInference/silero-vad-coreml) (MIT).
 
+### MCP
+
+The MCP page lets Claude use parts of guBOX. The switch at the top adds guBOX to Claude Code's
+own list of MCP servers (`claude mcp add --scope user`) and takes it out again; sessions that
+are already open find it after a restart. For other agents, **Copy setup** copies what they need.
+
+- **In the notch**: a short alert, a question with up to three buttons that waits for your
+  answer, files on the File shelf (never moved from where they are), and keep awake for up to
+  4 hours, never with the lid closed. These need the Notch.
+- **Read only**: the Mac's figures, what fills the disk, and, off until you switch it on, the
+  connections that Network records (apps and servers, no pages).
+- Each has its own switch. An agent does not see what is switched off.
+- Agents can't move or delete files with guBOX, record the screen, or use Voice or the
+  terminals in the notch.
+
+What an agent reads this way goes to the company that runs it, as with anything else it reads.
+The agent starts the server, `guBOX.app/Contents/MacOS/GuBoxMCP`, which runs as long as the
+agent's session. It reaches the Notch through a socket in `~/Library/Application Support/guBOX`
+that only you can open.
+
 ## Processes
 
 guBOX is not one long-running app. Each feature that has to keep running is its
@@ -279,6 +300,7 @@ own small process, and the dashboard runs only while you use it:
 | `guBOX Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
 | `guBOX Notch.app` (notch panel: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
 | `guBOX Voice.app` (microphone for your voice only) | AppKit + Core ML | always | small; listens only while guBOX Mic is in use, then ~3% of one core |
+| `GuBoxMCP` (MCP server) | no UI | one for each agent session, while MCP is set up | ~4 MB |
 
 The helpers are inside `guBOX.app`, so Applications shows one app. Opening guBOX starts the
 helpers of the features you added. Closing the dashboard quits it
@@ -392,7 +414,9 @@ Sources/
     Design/ Formatting/ Localization/ Support/
     Resources/            <lang>.lproj/Localizable.strings
   GuBoxUpdate/            Finds, verifies and installs new releases; only the dashboard links it
-  GuBoxClean/             Finds what can go, moves it to the Trash and back; only the dashboard links it
+  GuBoxClean/             Finds what can go, moves it to the Trash and back; the dashboard and MCP link it
+  GuBoxAgent/             What agents can use over MCP: messages, tools and what they return
+  GuBoxMCP/               The MCP server, a small program around GuBoxAgent
   GuBoxBar/               Menu bar helper: status item and AppKit panel
   GuBoxScroll/            Scroll helper: event tap that flips scrolling per device
   GuBoxNotch/             Notch helper: notch windows, animation, light, buttons, tabs
@@ -406,6 +430,7 @@ Sources/
     Core/                 SwiftUI design tokens and layout
 Tests/GuBoxCoreTests/     Swift Testing unit tests for readers and calculations
 Tests/GuBoxKitTests/      Swift Testing unit tests for shared settings
+Tests/GuBoxAgentTests/    Swift Testing tests of the MCP server's messages
 Tests/GuBoxUpdateTests/   Swift Testing tests that update made-up apps in a temporary folder
 Tests/GuBoxCleanTests/    Swift Testing tests that clean made-up homes in a temporary folder
 Tests/GuBoxVoiceTests/    Swift Testing tests for the voice filter

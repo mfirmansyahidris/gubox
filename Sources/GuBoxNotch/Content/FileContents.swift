@@ -112,13 +112,14 @@ final class ShelfContent: NSObject, IslandContent {
     /// Apps and folders are pinned where they are: moving an app into the shelf's folder
     /// could break it, and a folder is rarely meant to leave its place. Other files are
     /// kept, copied or moved as the shelf's mode says.
-    func add(_ new: [URL]) {
+    /// `moves` false: never out of where they are.
+    func add(_ new: [URL], moves: Bool = true) {
         let fresh = new.filter { url in !entries.contains { $0.url == url } }
         guard !fresh.isEmpty else { return }
         let stays = fresh.filter(Self.staysInPlace)
         let files = fresh.filter { !Self.staysInPlace($0) }
         append(stays, pinned: true)
-        let mode = self.mode
+        let mode = !moves && self.mode == .move ? .keep : self.mode
         // Files already on the shelf, and pointers, need no copying.
         if mode == .keep || files.allSatisfy(Self.owns) {
             append(files, pinned: false)

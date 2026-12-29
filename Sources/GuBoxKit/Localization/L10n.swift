@@ -855,6 +855,39 @@ public enum L10n {
         public static var quit: String { tr("panel.quit") }
     }
 
+    public enum Agent {
+        public static var access: String { tr("agent.access") }
+        public static var off: String { tr("agent.off") }
+        public static var connecting: String { tr("agent.connecting") }
+        public static var connected: String { tr("agent.connected") }
+        public static var notConnected: String { tr("agent.notConnected") }
+        public static var otherCopy: String { tr("agent.otherCopy") }
+        public static var noClaude: String { tr("agent.noClaude") }
+        public static var failed: String { tr("agent.failed") }
+        public static var connect: String { tr("agent.connect") }
+        public static var others: String { tr("agent.others") }
+        public static var othersDetail: String { tr("agent.othersDetail") }
+        public static var copySetup: String { tr("agent.copySetup") }
+        public static var copied: String { tr("agent.copied") }
+        public static var inNotch: String { tr("agent.inNotch") }
+        public static var addNotch: String { tr("agent.addNotch") }
+        public static var readOnly: String { tr("agent.readOnly") }
+        public static var alert: String { tr("agent.alert") }
+        public static var alertDetail: String { tr("agent.alertDetail") }
+        public static var question: String { tr("agent.question") }
+        public static var questionDetail: String { tr("agent.questionDetail") }
+        public static var shelf: String { tr("agent.shelf") }
+        public static var shelfDetail: String { tr("agent.shelfDetail") }
+        public static var awake: String { tr("agent.awake") }
+        public static var awakeDetail: String { tr("agent.awakeDetail") }
+        public static var figures: String { tr("agent.figures") }
+        public static var figuresDetail: String { tr("agent.figuresDetail") }
+        public static var disk: String { tr("agent.disk") }
+        public static var diskDetail: String { tr("agent.diskDetail") }
+        public static var connections: String { tr("agent.connections") }
+        public static var connectionsDetail: String { tr("agent.connectionsDetail") }
+    }
+
     public enum Cleaner {
         /// By the name of the kind or tool, such as "leftovers".
         public static func title(_ kind: String) -> String { tr("cleaner.\(kind)") }
@@ -1050,6 +1083,7 @@ public enum L10n {
         public static var menuBar: String { tr("section.menuBar") }
         public static var island: String { tr("section.island") }
         public static var cleaner: String { tr("section.cleaner") }
+        public static var agent: String { tr("section.agent") }
         public static var voice: String { tr("section.voice") }
         public static var network: String { tr("section.network") }
         public static var settings: String { tr("section.settings") }
