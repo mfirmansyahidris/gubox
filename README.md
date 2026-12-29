@@ -35,7 +35,7 @@ guBOX needs macOS 14 Sonoma or later and Apple silicon. Install it in one of two
 guBOX is not notarized by Apple, so macOS blocks it the first time, whichever way you
 installed it. [Allow it once](#if-macos-blocks-gubox) and it opens normally from then on.
 
-The first time it opens, guBOX asks which features to add: Menu bar, Scroll or Notch. The
+The first time it opens, guBOX asks which features to add: Menu bar, Scroll, Notch or Voice. The
 ones you leave out stay in the sidebar under "Not installed", each with an Add button. To
 remove one again, right-click it in the sidebar; its settings are kept.
 
@@ -76,6 +76,7 @@ With Homebrew alone: `brew uninstall --cask gubox`, with `--zap` to delete the s
 | Menu bar | Available   | Indicators: live stats in the menu bar and a mini dashboard panel. Collapse: hide other apps' icons behind an arrow. |
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for guBOX Scroll only |
 | Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch, screen recorder) |
+| Voice    | Available   | guBOX Mic, a microphone for calls that passes only your voice and leaves out other people. Needs Microphone access for guBOX Voice only |
 | Cleaner  | Available   | Clean up, uninstall, startup items, large files, duplicates, a disk map and a review of the Trash |
 
 Each metric card can switch between display styles: number, number and ring,
@@ -220,6 +221,39 @@ current settings and the real one's shapes, light and timing. Only the clipping 
 opening costs a brief 1–9% of one core. Measured on an M-series Mac: about 10 MB
 before the first opening, about 28 MB with the terminal open.
 
+### Voice
+
+guBOX Voice adds a microphone to the Mac, **guBOX Mic**. Choose it in a call app, and the
+app hears you but not the people around you. The Voice page sets it up in three steps:
+Microphone access, installing guBOX Mic (an audio driver in `/Library/Audio/Plug-Ins/HAL`,
+so macOS asks for an administrator's password and sound stops for a moment), and about 30
+seconds of your voice. Removing the feature in the sidebar removes the driver too;
+**Uninstall Voice** on the page also takes back Microphone access and removes your saved
+voice and the settings.
+
+- Everything runs on this Mac. A voice is kept as 256 numbers in
+  `~/Library/Application Support/guBOX Voice`, readable by you only; the recording is not kept.
+- The real microphone is on only while an app uses guBOX Mic, or while you test or record on
+  the page.
+- The page shows live how a voice is recognised: the spectrum of the sound, the voice in it
+  next to the saved one, and how well they match. It is worked out only while the page is open.
+- **Test** records up to 15 seconds and plays back what other apps would hear. Change
+  **Matching** or a switch and play it again to compare on the same sound. It is kept in memory only,
+  until you leave the page.
+- What passes comes out about 0.8 seconds late: a voice can't be told from less. With **Only
+  my voice** off, everyone passes without that delay.
+- Your voice is recorded in four tones (normal, a little higher, high, a little lower), as one
+  that goes up or down a lot sounds like someone else's to the model. The page measures the
+  tone and only counts the one it asks for. Matching any of the four lets you through.
+- **Reduce noise** takes out fans, keyboards and the like, with the Sound Isolation that is
+  part of macOS; **Strength** sets how much of them goes. It is a switch of its own: with **Only my voice** off, it adds 0.1 seconds.
+- It opens and closes, and does not take voices apart: someone who talks at the same time as
+  you is heard too. Voices much like yours can slip through; **Matching** sets how strict it is.
+
+The models are [WeSpeaker ResNet34](https://huggingface.co/FluidInference/speaker-diarization-coreml)
+(CC BY 4.0), cut down by `Scripts/shrink-voice-model.py` to one voice and 1.6 seconds at a
+time, and [Silero VAD](https://huggingface.co/FluidInference/silero-vad-coreml) (MIT).
+
 ## Processes
 
 guBOX is not one long-running app. Each feature that has to keep running is its
@@ -231,6 +265,7 @@ own small process, and the dashboard runs only while you use it:
 | `guBOX Menu Bar.app` (menu bar items, panel, hover cards) | AppKit only | always | ~11–13 MB |
 | `guBOX Scroll.app` (scroll direction per device) | AppKit only | always | small; works only while you scroll |
 | `guBOX Notch.app` (notch panel: buttons and tabs) | AppKit + SwiftTerm | always | ~10 MB, ~28 MB with the terminal open |
+| `guBOX Voice.app` (microphone for your voice only) | AppKit + Core ML | always | small; listens only while guBOX Mic is in use, then ~3% of one core |
 
 The helpers are inside `guBOX.app`, so Applications shows one app. Opening guBOX starts the
 helpers of the features you added. Closing the dashboard quits it
@@ -250,6 +285,7 @@ in `Contents/Library/LoginItems`:
 | `guBOX Menu Bar.app` | Menu bar indicators and collapsing other apps' icons |
 | `guBOX Scroll.app` | Scroll direction per device (needs Accessibility for this app) |
 | `guBOX Notch.app` | Notch panel with buttons and tabs (permissions only for the tabs that need them) |
+| `guBOX Voice.app` | Microphone for your voice only, with its driver, guBOX Mic (needs Microphone for this app) |
 
 Adding a feature turns it on (a setting) and starts its app, without a download or another
 Open Anyway; the ones you haven't added are listed under "Not installed". Each time it opens,
@@ -347,6 +383,8 @@ Sources/
   GuBoxBar/               Menu bar helper: status item and AppKit panel
   GuBoxScroll/            Scroll helper: event tap that flips scrolling per device
   GuBoxNotch/             Notch helper: notch windows, animation, light, buttons, tabs
+  GuBoxVoice/             Voice helper: microphone in, voice filter, guBOX Mic out
+  GuBoxMic/               guBOX Mic, the audio driver, in C; built by Scripts/bundle-app.sh
   GuBox/                  Dashboard app (SwiftUI)
     App/                  Entry point, composition root, dashboard window, installed features
     Navigation/           Sidebar, sections, root split view
@@ -357,10 +395,12 @@ Tests/GuBoxCoreTests/     Swift Testing unit tests for readers and calculations
 Tests/GuBoxKitTests/      Swift Testing unit tests for shared settings
 Tests/GuBoxUpdateTests/   Swift Testing tests that update made-up apps in a temporary folder
 Tests/GuBoxCleanTests/    Swift Testing tests that clean made-up homes in a temporary folder
+Tests/GuBoxVoiceTests/    Swift Testing tests for the voice filter
 Scripts/bundle-app.sh     Builds guBOX into build/, and the DMG, cask and zip into build/dist/
 Scripts/release.sh        Builds a release: the DMG, and the signed files the dashboard updates from
 Scripts/release-key.swift Makes the release key and signs with it
 Packaging/gubox.rb        Homebrew cask template
+Support/Voice/            The two models of Voice
 Support/Info.plist        App bundle Info.plist template
 Support/AppIcon.icns      Icon of every app, drawn from Support/Logo/gubox-icon.svg. No 16 or 32 px
                           pictures: macOS 26 would put those on a grey tile

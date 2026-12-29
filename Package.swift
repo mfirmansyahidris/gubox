@@ -9,7 +9,8 @@ let package = Package(
         .executable(name: "GuBox", targets: ["GuBox"]),
         .executable(name: "GuBoxBar", targets: ["GuBoxBar"]),
         .executable(name: "GuBoxScroll", targets: ["GuBoxScroll"]),
-        .executable(name: "GuBoxNotch", targets: ["GuBoxNotch"])
+        .executable(name: "GuBoxNotch", targets: ["GuBoxNotch"]),
+        .executable(name: "GuBoxVoice", targets: ["GuBoxVoice"])
     ],
     dependencies: [
         // Terminal emulator for the notch panel (MIT). Only the Notch helper links it.
@@ -64,6 +65,13 @@ let package = Package(
             dependencies: ["GuBoxCore", "GuBoxKit", .product(name: "SwiftTerm", package: "SwiftTerm")],
             path: "Sources/GuBoxNotch"
         ),
+        // Voice helper: lets only the user's voice through to guBOX Mic. Its models and the
+        // driver (Sources/GuBoxMic, in C) are added by Scripts/bundle-app.sh.
+        .executableTarget(
+            name: "GuBoxVoice",
+            dependencies: ["GuBoxKit"],
+            path: "Sources/GuBoxVoice"
+        ),
         .testTarget(
             name: "GuBoxKitTests",
             dependencies: ["GuBoxKit"],
@@ -88,6 +96,11 @@ let package = Package(
             name: "GuBoxNotchTests",
             dependencies: ["GuBoxNotch"],
             path: "Tests/GuBoxNotchTests"
+        ),
+        .testTarget(
+            name: "GuBoxVoiceTests",
+            dependencies: ["GuBoxVoice"],
+            path: "Tests/GuBoxVoiceTests"
         )
     ]
 )

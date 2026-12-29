@@ -20,14 +20,17 @@ cask "gubox" do
     "io.github.mfirmansyahidris.gubox.bar",
     "io.github.mfirmansyahidris.gubox.notch",
     "io.github.mfirmansyahidris.gubox.scroll",
+    "io.github.mfirmansyahidris.gubox.voice",
   ]
 
   # The three apps are from guBOX 0.1.0, which installed its features next to itself.
-  zap trash: [
+  zap delete: "/Library/Audio/Plug-Ins/HAL/guBOX Mic.driver",
+      trash:  [
     "#{appdir}/guBOX Menu Bar.app",
     "#{appdir}/guBOX Notch.app",
     "#{appdir}/guBOX Scroll.app",
     "~/Library/Application Support/guBOX Notch",
+    "~/Library/Application Support/guBOX Voice",
     "~/Library/Application Support/guBOX",
     "~/Library/Caches/io.github.mfirmansyahidris.gubox",
     "~/Library/HTTPStorages/io.github.mfirmansyahidris.gubox",
@@ -35,6 +38,7 @@ cask "gubox" do
     "~/Library/Preferences/io.github.mfirmansyahidris.gubox.notch.plist",
     "~/Library/Preferences/io.github.mfirmansyahidris.gubox.plist",
     "~/Library/Preferences/io.github.mfirmansyahidris.gubox.scroll.plist",
+    "~/Library/Preferences/io.github.mfirmansyahidris.gubox.voice.plist",
     "~/Library/Saved Application State/io.github.mfirmansyahidris.gubox.savedState",
   ]
 end

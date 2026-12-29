@@ -9,6 +9,10 @@ public final class QuitWhenTrashed {
     public init(_ feature: GuBoxFeature) {
         watcher.onTrashed = {
             FeatureLoginItem.leave(for: feature)
+            // The Notch asks what to do and takes guBOX Mic away itself, when it is there.
+            if feature == .voice, VoiceDriver.isInstalled, !GuBoxProcess.isRunning(GuBoxProcess.islandID) {
+                _ = VoiceDriver.remove.runHere()
+            }
             NSApp.terminate(nil)
         }
         watcher.start()

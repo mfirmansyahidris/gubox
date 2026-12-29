@@ -80,6 +80,13 @@ final class FeatureCatalog {
         refresh()
     }
 
+    /// Takes Voice off with everything it was given. False when something is still there.
+    func uninstallVoice() async -> Bool {
+        let isDone = (try? await Uninstaller.uninstallVoice()) != nil
+        refresh()
+        return isDone
+    }
+
     func closeWelcome() {
         showsWelcome = false
         GuBoxProcess.sharedDefaults.set(true, forKey: Self.welcomeSeenKey)

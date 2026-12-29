@@ -7,12 +7,14 @@
 #       guBOX Menu Bar.app    menu bar feature (keeps running)
 #       guBOX Scroll.app      scroll direction feature (keeps running)
 #       guBOX Notch.app       notch panel with a terminal (keeps running)
+#       guBOX Voice.app       microphone for the user's voice only (keeps running), with
+#                             its driver, guBOX Mic
 #
 # In <output-dir>/dist: gubox-<version>.dmg to download, gubox.rb (the Homebrew cask for
 # that DMG) and gubox-<version>.zip for the dashboard's updates.
 #
 # Usage: Scripts/bundle-app.sh [output-dir]
-#   FEATURES="menubar scroll notch"  which features to put in (default: all)
+#   FEATURES="menubar scroll notch voice"  which features to put in (default: all)
 #   SIGN_IDENTITY="name"             code signing certificate (default: ad-hoc). Releases
 #                                    must all use the same one: macOS ties Accessibility
 #                                    and Screen Recording access to it.
@@ -58,7 +60,7 @@ make_app() {
     chmod -R u+w "$app"
 }
 
-FEATURES="${FEATURES:-menubar scroll notch}"
+FEATURES="${FEATURES:-menubar scroll notch voice}"
 DIST="$OUT_DIR/dist"
 APP="$OUT_DIR/guBOX.app"
 mkdir -p "$OUT_DIR" "$DIST"
@@ -67,7 +69,20 @@ mkdir -p "$OUT_DIR" "$DIST"
 add_feature() {
     local app="$APP/Contents/Library/LoginItems/$1.app"
     make_app "$app" "$2" "$3" "$1" true
+    if [ "$2" = GuBoxVoice ]; then add_voice "$app/Contents/Resources"; fi
     codesign --force --sign "$SIGN_IDENTITY" "$app" >/dev/null
+}
+
+# add_voice <resources>: the models, and the driver that VoiceDriver installs
+add_voice() {
+    local driver="$1/guBOX Mic.driver"
+    cp -R "$ROOT/Support/Voice/"*.mlmodelc "$1/"
+    mkdir -p "$driver/Contents/MacOS"
+    cp "$ROOT/Sources/GuBoxMic/Info.plist" "$driver/Contents/"
+    clang -O2 -Wall -bundle -fvisibility=hidden -arch arm64 -mmacosx-version-min=14.0 \
+        "$ROOT/Sources/GuBoxMic/driver.c" -framework CoreAudio -framework CoreFoundation \
+        -o "$driver/Contents/MacOS/guBOX Mic"
+    codesign --force --sign "$SIGN_IDENTITY" "$driver" >/dev/null
 }
 
 # guBOX was called Lookout: remove those builds, or `make install` would copy them too.
@@ -80,6 +95,7 @@ for feature in $FEATURES; do
         menubar) add_feature "guBOX Menu Bar" GuBoxBar "$BUNDLE_ID.bar" ;;
         scroll) add_feature "guBOX Scroll" GuBoxScroll "$BUNDLE_ID.scroll" ;;
         notch) add_feature "guBOX Notch" GuBoxNotch "$BUNDLE_ID.notch" ;;
+        voice) add_feature "guBOX Voice" GuBoxVoice "$BUNDLE_ID.voice" ;;
         *) echo "Unknown feature: $feature" >&2; exit 1 ;;
     esac
 done

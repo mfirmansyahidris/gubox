@@ -39,7 +39,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>guBOX Notch's Mirror shows your camera, only while it is open.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>guBOX Notch's Record screen adds your voice to a recording, only while it records with Microphone on.</string>
+	<string>guBOX Voice passes your voice on to guBOX Mic, only while an app uses it or you test it. guBOX Notch's Record screen adds your voice to a recording, only with Microphone on.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>guBOX Notch's Screenshots tab shows your latest screenshots. Cleaner looks for large and duplicate files.</string>
 	<key>NSDocumentsFolderUsageDescription</key>

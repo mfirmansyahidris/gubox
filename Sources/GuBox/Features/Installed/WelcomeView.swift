@@ -4,7 +4,7 @@ import SwiftUI
 /// In place of Overview the first time guBOX opens without any feature: choose which to add.
 struct WelcomeView: View {
     @Environment(FeatureCatalog.self) private var catalog
-    /// Scroll needs Accessibility access, so it is left for the user to choose.
+    /// Scroll and Voice need permissions, so they are left for the user to choose.
     @State private var chosen: Set<GuBoxFeature> = [.menuBar, .island]
 
     private var sections: [AppSection] {

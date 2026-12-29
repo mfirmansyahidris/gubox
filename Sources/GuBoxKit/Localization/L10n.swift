@@ -96,6 +96,7 @@ public enum L10n {
         public static var privacy: String { tr("about.privacy") }
         public static var acknowledgements: String { tr("about.acknowledgements") }
         public static var swiftTerm: String { tr("about.swiftTerm") }
+        public static var voiceModels: String { tr("about.voiceModels") }
         public static var viewLicense: String { tr("about.viewLicense") }
         public static var copyright: String { tr("about.copyright") }
         public static var done: String { tr("about.done") }
@@ -144,6 +145,93 @@ public enum L10n {
         public static var accessRequest: String { tr("scroll.access.request") }
         public static var accessOpenSettings: String { tr("scroll.access.openSettings") }
         public static var accessSteps: String { tr("scroll.access.steps") }
+    }
+
+    public enum Voice {
+        public static var stepMicrophone: String { tr("voice.step.microphone") }
+        public static var stepMicrophoneDetail: String { tr("voice.step.microphone.detail") }
+        public static var stepMicrophoneDenied: String { tr("voice.step.microphone.denied") }
+        public static var allow: String { tr("voice.allow") }
+        public static var openSettings: String { tr("voice.openSettings") }
+        public static var stepDriver: String { tr("voice.step.driver") }
+        public static var stepDriverDetail: String { tr("voice.step.driver.detail") }
+        public static var stepDriverOutdated: String { tr("voice.step.driver.outdated") }
+        public static var install: String { tr("voice.install") }
+        public static var update: String { tr("voice.update") }
+        public static var driverInstallPrompt: String { tr("voice.driver.installPrompt") }
+        public static var driverRemovePrompt: String { tr("voice.driver.removePrompt") }
+        public static var driverFailed: String { tr("voice.driver.failed") }
+        public static var yourVoice: String { tr("voice.yourVoice") }
+        public static var yourVoiceMissing: String { tr("voice.yourVoice.missing") }
+        public static var yourVoiceSaved: String { tr("voice.yourVoice.saved") }
+        public static var yourVoiceFewTones: String { tr("voice.yourVoice.fewTones") }
+        public static var recordingPause: String { tr("voice.recording.pause") }
+        public static var skipTone: String { tr("voice.tone.skip") }
+        public static var toneGood: String { tr("voice.tone.good") }
+        public static var toneTooLow: String { tr("voice.tone.tooLow") }
+        public static var toneTooHigh: String { tr("voice.tone.tooHigh") }
+        public static var toneYou: String { tr("voice.tone.you") }
+        public static var toneNormal: String { tr("voice.tone.normal") }
+        public static var toneHigher: String { tr("voice.tone.higher") }
+        public static var toneHigh: String { tr("voice.tone.high") }
+        public static var toneLower: String { tr("voice.tone.lower") }
+        public static var toneNormalPrompt: String { tr("voice.tone.normal.prompt") }
+        public static var toneHigherPrompt: String { tr("voice.tone.higher.prompt") }
+        public static var toneHighPrompt: String { tr("voice.tone.high.prompt") }
+        public static var toneLowerPrompt: String { tr("voice.tone.lower.prompt") }
+        public static var toneNormalHint: String { tr("voice.tone.normal.hint") }
+        public static var toneHigherHint: String { tr("voice.tone.higher.hint") }
+        public static var toneHighHint: String { tr("voice.tone.high.hint") }
+        public static var toneLowerHint: String { tr("voice.tone.lower.hint") }
+        public static func toneCount(_ now: Int, _ all: Int) -> String { tr("voice.tone.count", String(now), String(all)) }
+        public static var deleteVoice: String { tr("voice.deleteVoice") }
+        public static var deleteVoiceTitle: String { tr("voice.deleteVoice.title") }
+        public static var deleteVoiceDetail: String { tr("voice.deleteVoice.detail") }
+        public static var deleteVoiceConfirm: String { tr("voice.deleteVoice.confirm") }
+        public static var record: String { tr("voice.record") }
+        public static var recordAgain: String { tr("voice.recordAgain") }
+        public static var cancel: String { tr("voice.cancel") }
+        public static var idle: String { tr("voice.state.idle") }
+        public static var quiet: String { tr("voice.state.quiet") }
+        public static var passing: String { tr("voice.state.passing") }
+        public static var everyone: String { tr("voice.state.everyone") }
+        public static var muted: String { tr("voice.state.muted") }
+        public static var test: String { tr("voice.test") }
+        public static var stopTest: String { tr("voice.stopTest") }
+        public static var playAgain: String { tr("voice.playAgain") }
+        public static var playing: String { tr("voice.state.playing") }
+        public static var testCaption: String { tr("voice.test.caption") }
+        public static var spectrum: String { tr("voice.spectrum") }
+        public static var spectrumStart: String { tr("voice.spectrum.start") }
+        public static var spectrumEnd: String { tr("voice.spectrum.end") }
+        public static var savedVoice: String { tr("voice.savedVoice") }
+        public static var heardNow: String { tr("voice.heardNow") }
+        public static var match: String { tr("voice.match") }
+        public static func limit(_ share: String) -> String { tr("voice.limit", share) }
+        public static var hint: String { tr("voice.hint") }
+        public static var microphone: String { tr("voice.microphone") }
+        public static var microphoneAuto: String { tr("voice.microphone.auto") }
+        public static var onlyMyVoice: String { tr("voice.onlyMyVoice") }
+        public static var onlyMyVoiceCaption: String { tr("voice.onlyMyVoice.caption") }
+        public static var reduceNoise: String { tr("voice.reduceNoise") }
+        public static var noiseStrength: String { tr("voice.noiseStrength") }
+        public static var noiseStrengthCaption: String { tr("voice.noiseStrength.caption") }
+        public static var reduceNoiseCaption: String { tr("voice.reduceNoise.caption") }
+        public static var matching: String { tr("voice.matching") }
+        public static var relaxed: String { tr("voice.matching.relaxed") }
+        public static var strict: String { tr("voice.matching.strict") }
+        public static var reset: String { tr("voice.matching.reset") }
+        public static var matchingCaption: String { tr("voice.matching.caption") }
+        public static var startAtLoginCaption: String { tr("voice.startAtLogin.caption") }
+        public static var problemNoMicrophone: String { tr("voice.problem.noMicrophone") }
+        public static var problemModels: String { tr("voice.problem.models") }
+        public static var uninstall: String { tr("voice.uninstall") }
+        public static var uninstallCaption: String { tr("voice.uninstall.caption") }
+        public static var uninstallButton: String { tr("voice.uninstall.button") }
+        public static var uninstallTitle: String { tr("voice.uninstall.title") }
+        public static var uninstallDetail: String { tr("voice.uninstall.detail") }
+        public static var uninstallConfirm: String { tr("voice.uninstall.confirm") }
+        public static var uninstallFailed: String { tr("voice.uninstall.failed") }
     }
 
     /// Battery, heat, CPU, memory and disk alerts on the notch.
@@ -880,10 +968,12 @@ public enum L10n {
         public static var menuBar: String { tr("section.menuBar") }
         public static var island: String { tr("section.island") }
         public static var cleaner: String { tr("section.cleaner") }
+        public static var voice: String { tr("section.voice") }
         public static var settings: String { tr("section.settings") }
         public static var scrollDescription: String { tr("section.scroll.description") }
         public static var menuBarDescription: String { tr("section.menuBar.description") }
         public static var islandDescription: String { tr("section.island.description") }
+        public static var voiceDescription: String { tr("section.voice.description") }
     }
 }
 

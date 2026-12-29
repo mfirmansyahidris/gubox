@@ -49,6 +49,11 @@ public final class AppSettings {
         didSet { persist { island.save(to: $0) } }
     }
 
+    /// Whose voice guBOX Mic lets through, applied by the Voice helper.
+    public var voice: VoiceSettings {
+        didSet { persist { voice.save(to: $0) } }
+    }
+
     /// The user's menu bar items, in display order (left to right).
     public private(set) var statusItems: [StatusItemEntry] {
         didSet { persist(saveStatusItems) }
@@ -71,6 +76,7 @@ public final class AppSettings {
         menuBarAutoCollapse = Self.loadAutoCollapse(from: defaults)
         scroll = ScrollSettings.load(from: defaults)
         island = IslandSettings.load(from: defaults)
+        voice = VoiceSettings.load(from: defaults)
         statusItems = Self.loadStatusItems(from: defaults)
     }
 
@@ -169,6 +175,10 @@ public final class AppSettings {
         let island = IslandSettings.load(from: defaults)
         if island != self.island {
             self.island = island
+        }
+        let voice = VoiceSettings.load(from: defaults)
+        if voice != self.voice {
+            self.voice = voice
         }
         let items = Self.loadStatusItems(from: defaults)
         if items != statusItems {

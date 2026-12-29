@@ -43,6 +43,8 @@ struct RootView: View {
             ScrollFeatureView()
         case .island:
             IslandFeatureView()
+        case .voice:
+            VoiceFeatureView()
         case .cleaner:
             CleanerView()
         }

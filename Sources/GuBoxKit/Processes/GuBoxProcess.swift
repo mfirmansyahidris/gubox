@@ -13,6 +13,8 @@ public enum GuBoxProcess {
     public static let scrollID = "io.github.mfirmansyahidris.gubox.scroll"
     /// The Notch helper (named island in the code).
     public static let islandID = "io.github.mfirmansyahidris.gubox.notch"
+    /// The Voice helper.
+    public static let voiceID = "io.github.mfirmansyahidris.gubox.voice"
 
     /// Settings shared by every process: the dashboard's own defaults domain.
     /// UserDefaults is documented as thread-safe.
@@ -92,6 +94,10 @@ public enum GuBoxMessage: String, Sendable {
     case permissionChanged
     /// The dashboard asks the island helper to show a sample alert; the section names it.
     case previewAlert
+    /// The dashboard asks the Voice helper for something; the section is a `VoiceCommand`.
+    case voiceCommand
+    /// The Voice helper reported a new `VoiceStatus`.
+    case voiceStatusChanged
 
     private static let sectionKey = "section"
     private static let targetKey = "target"

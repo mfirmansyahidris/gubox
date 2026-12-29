@@ -7,7 +7,7 @@ struct AboutView: View {
     @Environment(UpdateCenter.self) private var updates
     @Environment(SystemMonitor.self) private var monitor
     @Environment(\.openURL) private var openURL
-    @State private var showsLicense = false
+    @State private var license: License?
 
     private static let repository = URL(string: "https://github.com/mfirmansyahidris/gubox")!
     /// Where Send feedback writes to.
@@ -47,10 +47,16 @@ struct AboutView: View {
 
             Section {
                 LabeledContent {
-                    Button(L10n.About.viewLicense) { showsLicense = true }
+                    Button(L10n.About.viewLicense) { license = .swiftTerm }
                 } label: {
                     Text("SwiftTerm")
                     Text(L10n.About.swiftTerm)
+                }
+                LabeledContent {
+                    Button(L10n.About.viewLicense) { license = .voice }
+                } label: {
+                    Text(License.voice.name)
+                    Text(L10n.About.voiceModels)
                 }
             } header: {
                 Text(L10n.About.acknowledgements)
@@ -60,7 +66,7 @@ struct AboutView: View {
             }
         }
         .formStyle(.grouped)
-        .sheet(isPresented: $showsLicense) { LicenseSheet() }
+        .sheet(item: $license) { LicenseSheet(license: $0) }
     }
 
     private var header: some View {
@@ -105,19 +111,29 @@ struct AboutView: View {
     }
 }
 
-/// SwiftTerm's licence asks to be included with every copy.
+/// These licences ask to be included with every copy.
+private enum License: String, Identifiable {
+    case swiftTerm = "SwiftTerm-LICENSE"
+    case voice = "Voice-LICENSE"
+
+    var id: String { rawValue }
+    var name: String { self == .swiftTerm ? "SwiftTerm" : "WeSpeaker, Silero VAD" }
+    var text: String {
+        ResourceBundle.current.url(forResource: rawValue, withExtension: "txt")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    }
+}
+
 private struct LicenseSheet: View {
     @Environment(\.dismiss) private var dismiss
-
-    private static let text = ResourceBundle.current.url(forResource: "SwiftTerm-LICENSE", withExtension: "txt")
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+    let license: License
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("SwiftTerm")
+            Text(license.name)
                 .font(.headline)
             ScrollView {
-                Text(Self.text)
+                Text(license.text)
                     .font(.callout)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)

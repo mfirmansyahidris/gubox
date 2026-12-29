@@ -19,6 +19,8 @@ public enum Uninstaller {
         }
         if own != GuBoxProcess.dashboardID { try await quit(GuBoxProcess.dashboardID, name: "guBOX") }
         try? FileManager.default.removeItem(at: dashboardCopy)
+        // Without the password guBOX Mic stays behind, silent.
+        if VoiceDriver.isInstalled { _ = await VoiceDriver.remove.run() }
         // Already gone when the user moved it to the Trash.
         if let app = GuBoxProcess.dashboardURL { try trash(app, name: "guBOX") }
         if withData { trashData() }
@@ -27,9 +29,46 @@ public enum Uninstaller {
     /// Turns one feature off: out of Start at login and quit. Its settings stay, for when it
     /// is added again.
     public static func remove(_ feature: GuBoxFeature) async throws {
+        if feature == .voice, VoiceDriver.isInstalled {
+            guard await VoiceDriver.remove.run() else { throw Failure(app: feature.appName) }
+        }
         await leaveLogin(feature, app: feature.appURL)
         try await quit(feature.bundleID, name: feature.appName)
         feature.isAdded = false
+    }
+
+    /// Turns Voice off and takes away all it was given: guBOX Mic, Microphone access, the saved
+    /// voice (to the Trash) and the settings. Stops at the first thing that fails, with Voice
+    /// still added, so that it can be tried again.
+    public static func uninstallVoice() async throws {
+        let feature = GuBoxFeature.voice, failure = Failure(app: feature.appName)
+        if VoiceDriver.isInstalled {
+            guard await VoiceDriver.remove.run() else { throw failure }
+        }
+        await leaveLogin(feature, app: feature.appURL)
+        try await quit(feature.bundleID, name: feature.appName)
+        guard await resetMicrophoneAccess(of: feature.bundleID) else { throw failure }
+        let voice = library.appendingPathComponent("Application Support/guBOX Voice")
+        if FileManager.default.fileExists(atPath: voice.path) { try trash(voice, name: feature.appName) }
+        VoiceSettings.forget()
+        FeatureLoginItem.keepWish(nil, for: feature)
+        feature.isAdded = false
+    }
+
+    /// Makes macOS forget the answer, so that it asks again the next time.
+    static func resetMicrophoneAccess(of bundleID: String) async -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        process.arguments = ["reset", "Microphone", bundleID]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        return await withCheckedContinuation { done in
+            process.terminationHandler = { done.resume(returning: $0.terminationStatus == 0) }
+            do { try process.run() } catch {
+                process.terminationHandler = nil
+                done.resume(returning: false)
+            }
+        }
     }
 
     /// Takes away what guBOX 0.1.0 installed next to itself; the same feature is inside guBOX
@@ -104,7 +143,7 @@ public enum Uninstaller {
     /// Everything guBOX saves; the same list as `zap` in `Packaging/gubox.rb`.
     static func dataFiles(in library: URL) -> [URL] {
         let preferences = ([GuBoxProcess.dashboardID] + GuBoxFeature.allCases.map(\.bundleID)).map { "Preferences/\($0).plist" }
-        return (["Application Support/guBOX", "Application Support/guBOX Notch",
+        return (["Application Support/guBOX", "Application Support/guBOX Notch", "Application Support/guBOX Voice",
                  // Made by macOS for the dashboard, the only one that uses the network.
                  "Caches/\(GuBoxProcess.dashboardID)", "HTTPStorages/\(GuBoxProcess.dashboardID)",
                  "Saved Application State/\(GuBoxProcess.dashboardID).savedState"] + preferences)
