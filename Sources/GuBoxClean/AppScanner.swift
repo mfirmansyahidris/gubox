@@ -2,17 +2,11 @@ import Foundation
 
 /// An app that can go, with the files it keeps in the user's Library.
 public struct RemovableApp: Identifiable, Sendable, Equatable {
-    public struct File: Identifiable, Sendable, Equatable {
-        public let url: URL
-        public internal(set) var bytes: UInt64 = 0
-        public var id: String { url.path }
-    }
-
     public let id: String
     public let name: String
-    public internal(set) var app: File
+    public internal(set) var app: SizedFile
     /// The largest first, once measured.
-    public internal(set) var files: [File]
+    public internal(set) var files: [SizedFile]
     /// Its own uninstaller has to take it away.
     public let hasSystemParts: Bool
     /// It belongs to macOS or another user, so Finder may ask for a password.
@@ -26,7 +20,11 @@ public struct RemovableApp: Identifiable, Sendable, Equatable {
         running.contains { $0.lowercased() == id || $0.lowercased().hasPrefix(id + ".") }
     }
 
-    public var item: CleanItem { CleanItem(name: name, urls: files.map(\.url), bytes: fileBytes, owners: [id]) }
+    public var item: CleanItem {
+        var item = CleanItem(name: name, urls: files.map(\.url), bytes: fileBytes, owners: [id])
+        for file in files { item.sizes[file.url] = file.bytes }
+        return item
+    }
 }
 
 /// Lists the apps and what is theirs. It only reads, and leaves out a file that another app

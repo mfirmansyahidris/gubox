@@ -53,6 +53,7 @@ private struct StartupRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
+            CleanerIcon(symbol: look.symbol, tint: look.tint, size: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.name).lineLimit(1)
                 Text(detail)
@@ -74,6 +75,14 @@ private struct StartupRow: View {
         }
         .contentShape(Rectangle())
         .help(item.labels.joined(separator: "\n"))
+    }
+
+    private var look: (symbol: String, tint: Color) {
+        switch item.kind {
+        case .login: ("power", Palette.battery)
+        case .background: ("gearshape", Palette.cpu)
+        case .schedule: ("clock", Palette.download)
+        }
     }
 
     private var detail: String {

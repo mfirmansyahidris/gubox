@@ -35,7 +35,8 @@ public struct CleanScanner: Sendable {
     private func group(_ kind: CleanKind, _ items: [CleanItem]) -> CleanGroup {
         let sized = items.map { item in
             var item = item
-            item.bytes = item.urls.reduce(0) { $0 + FolderSize.bytes(of: $1) }
+            for url in item.urls { item.sizes[url] = FolderSize.bytes(of: url) }
+            item.bytes = item.sizes.values.reduce(0, +)
             return item
         }
         .filter { $0.bytes > 0 }

@@ -2,6 +2,7 @@ import AppKit
 import GuBoxClean
 import GuBoxKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Big files, with how long ago each was opened, and a button that moves the ticked ones to
 /// the Trash.
@@ -70,6 +71,7 @@ struct UserFileRow: View {
                     .frame(width: 16)
                     .accessibilityHidden(true)
             }
+            CleanerIcon(symbol: look.symbol, tint: look.tint, size: 28)
             VStack(alignment: .leading, spacing: 1) {
                 Text(file.name).lineLimit(1).truncationMode(.middle)
                 Text(detail)
@@ -87,6 +89,16 @@ struct UserFileRow: View {
                 .help(L10n.Cleaner.showInFinder)
                 .accessibilityLabel(L10n.Cleaner.showInFinderName(file.name))
         }
+    }
+
+    private var look: (symbol: String, tint: Color) {
+        let type = UTType(filenameExtension: file.url.pathExtension)
+        func isA(_ types: UTType...) -> Bool { types.contains { type?.conforms(to: $0) == true } }
+        if isA(.movie) { return ("film", Palette.cpuSystem) }
+        if isA(.image) { return ("photo", Palette.memory) }
+        if isA(.audio) { return ("waveform", Palette.battery) }
+        if isA(.diskImage, .archive, .package) { return ("shippingbox", Palette.memoryCompressed) }
+        return ("doc", Palette.cpu)
     }
 
     /// "~/Downloads/Old"

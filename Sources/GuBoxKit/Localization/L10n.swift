@@ -866,7 +866,16 @@ public enum L10n {
         public static var showResults: String { tr("cleaner.showResults") }
         public static func found(_ size: String) -> String { tr("cleaner.found", size) }
         public static var nothing: String { tr("cleaner.nothing") }
-        public static var others: String { tr("cleaner.others") }
+        public static var noneChosen: String { tr("cleaner.chosen.none") }
+        /// "2 of 6 chosen"
+        public static func chosen(_ count: Int, _ all: Int) -> String { tr("cleaner.chosen", count, all) }
+        public static var chooseNote: String { tr("cleaner.chooseNote") }
+        public static var finderNote: String { tr("cleaner.finderNote") }
+        public static func review(_ size: String) -> String { tr("cleaner.review", size) }
+        public static var reviewTitle: String { tr("cleaner.review.title") }
+        public static var canRestoreAll: String { tr("cleaner.canRestore.all") }
+        /// By the name of the part, such as "caches".
+        public static func part(_ part: String) -> String { tr("cleaner.part.\(part)") }
         public static func show(_ kind: String) -> String { tr("cleaner.show", kind) }
         /// "Open now, so left alone: Google and Codex (6.7 GB)"
         public static func inUse(_ names: [String], _ size: String) -> String { tr("cleaner.inUse", Removal.list(names), size) }
@@ -881,6 +890,7 @@ public enum L10n {
         public static func list(_ names: [String]) -> String { Removal.list(names) }
 
         public static var back: String { tr("cleaner.back") }
+        public static var backStep: String { tr("cleaner.back.step") }
         public static var search: String { tr("cleaner.search") }
         public static func noApps(_ query: String) -> String { tr("cleaner.noApps", query) }
         public static var measuring: String { tr("cleaner.measuring") }

@@ -60,8 +60,47 @@ private let chrome = InstalledApps.App(id: "com.google.Chrome", name: "Google Ch
         #expect(found[.leftovers]?.items.isEmpty == true)
     }
 
-    @Test func ticksNeitherAtFirst() {
-        #expect(CleanKind.allCases.filter(\.isSelectedAtFirst) == [.leftovers, .logs])
+}
+
+@Suite struct ChosenFileTests {
+    private func leftovers() throws -> (Library, CleanGroup) {
+        let library = try Library(
+            "Application Support/com.acme.Tool/a", "Application Support/com.acme.Tool/b", "Application Support/com.acme.Tool/c",
+            "Caches/com.acme.Tool/a", "Preferences/com.acme.Tool.plist", "Logs/Tool/a"
+        )
+        return (library, try #require(library.scan()[.leftovers]))
+    }
+
+    @Test func knowsTheSizeOfEachFile() throws {
+        let item = try #require(try leftovers().1.items.first)
+        #expect(item.files.count == 4 && item.files.allSatisfy { $0.bytes > 0 })
+        #expect(item.files.reduce(0) { $0 + $1.bytes } == item.bytes)
+        #expect(item.files.first?.url.path.hasSuffix("Application Support/com.acme.Tool") == true)
+    }
+
+    @Test func keepsOnlyWhatWasChosen() throws {
+        let (library, group) = try leftovers()
+        let path = library.url.appendingPathComponent("Caches/com.acme.Tool").path
+        let kept = group.keeping([path, "/somewhere/else"])
+        #expect(library.paths(kept) == ["Caches/com.acme.Tool"])
+        #expect(kept.bytes > 0 && kept.bytes < group.bytes && kept.items.first?.owners == ["com.acme.tool"])
+        #expect(group.keeping([]).items.isEmpty)
+    }
+
+    @Test func neverKeepsFilesOfOpenApps() throws {
+        let library = try Library("Caches/com.loom.desktop/a")
+        let apps = InstalledApps(apps: [.init(id: "com.loom.desktop", name: "Loom")])
+        let group = try #require(library.scan(apps, running: ["com.loom.desktop"])[.caches])
+        let kept = group.keeping(Set(group.inUse.flatMap(\.urls).map(\.path)))
+        #expect(group.inUse.count == 1 && kept.items.isEmpty && kept.inUse.isEmpty)
+    }
+
+    @Test func tellsWhatAFileIsFor() {
+        let library = URL(fileURLWithPath: "/Users/me/Library")
+        let parts = ["Caches/a", "Logs/a", "Preferences/a.plist", "LaunchAgents/a.plist", "Application Support/a", "WebKit/a"]
+            .map { FilePart(library.appendingPathComponent($0), library: library) }
+        #expect(parts == [.caches, .logs, .settings, .settings, .data, .data])
+        #expect(FilePart(URL(fileURLWithPath: "/Applications/Caches/A.app"), library: library) == .app)
     }
 }
 

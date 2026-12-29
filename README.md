@@ -145,9 +145,9 @@ when asked. What it removes goes to the Trash together, with **Restore** to put 
 **Delete permanently** once it is there. Files of open apps and of macOS are left alone.
 
 - **Clean up**: leftovers of apps that are gone, logs, app caches, developer files, old
-  installers and iPhone backups
-- **Uninstall**: an app with everything it saved. Finder moves the apps, so macOS asks once
-  whether guBOX may control it
+  installers and iPhone backups. Nothing is ticked at first: you see each file and choose it
+- **Uninstall**: an app with everything it saved, or without the files you untick.
+  Finder moves the apps, so macOS asks once whether guBOX may control it
 - **Startup**: what opens at login or runs in the background, with a switch for each
 - **Large files** and **Duplicates**: your own files, by size and last use, or exactly the same
 - **Disk map**: which folders use the most space

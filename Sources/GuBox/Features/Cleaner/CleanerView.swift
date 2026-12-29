@@ -8,6 +8,7 @@ import SwiftUI
 struct CleanerView: View {
     @Environment(Cleaner.self) private var cleaner
     @State private var tool: CleanTool?
+    @State private var steps: [CleanStep] = []
     @State private var hasAccess = Cleaner.hasFullDiskAccess
 
     var body: some View {
@@ -16,12 +17,12 @@ struct CleanerView: View {
             if let tool {
                 VStack(alignment: .leading, spacing: 14) {
                     header(tool)
-                    if tool.movesFiles, !trash.removals.isEmpty { TrashedCard() }
+                    if tool.movesFiles, steps.isEmpty, !trash.removals.isEmpty { TrashedCard() }
                     page(tool)
-                    if tool.readsLibrary, !hasAccess { access }
+                    if tool.readsLibrary, steps.isEmpty, !hasAccess { access }
                 }
                 .padding(Layout.pagePadding)
-                .frame(maxWidth: 640)
+                .frame(maxWidth: 1000)
                 .frame(maxWidth: .infinity)
             } else {
                 CleanerStart { self.tool = $0 }
@@ -29,6 +30,8 @@ struct CleanerView: View {
         }
         .navigationTitle(L10n.Section.cleaner)
         .onAppear { trash.refresh() }
+        // What the open step shows is no longer there.
+        .onChange(of: cleaner.phase) { if cleaner.phase != .found { steps = [] } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             hasAccess = Cleaner.hasFullDiskAccess
             trash.refresh()
@@ -43,19 +46,19 @@ struct CleanerView: View {
 
     private func header(_ tool: CleanTool) -> some View {
         HStack(spacing: 8) {
-            Button { self.tool = nil } label: {
+            Button { if steps.popLast() == nil { self.tool = nil } } label: {
                 Image(systemName: "chevron.left").frame(width: 16, height: 16)
             }
-            .accessibilityLabel(L10n.Cleaner.back)
+            .accessibilityLabel(steps.isEmpty ? L10n.Cleaner.back : L10n.Cleaner.backStep)
             .keyboardShortcut("[")
-            Text(tool.title).font(.title3.weight(.semibold))
+            Text(steps.last?.title ?? tool.title).font(.title3.weight(.semibold))
         }
     }
 
     @ViewBuilder
     private func page(_ tool: CleanTool) -> some View {
         switch tool {
-        case .cleanUp: CleanUpView()
+        case .cleanUp: CleanUpView(steps: $steps)
         case .uninstall: UninstallAppsView()
         case .startup: StartupView()
         case .largeFiles: LargeFilesView()

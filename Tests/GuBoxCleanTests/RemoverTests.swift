@@ -62,6 +62,18 @@ private struct TestMover: FileMover {
         #expect(remover().removals().map(\.name) == ["Acme"])
     }
 
+    @Test func movesOnlyTheChosenFiles() throws {
+        try home.add("Library/Application Support/com.acme.App/a")
+        try home.add("Library/Preferences/com.acme.App.plist")
+        let scanner = CleanScanner(library: home.url.appendingPathComponent("Library"), apps: InstalledApps(apps: []), running: [], readsProtected: false)
+        let group = try #require(scanner.scan().first { $0.kind == .leftovers })
+        let chosen = group.keeping([home.url.appendingPathComponent("Library/Caches/com.acme.App").path])
+        let outcome = remover().remove(InstalledApps(apps: []).stillClean([chosen]), name: "Acme", folderName: "Acme", running: [])
+        #expect(outcome.removal?.files.count == 1 && outcome.failed.isEmpty && outcome.removal?.bytes == chosen.bytes)
+        #expect(!home.has("Library/Caches/com.acme.App"))
+        #expect(home.has("Library/HTTPStorages/com.acme.App/a") && home.has("Library/Application Support/com.acme.App/a") && home.has("Library/Preferences/com.acme.App.plist"))
+    }
+
     @Test func putsEverythingBack() throws {
         let removal = try #require(remove(remover()).removal)
         #expect(remover().restore(removal) == .init())

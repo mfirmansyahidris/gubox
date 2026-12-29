@@ -16,7 +16,8 @@ final class Cleaner {
     let trashReview = TrashReviewModel()
     private(set) var phase: Phase = .start
     private(set) var groups: [CleanGroup] = []
-    var selection = Set(CleanKind.allCases.filter(\.isSelectedAtFirst))
+    /// Paths of the files to move in Clean up. Nothing is ticked until the user does it.
+    var chosen: Set<String> = []
     private(set) var apps: [RemovableApp] = []
     private(set) var appPhase: AppPhase = .start
     /// Changes when the apps have to be read again.
@@ -36,8 +37,9 @@ final class Cleaner {
 
     var isBusy: Bool { phase == .scanning || phase == .moving }
     var foundBytes: UInt64 { groups.reduce(0) { $0 + $1.bytes } }
-    var selectedBytes: UInt64 { selected.reduce(0) { $0 + $1.bytes } }
-    private var selected: [CleanGroup] { groups.filter { selection.contains($0.kind) } }
+    var selectedBytes: UInt64 { chosenGroups.reduce(0) { $0 + $1.bytes } }
+    /// Only the ticked files, by kind.
+    var chosenGroups: [CleanGroup] { groups.map { $0.keeping(chosen) }.filter { !$0.items.isEmpty } }
 
     var status: String {
         switch phase {
@@ -54,6 +56,7 @@ final class Cleaner {
     func scan() async {
         guard !isBusy else { return }
         phase = .scanning
+        chosen = []
         groups = await find()
         phase = .found
     }
@@ -61,11 +64,12 @@ final class Cleaner {
     func moveToTrash() async {
         guard !isBusy, !trash.isWorking, selectedBytes > 0 else { return }
         phase = .moving
-        let kinds = selected.filter { !$0.items.isEmpty }.map { L10n.Cleaner.title($0.kind.rawValue) }
-        let chosen = selected
-        let items = await Task.detached(priority: .utility) { InstalledApps.onThisMac().stillClean(chosen) }.value
+        let groups = chosenGroups
+        chosen = []
+        let kinds = groups.map { L10n.Cleaner.title($0.kind.rawValue) }
+        let items = await Task.detached(priority: .utility) { InstalledApps.onThisMac().stillClean(groups) }.value
         let outcome = await trash.remove(items, name: L10n.Cleaner.list(kinds))
-        groups = await find()
+        self.groups = await find()
         forgetApps()
         map.forget()
         phase = .moved(bytes: outcome.removal?.bytes ?? 0, failed: outcome.failed)
@@ -103,10 +107,12 @@ final class Cleaner {
         appPhase = .ready
     }
 
-    func uninstall(_ app: RemovableApp) async {
+    /// `kept` are the paths of the app's files that stay.
+    func uninstall(_ app: RemovableApp, keeping kept: Set<String>) async {
         guard appPhase == .ready, !isBusy, !trash.isWorking, !app.hasSystemParts, !app.isOpen(Self.running) else { return }
         appPhase = .removing(id: app.app.id)
-        let outcome = await trash.remove([app.item], app: app.app.url, name: app.name, saysWhatStayed: true)
+        let files = app.item.keeping(Set(app.files.map(\.id)).subtracting(kept))
+        let outcome = await trash.remove(files.map { [$0] } ?? [], app: app.app.url, name: app.name, saysWhatStayed: true)
         if outcome.removal != nil {
             apps.removeAll { $0.app == app.app }
             forgetScan()
@@ -161,12 +167,13 @@ final class Cleaner {
     private func forgetScan() {
         guard !isBusy else { return }
         groups = []
+        chosen = []
         phase = .start
     }
 
     // MARK: - This Mac
 
-    private nonisolated static var library: URL { FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0] }
+    nonisolated static var library: URL { FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0] }
 
     static var running: Set<String> {
         Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))

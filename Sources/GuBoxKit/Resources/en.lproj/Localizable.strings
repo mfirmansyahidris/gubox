@@ -749,7 +749,18 @@
 "cleaner.showResults" = "Show results";
 "cleaner.found" = "%@ found";
 "cleaner.nothing" = "Nothing found";
-"cleaner.others" = "Other apps";
+"cleaner.chosen.none" = "None chosen";
+"cleaner.chosen" = "%1$ld of %2$ld chosen";
+"cleaner.chooseNote" = "Nothing is chosen until you choose it.";
+"cleaner.finderNote" = "Right-click a file to show it in Finder.";
+"cleaner.review" = "Review %@";
+"cleaner.review.title" = "Move these to the Trash?";
+"cleaner.canRestore.all" = "You can put them back until you empty the Trash.";
+"cleaner.part.app" = "App";
+"cleaner.part.data" = "App data";
+"cleaner.part.caches" = "Caches";
+"cleaner.part.logs" = "Logs";
+"cleaner.part.settings" = "Settings";
 "cleaner.show" = "Show what is in %@";
 "cleaner.inUse" = "Open now, so left alone: %1$@ (%2$@)";
 "cleaner.access" = "macOS protects some app data. Full Disk Access includes it in the scan.";
@@ -761,6 +772,7 @@
 "cleaner.moved" = "Moved %@ to the Trash";
 "cleaner.failed" = "Couldn't move everything of %@.";
 "cleaner.back" = "Back to Cleaner";
+"cleaner.back.step" = "Back";
 "cleaner.cleanUp" = "Clean up";
 "cleaner.cleanUp.detail" = "Leftovers, logs, caches and more";
 "cleaner.uninstall" = "Uninstall";
