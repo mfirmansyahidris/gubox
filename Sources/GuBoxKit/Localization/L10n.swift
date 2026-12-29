@@ -36,7 +36,7 @@ public enum L10n {
     public enum Welcome {
         public static var title: String { tr("welcome.title") }
         public static var body: String { tr("welcome.body") }
-        public static func detail(_ feature: GuBoxFeature) -> String { tr("welcome.\(feature.rawValue)") }
+        public static func detail(_ feature: String) -> String { tr("welcome.\(feature)") }
         public static func add(_ count: Int) -> String {
             count == 1 ? tr("welcome.addOne") : tr("welcome.addMany", count)
         }
@@ -1100,6 +1100,9 @@ public enum L10n {
         public static var menuBarDescription: String { tr("section.menuBar.description") }
         public static var islandDescription: String { tr("section.island.description") }
         public static var voiceDescription: String { tr("section.voice.description") }
+        public static var networkDescription: String { tr("section.network.description") }
+        public static var cleanerDescription: String { tr("section.cleaner.description") }
+        public static var agentDescription: String { tr("section.agent.description") }
     }
 }
 

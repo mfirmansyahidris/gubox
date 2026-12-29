@@ -35,8 +35,8 @@ guBOX needs macOS 14 Sonoma or later and Apple silicon. Install it in one of two
 guBOX is not notarized by Apple, so macOS blocks it the first time, whichever way you
 installed it. [Allow it once](#if-macos-blocks-gubox) and it opens normally from then on.
 
-The first time it opens, guBOX asks which features to add: Menu bar, Scroll, Notch or Voice. The
-ones you leave out stay in the sidebar under "Not installed", each with an Add button. To
+The first time it opens, guBOX asks which features to add. The ones you leave out, and new
+ones that come with an update, stay in the sidebar under "Not installed", each with an Add button. To
 remove one again, right-click it in the sidebar; its settings are kept.
 
 ### If macOS blocks guBOX
@@ -79,7 +79,7 @@ With Homebrew alone: `brew uninstall --cask gubox`, with `--zap` to delete the s
 | Voice    | Available   | guBOX Mic, a microphone for calls that passes only your voice and leaves out other people. Needs Microphone access for guBOX Voice only |
 | Network  | Available   | Network Analyzer, a running log with filters. Apps opens one app and shows each of its requests, with no network change. Log shows the new HTTPS connections of every app; it adds firewall rules after your password and removes them when you stop. With lists that guBOX downloads once a day while you use Network ([HaGeZi TIF Mini](https://github.com/hagezi/dns-blocklists), GPL-3.0, and [Feodo Tracker](https://feodotracker.abuse.ch)), connections to servers reported for malware, phishing, scams or spam are marked and shown on the notch; the check is made on your Mac and blocks nothing |
 | Cleaner  | Available   | Clean up, uninstall, startup items, large files, duplicates, a disk map and a review of the Trash |
-| MCP      | Available   | Lets Claude Code, and other agents that support MCP, show alerts and questions in the notch, put files on the File shelf, keep the Mac awake, and read the Mac's figures and disk use. Off until you switch it on |
+| MCP      | Available   | Lets Claude Code, and other agents that support MCP, show alerts and questions in the notch, put files on the File shelf, keep the Mac awake, and read the Mac's figures and disk use. Off until you add it and switch it on |
 
 Each metric card can switch between display styles: number, number and ring,
 graph, and bars (with a per-core grid for CPU). The choice is remembered.

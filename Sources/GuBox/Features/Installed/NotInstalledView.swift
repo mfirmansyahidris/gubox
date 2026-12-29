@@ -5,7 +5,6 @@ import SwiftUI
 struct NotInstalledView: View {
     @Environment(FeatureCatalog.self) private var catalog
     let section: AppSection
-    let feature: GuBoxFeature
 
     var body: some View {
         ContentUnavailableView {
@@ -13,11 +12,11 @@ struct NotInstalledView: View {
         } description: {
             Text(section.summary)
         } actions: {
-            if catalog.canAdd(feature) {
-                Button(L10n.Install.add(section.title)) { catalog.add([feature]) }
+            if catalog.canAdd(section) {
+                Button(L10n.Install.add(section.title)) { catalog.add([section]) }
                     .buttonStyle(.borderedProminent)
             }
-            if let error = catalog.addErrors[feature] {
+            if let error = catalog.addErrors[section] {
                 Text(error)
                     .foregroundStyle(.secondary)
             }

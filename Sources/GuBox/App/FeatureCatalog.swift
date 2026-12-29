@@ -2,14 +2,15 @@ import AppKit
 import GuBoxKit
 import Observation
 
-/// Which features the user added, and adds or removes them. Their apps are all inside the
+/// Which features the user added, and adds or removes them. They are all inside the
 /// dashboard, so adding one only turns it on.
 @MainActor
 @Observable
 final class FeatureCatalog {
     private(set) var installed: Set<GuBoxFeature> = []
+    private(set) var pages: Set<GuBoxPage> = []
     /// Why adding a feature last failed.
-    private(set) var addErrors: [GuBoxFeature: String] = [:]
+    private(set) var addErrors: [AppSection: String] = [:]
     /// The first time guBOX opens, Overview offers the features instead.
     private(set) var showsWelcome = false
     /// Accessibility access as each helper last reported it; nil until it reports.
@@ -23,7 +24,7 @@ final class FeatureCatalog {
         for feature in GuBoxFeature.allCases where feature.oldCopy != nil { feature.isAdded = true }
         refresh()
         hasChecked = true
-        showsWelcome = installed.isEmpty && GuBoxFeature.allCases.contains(where: canAdd)
+        showsWelcome = installed.isEmpty && pages.isEmpty
             && !GuBoxProcess.sharedDefaults.bool(forKey: Self.welcomeSeenKey)
         observers = [
             NotificationCenter.default.addObserver(
@@ -52,8 +53,8 @@ final class FeatureCatalog {
     }
 
     /// False in a build without the feature.
-    func canAdd(_ feature: GuBoxFeature) -> Bool {
-        feature.appURL != nil
+    func canAdd(_ section: AppSection) -> Bool {
+        section.feature.map { $0.appURL != nil } ?? true
     }
 
     /// The disk image, and the hidden copy macOS runs a download from until it is moved, are
@@ -63,13 +64,18 @@ final class FeatureCatalog {
     }
 
     /// Turns the features on and starts them.
-    func add(_ features: [GuBoxFeature]) {
+    func add(_ sections: [AppSection]) {
         guard Self.isInPlace else {
-            addErrors = Dictionary(uniqueKeysWithValues: features.map { ($0, L10n.Install.errorNotWritable) })
+            addErrors = Dictionary(uniqueKeysWithValues: sections.map { ($0, L10n.Install.errorNotWritable) })
             return
         }
         addErrors = [:]
-        features.forEach { $0.isAdded = true }
+        sections.compactMap(\.feature).forEach { $0.isAdded = true }
+        for page in sections.compactMap(\.page) {
+            // MCP always starts switched off, also when it is added again.
+            if page == .agent { AgentAccess.set(false) }
+            page.setAdded(true)
+        }
         refresh()
         closeWelcome()
     }
@@ -78,6 +84,16 @@ final class FeatureCatalog {
     func remove(_ feature: GuBoxFeature) async {
         try? await Uninstaller.remove(feature)
         refresh()
+    }
+
+    /// The same for a page. MCP also leaves Claude Code's list.
+    func remove(_ page: GuBoxPage) async {
+        page.setAdded(false)
+        refresh()
+        guard page == .agent else { return }
+        AgentAccess.set(false)
+        GuBoxMessage.agentChanged.post()
+        await AgentRegistration.disconnectOwn()
     }
 
     /// Takes Voice off with everything it was given. False when something is still there.
@@ -96,6 +112,8 @@ final class FeatureCatalog {
     /// added) has its helper started.
     func refresh() {
         readPermissions()
+        let foundPages = Set(GuBoxPage.allCases.filter { $0.isAdded() })
+        if foundPages != pages { pages = foundPages }
         let found = Set(GuBoxFeature.allCases.filter(\.isInstalled))
         guard found != installed else { return }
         let added = found.subtracting(installed)

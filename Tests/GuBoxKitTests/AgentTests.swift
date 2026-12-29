@@ -10,6 +10,8 @@ struct AgentTests {
         let defaults = UserDefaults(suiteName: "gubox.agent.\(UUID().uuidString)")!
         #expect(AgentTool.allCases.allSatisfy { !$0.isOffered(in: defaults, hasNotch: true) })
         AgentAccess.set(true, in: defaults)
+        #expect(!AgentAccess.isOn(in: defaults), "Not without the MCP page")
+        GuBoxPage.agent.setAdded(true, in: defaults)
         #expect(Set(AgentTool.allCases.filter { $0.isOffered(in: defaults, hasNotch: true) }) == [.alert, .question, .shelf, .awake, .figures, .disk])
         #expect(Set(AgentTool.allCases.filter { $0.isOffered(in: defaults, hasNotch: false) }) == [.figures, .disk])
         AgentTool.connections.set(true, in: defaults)

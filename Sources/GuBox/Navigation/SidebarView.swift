@@ -5,6 +5,7 @@ import SwiftUI
 /// them, so they can still be found and installed. A right-click removes one.
 struct SidebarView: View {
     @Environment(FeatureCatalog.self) private var catalog
+    @Environment(NetworkRecorder.self) private var recorder
     @Binding var selection: AppSection?
     /// The feature whose removal waits for an answer.
     @State private var removing: AppSection?
@@ -18,7 +19,7 @@ struct SidebarView: View {
                 ForEach(installed) { section in
                     row(for: section)
                         .contextMenu {
-                            if section.feature != nil {
+                            if section.isOptional {
                                 Button(L10n.Install.remove(section.title)) { removing = section }
                             }
                         }
@@ -41,12 +42,20 @@ struct SidebarView: View {
         .alert(
             L10n.Install.removeTitle(removing?.title ?? ""),
             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            presenting: removing?.feature
-        ) { feature in
-            Button(L10n.Install.removeConfirm, role: .destructive) { Task { await catalog.remove(feature) } }
+            presenting: removing
+        ) { section in
+            Button(L10n.Install.removeConfirm, role: .destructive) { remove(section) }
             Button(L10n.Removal.cancel, role: .cancel) {}
         } message: { _ in
             Text(L10n.Install.removeDetail)
+        }
+    }
+
+    private func remove(_ section: AppSection) {
+        if section == .network { recorder.stop() }
+        Task {
+            if let feature = section.feature { await catalog.remove(feature) }
+            if let page = section.page { await catalog.remove(page) }
         }
     }
 

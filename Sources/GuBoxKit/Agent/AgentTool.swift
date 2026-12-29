@@ -34,11 +34,14 @@ public enum AgentTool: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The switch for all of them. Off until the user switches it on.
+/// The switch for all of them. Off until the user adds MCP and switches it on.
 public enum AgentAccess {
     private static let key = "mcp.on"
 
-    public static func isOn(in defaults: UserDefaults = GuBoxProcess.sharedDefaults) -> Bool { defaults.bool(forKey: key) }
+    public static func isOn(in defaults: UserDefaults = GuBoxProcess.sharedDefaults) -> Bool {
+        GuBoxPage.agent.isAdded(in: defaults) && defaults.bool(forKey: key)
+    }
+
     public static func set(_ isOn: Bool, in defaults: UserDefaults = GuBoxProcess.sharedDefaults) { defaults.set(isOn, forKey: key) }
 }
 

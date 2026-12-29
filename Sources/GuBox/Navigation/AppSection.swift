@@ -19,11 +19,15 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     /// Every section listed in the sidebar above Settings, in order.
     static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .voice, .network, .cleaner, .agent]
 
-    /// Usable on this Mac: part of the dashboard, or its feature app is installed.
+    /// Usable on this Mac: always there, or added by the user.
     @MainActor
     func isInstalled(in catalog: FeatureCatalog) -> Bool {
-        feature.map(catalog.isInstalled) ?? true
+        if let page { return catalog.pages.contains(page) }
+        return feature.map(catalog.isInstalled) ?? true
     }
+
+    /// False for what is always there.
+    var isOptional: Bool { feature != nil || page != nil }
 
     var title: String {
         switch self {
@@ -45,7 +49,10 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: L10n.Section.menuBarDescription
         case .island: L10n.Section.islandDescription
         case .voice: L10n.Section.voiceDescription
-        case .home, .network, .cleaner, .agent, .settings: ""
+        case .network: L10n.Section.networkDescription
+        case .cleaner: L10n.Section.cleanerDescription
+        case .agent: L10n.Section.agentDescription
+        case .home, .settings: ""
         }
     }
 
@@ -63,8 +70,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The separately installed app behind this section, if it has one. Sections without
-    /// one (Home, Network, Cleaner, MCP, Settings) are part of the dashboard itself.
+    /// The helper app behind this section, if it has one.
     var feature: GuBoxFeature? {
         switch self {
         case .menuBar: .menuBar
@@ -72,6 +78,16 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .island: .island
         case .voice: .voice
         case .home, .network, .cleaner, .agent, .settings: nil
+        }
+    }
+
+    /// For the features without a helper app, which are only a page of the dashboard.
+    var page: GuBoxPage? {
+        switch self {
+        case .network: .network
+        case .cleaner: .cleaner
+        case .agent: .agent
+        case .home, .menuBar, .scroll, .island, .voice, .settings: nil
         }
     }
 }

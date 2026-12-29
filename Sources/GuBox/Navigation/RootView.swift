@@ -19,8 +19,8 @@ struct RootView: View {
 
     @ViewBuilder
     private func detail(for section: AppSection) -> some View {
-        if let feature = section.feature, !catalog.isInstalled(feature) {
-            NotInstalledView(section: section, feature: feature)
+        if !section.isInstalled(in: catalog) {
+            NotInstalledView(section: section)
         } else {
             page(for: section)
         }

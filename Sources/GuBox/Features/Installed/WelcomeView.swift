@@ -4,15 +4,15 @@ import SwiftUI
 /// In place of Overview the first time guBOX opens without any feature: choose which to add.
 struct WelcomeView: View {
     @Environment(FeatureCatalog.self) private var catalog
-    /// Scroll and Voice need permissions, so they are left for the user to choose.
-    @State private var chosen: Set<GuBoxFeature> = [.menuBar, .island]
+    /// The rest is left for the user to choose; some of it needs permissions.
+    @State private var chosen: Set<AppSection> = [.menuBar, .island]
 
     private var sections: [AppSection] {
         AppSection.features.filter { !$0.isInstalled(in: catalog) }
     }
 
     var body: some View {
-        let features = sections.compactMap(\.feature).filter(chosen.contains)
+        let features = sections.filter(chosen.contains)
 
         VStack(alignment: .leading, spacing: 0) {
             Text(L10n.Welcome.title)
@@ -23,10 +23,8 @@ struct WelcomeView: View {
                 .padding(.top, 2)
                 .padding(.bottom, 8)
             ForEach(sections) { section in
-                if let feature = section.feature {
-                    row(section, feature)
-                    Divider()
-                }
+                row(section)
+                Divider()
             }
             HStack {
                 Button(features.isEmpty ? L10n.Welcome.next : L10n.Welcome.add(features.count)) { catalog.add(features) }
@@ -42,14 +40,14 @@ struct WelcomeView: View {
         .navigationTitle(L10n.Section.home)
     }
 
-    private func row(_ section: AppSection, _ feature: GuBoxFeature) -> some View {
+    private func row(_ section: AppSection) -> some View {
         Toggle(isOn: Binding(
-            get: { chosen.contains(feature) },
-            set: { if $0 { chosen.insert(feature) } else { chosen.remove(feature) } }
+            get: { chosen.contains(section) },
+            set: { if $0 { chosen.insert(section) } else { chosen.remove(section) } }
         )) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(section.title)
-                Text(catalog.addErrors[feature] ?? L10n.Welcome.detail(feature))
+                Text(catalog.addErrors[section] ?? L10n.Welcome.detail(section.rawValue))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

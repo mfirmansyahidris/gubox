@@ -29,6 +29,9 @@
 "welcome.scroll" = "Separate directions for mouse and trackpad. Needs Accessibility";
 "welcome.island" = "Terminal, notes, file shelf and timers";
 "welcome.voice" = "A microphone that passes only your voice. Needs Microphone and a password";
+"welcome.network" = "What each app sends and where, with known malware marked";
+"welcome.cleaner" = "Finds leftovers, large files and duplicates to clean up";
+"welcome.agent" = "Lets Claude and other agents use guBOX. Off until you switch it on";
 "welcome.addOne" = "Add 1 feature";
 "welcome.addMany" = "Add %d features";
 "welcome.continue" = "Continue";
@@ -122,6 +125,9 @@
 "section.menuBar.description" = "System indicators in the menu bar, and collapsing other apps' icons to keep it tidy.";
 "section.island.description" = "Quick tools that open from the notch at the top of the screen.";
 "section.voice.description" = "A microphone for your calls that lets only your voice through and leaves out everyone else.";
+"section.network.description" = "What each app sends and where. Servers known for malware are marked.";
+"section.cleaner.description" = "Finds leftovers, old files and duplicates, and moves what you choose to the Trash.";
+"section.agent.description" = "Lets Claude and other agents show alerts in the notch and read your Mac's figures, once you switch it on.";
 
 /* Common */
 "common.comingSoon" = "Coming soon";
