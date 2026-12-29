@@ -24,12 +24,16 @@ public struct AppUsage: Sendable, Equatable, Identifiable {
 /// read costs about 40 ms of CPU time, most of it in those two tools.
 public actor AppUsageReader {
     private struct Counters {
+        /// When CPU time and energy were read; nil if they could not be.
+        var time: ContinuousClock.Instant?
         var cpuSeconds = 0.0
         var energy: UInt64 = 0
         var network: UInt64 = 0
     }
 
-    private var last: (time: ContinuousClock.Instant, counters: [pid_t: Counters])?
+    /// `networkTime`: when the traffic was read. The two tools take from 30 to 400 ms, so one
+    /// time for all would make a busy app's share of the CPU far too high or too low.
+    private var last: (networkTime: ContinuousClock.Instant, counters: [pid_t: Counters])?
     private let ticksToSeconds: Double = {
         var base = mach_timebase_info_data_t()
         mach_timebase_info(&base)
@@ -43,22 +47,23 @@ public actor AppUsageReader {
         var apps: [pid_t: AppUsage] = [:]
         for pid in Self.pids() {
             guard let usage = Self.usage(of: pid) else { continue }
-            counters[pid] = Counters(cpuSeconds: Double(usage.ri_user_time + usage.ri_system_time) * ticksToSeconds,
+            counters[pid] = Counters(time: .now, cpuSeconds: Double(usage.ri_user_time + usage.ri_system_time) * ticksToSeconds,
                                      energy: usage.ri_energy_nj)
             apps[pid] = AppUsage(name: "", memory: usage.ri_phys_footprint, written: usage.ri_diskio_byteswritten)
         }
+        let psTime = ContinuousClock.now
         for (pid, seconds) in Self.cpuTimes(in: Command.text("/bin/ps", ["-Axo", "pid=,time="])) where counters[pid] == nil {
-            counters[pid] = Counters(cpuSeconds: seconds)
+            counters[pid] = Counters(time: psTime, cpuSeconds: seconds)
         }
         let traffic = Command.text("/usr/bin/nettop", ["-P", "-x", "-n", "-L", "1", "-J", "bytes_in,bytes_out"])
         for (pid, bytes) in Self.traffic(in: traffic) {
             counters[pid, default: Counters()].network = bytes
         }
 
-        let now = ContinuousClock.now
-        defer { last = (now, counters) }
+        let networkTime = ContinuousClock.now
+        defer { last = (networkTime, counters) }
         guard let last else { return nil }
-        let elapsed = (now - last.time) / .seconds(1)
+        let networkSeconds = (networkTime - last.networkTime) / .seconds(1)
         let cores = Double(ProcessInfo.processInfo.activeProcessorCount)
 
         var result: [String: AppUsage] = [:]
@@ -67,10 +72,15 @@ public actor AppUsageReader {
             var app = result[name] ?? AppUsage(name: name)
             app.memory += apps[pid]?.memory ?? 0
             app.written += apps[pid]?.written ?? 0
-            if let old = last.counters[pid], elapsed > 0 {
-                app.cpu += max(0, new.cpuSeconds - old.cpuSeconds) / elapsed / cores
-                app.watts += Double(new.energy - min(old.energy, new.energy)) / 1e9 / elapsed
-                app.network += Double(new.network - min(old.network, new.network)) / elapsed
+            if let old = last.counters[pid] {
+                if let start = old.time, let end = new.time, end > start {
+                    let seconds = (end - start) / .seconds(1)
+                    app.cpu += max(0, new.cpuSeconds - old.cpuSeconds) / seconds / cores
+                    app.watts += Double(new.energy - min(old.energy, new.energy)) / 1e9 / seconds
+                }
+                if networkSeconds > 0 {
+                    app.network += Double(new.network - min(old.network, new.network)) / networkSeconds
+                }
             }
             result[name] = app
         }
