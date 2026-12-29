@@ -225,7 +225,7 @@ final class RemindersContent: PermissionContent {
     }
 
     override func askPermission() {
-        store.requestFullAccessToReminders { [weak self] _, _ in
+        store.requestFullAccessToReminders { @Sendable [weak self] _, _ in
             DispatchQueue.main.async { self?.willShow() }
         }
     }
@@ -234,13 +234,18 @@ final class RemindersContent: PermissionContent {
 
     private func load() {
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
-        store.fetchReminders(matching: predicate) { [weak self] found in
-            let sorted = (found ?? []).sorted {
-                ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture)
-            }
-            nonisolated(unsafe) let list = Array(sorted.prefix(30))
+        // EventKit calls this on a queue of its own.
+        store.fetchReminders(matching: predicate) { @Sendable [weak self] found in
+            nonisolated(unsafe) let list = Self.sorted(found ?? [])
             DispatchQueue.main.async { self?.show(list) }
         }
+    }
+
+    /// The first 30 by due date.
+    nonisolated static func sorted(_ found: [EKReminder]) -> [EKReminder] {
+        Array(found.sorted {
+            ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture)
+        }.prefix(30))
     }
 
     private func show(_ list: [EKReminder]) {
