@@ -42,6 +42,17 @@ enum IslandUI {
         return view
     }
 
+    /// A line of warning in an orange box.
+    static func warning(_ text: String) -> NSStackView {
+        let row = NSStackView(views: [symbol("exclamationmark.triangle.fill", size: 13, color: .systemOrange), label(text, size: 12)])
+        row.spacing = 8
+        row.edgeInsets = NSEdgeInsets(top: 9, left: 14, bottom: 9, right: 14)
+        row.wantsLayer = true
+        row.layer?.cornerRadius = 10
+        row.layer?.backgroundColor = NSColor.systemOrange.withAlphaComponent(0.16).cgColor
+        return row
+    }
+
     /// A plain text button in the island's style.
     static func textButton(_ title: String, target: AnyObject?, action: Selector) -> NSButton {
         let button = NSButton(title: title, target: target, action: action)

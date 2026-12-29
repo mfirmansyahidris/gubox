@@ -313,6 +313,10 @@ final class ActionControls {
     private weak var microphoneTile: ChoiceTile?
     private var bigTime: NSTextField?
     private var lidSwitch: NSSwitch?
+    /// Under the switch while it is on and the charger is not connected.
+    private var lidWarning: NSStackView?
+    /// Keep awake's controls in a panel at its lowest settings.
+    private var isTight = false
     /// Redraws the stopwatch's milliseconds while it runs and shows.
     private var fastTimer: Timer?
 
@@ -369,11 +373,12 @@ final class ActionControls {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         bigTime = nil
         lidSwitch = nil
+        lidWarning = nil
         switch kind {
         case .keepAwake:
             // The lid's switch needs more room than the panel has at its lowest settings.
             let room = stack.superview?.bounds.height ?? 0
-            let isTight = LidAwake.isAvailable && room > 0 && room < 150
+            isTight = LidAwake.isAvailable && room > 0 && room < 150
             stack.spacing = isTight ? 5 : 14
             if !isTight {
                 stack.addArrangedSubview(IslandUI.label(L10n.Island.buttonKeepAwake, size: 15, weight: .medium))
@@ -506,7 +511,8 @@ final class ActionControls {
 
     // MARK: Lid
 
-    /// A switch to stay awake with the lid closed too, with a warning behind its question mark.
+    /// A switch to stay awake with the lid closed too, with a warning behind its question mark,
+    /// and one under it without the charger.
     private func addLidChoice() {
         guard LidAwake.isAvailable else { return }
         let toggle = ClosureSwitch { [weak self] isOn in
@@ -516,15 +522,32 @@ final class ActionControls {
         toggle.controlSize = .mini
         toggle.setAccessibilityLabel(L10n.Island.awakeLid)
         lidSwitch = toggle
-        showLidState()
+        actions.lid.watchPower()
         let row = hstack([IslandUI.label(L10n.Island.awakeLid, size: 13), HelpMark(L10n.Island.awakeLidWarning), toggle])
         row.spacing = 8
         stack.addArrangedSubview(row)
+        let warning = IslandUI.warning(L10n.Island.awakeLidNoPower)
+        stack.addArrangedSubview(warning)
+        lidWarning = warning
+        showLidState()
     }
 
     private func showLidState() {
         lidSwitch?.state = actions.lid.state == .off ? .off : .on
         lidSwitch?.isEnabled = actions.lid.state != .asking
+        let warns = actions.lid.state != .off && !actions.lid.isOnPower
+        lidWarning?.isHidden = !warns
+        // A low panel has no room for the warning with everything else at full size.
+        let isLow = (stack.superview?.bounds.height ?? 0) < 200
+        if isTight {
+            bigTime?.font = Self.timeFont(warns ? 26 : 40)
+        } else {
+            stack.spacing = warns && isLow ? 5 : 14
+        }
+        let padding: CGFloat = isTight ? 3 : isLow ? 6 : 9
+        lidWarning?.edgeInsets.top = padding
+        lidWarning?.edgeInsets.bottom = padding
+        lidWarning?.layer?.cornerRadius = isTight ? 6 : 10
     }
 
     // MARK: Keyboard
@@ -692,9 +715,11 @@ final class ActionControls {
 
     private func time(_ text: String) -> NSTextField {
         let label = IslandUI.label(text)
-        label.font = .monospacedDigitSystemFont(ofSize: 40, weight: .regular)
+        label.font = Self.timeFont(40)
         return label
     }
+
+    private static func timeFont(_ size: CGFloat) -> NSFont { .monospacedDigitSystemFont(ofSize: size, weight: .regular) }
 
     private func hstack(_ views: [NSView]) -> NSStackView {
         let row = NSStackView(views: views)

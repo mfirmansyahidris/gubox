@@ -171,8 +171,7 @@ The terminal tab is the terminal alone.
   permission, which they ask for only when you press their button: Today (Calendar),
   Reminders, Now playing (control of Music or Spotify) and Screenshots.
 - **Features**: round buttons spread across the panel: keep awake (15 min to
-  indefinitely, and with the lid closed too while the charger is connected, which can also be
-  turned on before it is: that asks for
+  indefinitely, and with the lid closed too, on battery as well, with only the display off: that asks for
   an administrator's password), a timer, a stopwatch, a lock for the
   built-in keyboard (30 s to 5 min, to clean it or to put another keyboard on it; other
   keyboards keep working; from macOS 15, with the Input Monitoring permission), and a button that opens Clock. A button's

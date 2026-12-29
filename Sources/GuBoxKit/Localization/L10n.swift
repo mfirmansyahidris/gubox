@@ -494,7 +494,6 @@ public enum L10n {
         public static var awakeLid: String { tr("island.awakeLid") }
         public static var awakeLidWarning: String { tr("island.awakeLid.warning") }
         public static var awakeLidNoPower: String { tr("island.awakeLid.noPower") }
-        public static var awakeLidNoPowerDetail: String { tr("island.awakeLid.noPower.detail") }
         public static var awakeLidPrompt: String { tr("island.awakeLid.prompt") }
         public static var awakeLidRestore: String { tr("island.awakeLid.restore") }
         public static func timesCaption(_ count: Int) -> String { tr("island.times.caption", count) }

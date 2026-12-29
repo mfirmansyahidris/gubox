@@ -507,9 +507,8 @@
 "island.awakeWarning.off" = "Off";
 "island.awakeWarning.caption" = "The icon blinks beside the notch, with the time left, while the panel is closed.";
 "island.awakeLid" = "Stay awake with the lid closed";
-"island.awakeLid.warning" = "Only while the charger is connected. The Mac keeps running and gets warm, so don't put it in a bag.";
-"island.awakeLid.noPower" = "The charger is not connected";
-"island.awakeLid.noPower.detail" = "You can turn this on now, but it works only while the charger is connected. Without it, this Mac still sleeps when its lid closes.";
+"island.awakeLid.warning" = "The Mac keeps running and gets warm, so don't put it in a bag.";
+"island.awakeLid.noPower" = "Connect the charger while this is on, and keep the Mac somewhere cool.";
 "island.awakeLid.prompt" = "guBOX wants to keep this Mac awake while its lid is closed. The sleep setting goes back to normal when keep awake ends.";
 "island.awakeLid.restore" = "This Mac lost power while guBOX kept it awake with the lid closed. guBOX wants to put the sleep setting back to normal.";
 "island.keyboard.lock" = "Lock";
