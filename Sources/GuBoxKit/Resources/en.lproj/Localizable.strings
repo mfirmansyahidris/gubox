@@ -1032,17 +1032,21 @@
 "networkAnalyzer.needsList" = "Suspicious connections can't be checked right now";
 
 /* MCP page */
-"agent.access" = "Let Claude use guBOX";
+"agent.access" = "Let agents use guBOX";
 "agent.off" = "Off";
-"agent.connecting" = "Connecting…";
-"agent.connected" = "Connected to Claude Code";
-"agent.notConnected" = "Not connected to Claude Code";
-"agent.otherCopy" = "Claude Code uses another copy of guBOX";
-"agent.noClaude" = "On. Claude Code is not on this Mac";
-"agent.failed" = "Claude Code could not add guBOX";
-"agent.connect" = "Connect";
+"agent.on.none" = "On. Add an agent below";
+"agent.on.one" = "On for 1 agent";
+"agent.on.many" = "On for %d agents";
+"agent.agents" = "Agents";
+"agent.add" = "Add";
+"agent.remove" = "Remove";
+"agent.added" = "Added. New sessions can use guBOX";
+"agent.notAdded" = "Not added";
+"agent.notAdded.codex" = "Not added. Also covers Codex in the ChatGPT app";
+"agent.otherCopy" = "Uses another copy of guBOX. Add this one instead";
+"agent.failed" = "That didn't work. The agent's settings are unchanged";
 "agent.others" = "Other agents";
-"agent.othersDetail" = "Any agent that supports MCP can connect";
+"agent.othersDetail" = "Paste the setup into the agent's MCP settings";
 "agent.copySetup" = "Copy setup";
 "agent.copied" = "Copied";
 "agent.inNotch" = "In the notch";

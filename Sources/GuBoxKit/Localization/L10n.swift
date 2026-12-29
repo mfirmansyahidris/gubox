@@ -867,13 +867,16 @@ public enum L10n {
     public enum Agent {
         public static var access: String { tr("agent.access") }
         public static var off: String { tr("agent.off") }
-        public static var connecting: String { tr("agent.connecting") }
-        public static var connected: String { tr("agent.connected") }
-        public static var notConnected: String { tr("agent.notConnected") }
+        public static var onForNone: String { tr("agent.on.none") }
+        public static func on(_ count: Int) -> String { count == 1 ? tr("agent.on.one") : tr("agent.on.many", count) }
+        public static var agents: String { tr("agent.agents") }
+        public static var add: String { tr("agent.add") }
+        public static var remove: String { tr("agent.remove") }
+        public static var added: String { tr("agent.added") }
+        public static var notAdded: String { tr("agent.notAdded") }
+        public static var notAddedCodex: String { tr("agent.notAdded.codex") }
         public static var otherCopy: String { tr("agent.otherCopy") }
-        public static var noClaude: String { tr("agent.noClaude") }
         public static var failed: String { tr("agent.failed") }
-        public static var connect: String { tr("agent.connect") }
         public static var others: String { tr("agent.others") }
         public static var othersDetail: String { tr("agent.othersDetail") }
         public static var copySetup: String { tr("agent.copySetup") }

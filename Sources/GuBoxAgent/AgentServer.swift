@@ -79,7 +79,7 @@ public actor AgentServer {
     private func initialize(_ id: JSON, _ parameters: JSON) {
         let client = parameters["clientInfo"]
         let name = client?["title"]?.string ?? client?["name"]?.string ?? agent
-        agent = name == "claude-code" ? "Claude Code" : name
+        agent = Self.title(name)
         let asked = parameters["protocolVersion"]?.string
         reply(to: id, [
             "protocolVersion": .string(asked.flatMap { Self.versions.contains($0) ? $0 : nil } ?? Self.versions[0]),
@@ -180,6 +180,13 @@ public actor AgentServer {
             return await abilities.ask(.connections(app: arguments["app"]?.string), 10)
                 ?? .failed("Nothing is recorded now. The user can start recording on guBOX's Network page.")
         }
+    }
+
+    /// The agents guBOX adds itself to, by the names they go by here.
+    private static func title(_ name: String) -> String {
+        if name == "claude-code" { return "Claude Code" }
+        if name.hasPrefix("codex") { return "Codex" }
+        return name.lowercased().hasPrefix("antigravity") ? "Antigravity" : name
     }
 
     private var source: String { [agent, project].compactMap { $0 }.joined(separator: ", ") }

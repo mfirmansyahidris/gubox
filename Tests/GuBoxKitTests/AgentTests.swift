@@ -56,9 +56,50 @@ struct AgentTests {
     @Test func readsClaudesList() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
-        #expect(AgentRegistration.registered(in: file) == nil)
+        #expect(AgentApp.claude.registered(in: file) == nil)
         try Data(#"{"mcpServers":{"gubox":{"command":"/a/GuBoxMCP","args":[]}}}"#.utf8).write(to: file)
-        #expect(AgentRegistration.registered(in: file) == "/a/GuBoxMCP")
+        #expect(AgentApp.claude.registered(in: file) == "/a/GuBoxMCP")
         #expect(AgentRegistration.setup.contains("\"mcpServers\""))
+    }
+
+    @Test func readsCodexsList() {
+        let others = "model = \"x\"\n[mcp_servers.other]\ncommand = \"/other\"\n"
+        #expect(AgentApp.command(inTOML: others) == nil)
+        #expect(AgentApp.command(inTOML: others + "[mcp_servers.gubox]\nenabled = true\ncommand = \"/a \\\"b\\\"/GuBoxMCP\"\n") == "/a \"b\"/GuBoxMCP")
+        #expect(AgentApp.command(inTOML: "[mcp_servers.\"gubox\"]\r\ncommand = '/a/GuBoxMCP'\r\n[x]\n") == "/a/GuBoxMCP")
+        #expect(AgentApp.command(inTOML: "[mcp_servers.gubox.env]\ncommand = \"/no\"") == nil)
+    }
+
+    @Test func changesOnlyItsOwnEntryForAntigravity() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? files.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("config/mcp_config.json")
+        func mode() throws -> Int? { try files.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int }
+
+        #expect(AgentApp.write(nil, to: file) && !files.fileExists(atPath: file.path), "Nothing to take out")
+        #expect(AgentApp.write("/a/GuBoxMCP", to: file))
+        #expect(AgentApp.antigravity.registered(in: file) == "/a/GuBoxMCP")
+        #expect(try mode() == 0o600)
+
+        // Antigravity starts with an empty file.
+        try Data().write(to: file)
+        #expect(AgentApp.write("/a/GuBoxMCP", to: file))
+
+        try Data(#"{"mcpServers":{"other":{"command":"x","env":{"KEY":"1"}}},"more":[1,true]}"#.utf8).write(to: file)
+        try files.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+        let before = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary
+        #expect(AgentApp.write("/b/GuBoxMCP", to: file))
+        #expect(AgentApp.antigravity.registered(in: file) == "/b/GuBoxMCP")
+        #expect(try mode() == 0o644)
+        #expect(AgentApp.write(nil, to: file))
+        #expect(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? NSDictionary == before)
+
+        // With a comment, for example.
+        let odd = Data("{ // mine\n}".utf8)
+        try odd.write(to: file)
+        #expect(!AgentApp.write("/b/GuBoxMCP", to: file))
+        #expect(try Data(contentsOf: file) == odd)
+        #expect(try files.contentsOfDirectory(atPath: file.deletingLastPathComponent().path).count == 1)
     }
 }

@@ -2,7 +2,7 @@ import AppKit
 import GuBoxKit
 import SwiftUI
 
-/// The MCP page: whether Claude may use guBOX, and a switch for each thing it can use.
+/// The MCP page: whether agents may use guBOX, which ones, and a switch for each thing it can use.
 struct AgentView: View {
     @State private var model = AgentPageModel()
     @State private var hasCopied = false
@@ -12,7 +12,11 @@ struct AgentView: View {
         Form {
             Section {
                 access
-                HStack {
+            }
+            Section(L10n.Agent.agents) {
+                ForEach(AgentApp.allCases.filter { model.agents[$0] != nil }) { row($0) }
+                HStack(spacing: 12) {
+                    CleanerIcon(symbol: "ellipsis", tint: .gray, size: 30)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(L10n.Agent.others)
                         Text(L10n.Agent.othersDetail).font(.callout).foregroundStyle(.secondary)
@@ -21,8 +25,9 @@ struct AgentView: View {
                     Button(hasCopied ? L10n.Agent.copied : L10n.Agent.copySetup, action: copySetup)
                 }
             }
+            .disabled(!model.isOn)
             Section {
-                ForEach(AgentTool.allCases.filter(\.needsNotch)) { row($0).disabled(!hasNotch) }
+                ForEach(AgentTool.allCases.filter(\.needsNotch)) { row($0).disabled(!hasNotch || !model.isOn) }
             } header: {
                 HStack {
                     Text(L10n.Agent.inNotch)
@@ -36,7 +41,7 @@ struct AgentView: View {
                 if let error = catalog.addErrors[.island] { Text(error).foregroundStyle(.red) }
             }
             Section(L10n.Agent.readOnly) {
-                ForEach(AgentTool.allCases.filter { !$0.needsNotch }) { row($0) }
+                ForEach(AgentTool.allCases.filter { !$0.needsNotch }) { row($0).disabled(!model.isOn) }
             }
         }
         .formStyle(.grouped)
@@ -57,11 +62,6 @@ struct AgentView: View {
                 Text(status).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
-            if model.isWorking {
-                ProgressView().controlSize(.small)
-            } else if model.isOn, model.registration == .notConnected || model.registration == .otherCopy {
-                Button(L10n.Agent.connect) { Task { await model.connect() } }
-            }
             Toggle(L10n.Agent.access, isOn: Binding { model.isOn } set: { model.setOn($0) })
                 .toggleStyle(.switch)
                 .labelsHidden()
@@ -70,14 +70,33 @@ struct AgentView: View {
 
     private var status: String {
         guard model.isOn else { return L10n.Agent.off }
-        if model.isWorking { return L10n.Agent.connecting }
-        if model.hasFailed { return L10n.Agent.failed }
-        return switch model.registration {
-        case .connected: L10n.Agent.connected
+        return model.addedCount == 0 ? L10n.Agent.onForNone : L10n.Agent.on(model.addedCount)
+    }
+
+    private func row(_ app: AgentApp) -> some View {
+        HStack(spacing: 12) {
+            CleanerIcon(symbol: app.symbol, tint: app.tint, size: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.title)
+                Text(detail(app)).font(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if model.working.contains(app) {
+                ProgressView().controlSize(.small)
+            } else if model.agents[app] == .added {
+                Button(L10n.Agent.remove) { Task { await model.remove(app) } }
+            } else {
+                Button(L10n.Agent.add) { Task { await model.add(app) } }
+            }
+        }
+    }
+
+    private func detail(_ app: AgentApp) -> String {
+        if model.failed.contains(app) { return L10n.Agent.failed }
+        return switch model.agents[app] {
+        case .added: L10n.Agent.added
         case .otherCopy: L10n.Agent.otherCopy
-        case .noClaude: L10n.Agent.noClaude
-        case .notConnected: L10n.Agent.notConnected
-        case nil: ""
+        case .notAdded, nil: app == .codex ? L10n.Agent.notAddedCodex : L10n.Agent.notAdded
         }
     }
 
@@ -102,6 +121,32 @@ struct AgentView: View {
         Task {
             try? await Task.sleep(for: .seconds(2))
             hasCopied = false
+        }
+    }
+}
+
+private extension AgentApp {
+    var title: String {
+        switch self {
+        case .claude: "Claude Code"
+        case .codex: "Codex"
+        case .antigravity: "Antigravity"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .claude: "terminal"
+        case .codex: "chevron.left.forwardslash.chevron.right"
+        case .antigravity: "paperplane"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .claude: .orange
+        case .codex: .teal
+        case .antigravity: .blue
         }
     }
 }

@@ -20,7 +20,7 @@ public enum Uninstaller {
         if own != GuBoxProcess.dashboardID { try await quit(GuBoxProcess.dashboardID, name: "guBOX") }
         try? FileManager.default.removeItem(at: dashboardCopy)
         AgentAccess.set(false)
-        await AgentRegistration.disconnectOwn()
+        await AgentRegistration.removeOwn()
         // Without the password guBOX Mic stays behind, silent.
         if VoiceDriver.isInstalled { _ = await VoiceDriver.remove.run() }
         // Already gone when the user moved it to the Trash.

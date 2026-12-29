@@ -1,29 +1,39 @@
 import GuBoxKit
 import Observation
 
-/// The switches of the MCP page, and whether Claude Code knows this guBOX.
+/// The switches of the MCP page, and which agents know this guBOX.
 @MainActor
 @Observable
 final class AgentPageModel {
     private(set) var isOn = AgentAccess.isOn()
     private(set) var tools = Set(AgentTool.allCases.filter { $0.isOn() })
-    /// Nil until it is known.
-    private(set) var registration: AgentRegistration.State?
-    private(set) var isWorking = false
-    /// Claude Code would not add guBOX.
-    private(set) var hasFailed = false
+    /// The agents on this Mac.
+    private(set) var agents: [AgentApp: AgentApp.State] = [:]
+    /// Being added or removed.
+    private(set) var working: Set<AgentApp> = []
+    /// The last change of these did not work.
+    private(set) var failed: Set<AgentApp> = []
+
+    var addedCount: Int { agents.values.filter { $0 == .added }.count }
 
     func refresh() async {
-        guard !isWorking else { return }
-        registration = await AgentRegistration.state()
+        for app in AgentApp.allCases where !working.contains(app) {
+            let state = await app.state()
+            if !working.contains(app), agents[app] != state { agents[app] = state }
+        }
     }
 
-    /// With the switch, guBOX goes into Claude Code's list, or out of it.
+    /// Off takes guBOX out of every agent; on leaves it to the user which to add it to.
     func setOn(_ isOn: Bool) {
         self.isOn = isOn
         AgentAccess.set(isOn)
         GuBoxMessage.agentChanged.post()
-        Task { isOn ? await connect() : await disconnect() }
+        failed = []
+        guard !isOn else { return }
+        Task {
+            await AgentRegistration.removeOwn()
+            await refresh()
+        }
     }
 
     func set(_ tool: AgentTool, _ isOn: Bool) {
@@ -32,27 +42,19 @@ final class AgentPageModel {
         GuBoxMessage.agentChanged.post()
     }
 
-    func connect() async {
-        guard !isWorking else { return }
-        isWorking = true
-        hasFailed = false
-        registration = await AgentRegistration.state()
-        if registration == .notConnected || registration == .otherCopy {
-            hasFailed = await !AgentRegistration.connect()
-            registration = await AgentRegistration.state()
-        }
-        isWorking = false
-        // Switched off again meanwhile.
-        if !isOn { await disconnect() }
-    }
+    func add(_ app: AgentApp) async { await change(app) { await app.add() } }
+    func remove(_ app: AgentApp) async { await change(app) { await app.remove() } }
 
-    private func disconnect() async {
-        guard !isWorking else { return }
-        isWorking = true
-        hasFailed = false
-        await AgentRegistration.disconnectOwn()
-        registration = await AgentRegistration.state()
-        isWorking = false
-        if isOn { await connect() }
+    private func change(_ app: AgentApp, _ step: () async -> Bool) async {
+        guard working.insert(app).inserted else { return }
+        failed.remove(app)
+        if await !step() { failed.insert(app) }
+        agents[app] = await app.state()
+        working.remove(app)
+        // Switched off meanwhile.
+        if !isOn {
+            await AgentRegistration.removeOwn()
+            agents[app] = await app.state()
+        }
     }
 }

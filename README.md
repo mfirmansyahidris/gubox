@@ -270,9 +270,12 @@ time, and [Silero VAD](https://huggingface.co/FluidInference/silero-vad-coreml) 
 
 ### MCP
 
-The MCP page lets Claude use parts of guBOX. The switch at the top adds guBOX to Claude Code's
-own list of MCP servers (`claude mcp add --scope user`) and takes it out again; sessions that
-are already open find it after a restart. For other agents, **Copy setup** copies what they need.
+The MCP page lets Claude and other agents use parts of guBOX. Switch it on, then add guBOX to
+the agents you want: Claude Code (`claude mcp add --scope user`), Codex (`codex mcp add`, also
+for Codex in the ChatGPT app) or Antigravity (an entry in `~/.gemini/config/mcp_config.json`).
+Only the ones on your Mac are listed; for others, **Copy setup** copies what they need.
+Sessions that are already open find guBOX after a restart. Switching MCP off takes guBOX out
+of all of them.
 
 - **In the notch**: a short alert, a question with up to three buttons that waits for your
   answer, files on the File shelf (never moved from where they are), and keep awake for up to

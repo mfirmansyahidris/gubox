@@ -86,14 +86,14 @@ final class FeatureCatalog {
         refresh()
     }
 
-    /// The same for a page. MCP also leaves Claude Code's list.
+    /// The same for a page. MCP also leaves the agents it was added to.
     func remove(_ page: GuBoxPage) async {
         page.setAdded(false)
         refresh()
         guard page == .agent else { return }
         AgentAccess.set(false)
         GuBoxMessage.agentChanged.post()
-        await AgentRegistration.disconnectOwn()
+        await AgentRegistration.removeOwn()
     }
 
     /// Takes Voice off with everything it was given. False when something is still there.
