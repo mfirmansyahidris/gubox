@@ -1431,9 +1431,36 @@ final class IslandController: NSObject, NSWindowDelegate {
         showAlert(AlertMonitor.keepAwakeEnded(length: actions.keepAwakeLength))
     }
 
+    private var linkLimit = AlertLimit()
+    /// Came while an alert waited to be dismissed: shows after that one.
+    private var nextAlert: NotchAlert?
+
+    /// Another app or a script opened a `gubox://alert` link.
+    func showAlert(link: String, sender: pid_t?) {
+        guard settings.alerts.otherApps, let link = AlertLink(link), linkLimit.allows() else { return }
+        showInTurn(link.alert(sender: sender))
+    }
+
+    private func showInTurn(_ alert: NotchAlert) {
+        if banner?.isWaiting == true { nextAlert = alert } else { showAlert(alert) }
+    }
+
+    private func press(_ button: NotchAlert.Button) {
+        switch button.action {
+        case .page(let url): NSWorkspace.shared.open(url)
+        case .app(let url): GuBoxProcess.launch(url, activates: true)
+        }
+    }
+
     private func alertHidden() {
         updatePill()
-        guard awakeAlertWaits else { return }
+        guard awakeAlertWaits else {
+            if let next = nextAlert {
+                nextAlert = nil
+                showAlert(next)
+            }
+            return
+        }
         awakeAlertWaits = false
         // Turned on again meanwhile, or the panel is open: old news.
         if !actions.keepsAwake { keepAwakeFinished() }
@@ -1497,9 +1524,10 @@ final class IslandController: NSObject, NSWindowDelegate {
             // The timer's alert takes "0:00" with it.
             if alert.symbol == "timer" { self?.actions.clearFinishedTimer() }
         }
+        banner.onButton = { [weak self] in if let button = alert.button { self?.press(button) } }
         self.banner = banner
         banner.show(alert, seconds: settings.alerts.seconds)
-        if settings.alerts.style == .pill {
+        if settings.alerts.style == .pill, alert.button == nil {
             // The live pill sits on the same spot; it comes back when the alert has gone.
             pill?.orderOut(nil)
         } else {

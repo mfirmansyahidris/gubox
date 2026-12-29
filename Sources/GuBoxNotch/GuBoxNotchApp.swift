@@ -28,6 +28,21 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate {
         controller?.endRecording { NSApp.reply(toApplicationShouldTerminate: true) } == true ? .terminateLater : .terminateNow
     }
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        NSAppleEventManager.shared().setEventHandler(
+            self, andSelector: #selector(openLink(_:reply:)),
+            forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+    }
+
+    /// A `gubox://alert` link. macOS starts the Notch for one, also after the user removed it.
+    @objc private func openLink(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard GuBoxFeature.island.isAdded else { return NSApp.terminate(nil) }
+        guard let link = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue else { return }
+        let sender = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value
+        // The one that started the Notch comes before there is a controller.
+        DispatchQueue.main.async { [weak self] in self?.controller?.showAlert(link: link, sender: sender) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         FeatureLoginItem.apply(for: .island)
         let controller = IslandController(settings: IslandSettings.load())

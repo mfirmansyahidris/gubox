@@ -9,13 +9,16 @@ final class AlertBanner: NSPanel {
     var onClick: (() -> Void)?
     /// The Dismiss button was pressed.
     var onDismiss: (() -> Void)?
+    /// The alert's own button was pressed.
+    var onButton: (() -> Void)?
     /// Gone back into the notch.
     var onHidden: (() -> Void)?
 
     private let notch: NSRect
     /// Where the open shape can be, from left to right.
     private let room: ClosedRange<CGFloat>
-    private let style: NotchAlertStyle
+    private let usualStyle: NotchAlertStyle
+    private var style: NotchAlertStyle
     private let radius: CGFloat
     private let ear: CGFloat
     private let lightEdge: Bool
@@ -27,6 +30,8 @@ final class AlertBanner: NSPanel {
     private var extra: CGFloat = 0
     private static let buttonRow: CGFloat = 38
     private(set) var isShowing = false
+    /// The alert showing stays until it is clicked or dismissed.
+    private(set) var isWaiting = false
 
     /// Room round the shape inside the window, for its spring and the edge.
     private static let margin: CGFloat = 24
@@ -38,6 +43,7 @@ final class AlertBanner: NSPanel {
     init(notch: NSRect, room: ClosedRange<CGFloat>, style: NotchAlertStyle, color: NSColor, radius: CGFloat, ear: CGFloat, lightEdge: Bool) {
         self.notch = notch
         self.room = room
+        usualStyle = style
         self.style = style
         self.radius = radius
         self.ear = ear
@@ -102,12 +108,14 @@ final class AlertBanner: NSPanel {
     /// replaces the one showing.
     func show(_ alert: NotchAlert, seconds: Int) {
         hideWork?.cancel()
+        style = alert.button == nil ? usualStyle : .card
         extra = style == .card && alert.dismissible ? Self.buttonRow : 0
         let wing = layOut(alert)
         let target = path(openRect(wing: wing))
         edge.strokeColor = alert.tone.color.cgColor
         if !isVisible { orderFrontRegardless() }
         isShowing = true
+        isWaiting = alert.sticky
         fill.removeAnimation(forKey: "vanish")
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -133,6 +141,7 @@ final class AlertBanner: NSPanel {
         hideWork?.cancel()
         guard isShowing else { completion?(); return }
         isShowing = false
+        isWaiting = false
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.12
             content.animator().alphaValue = 0
@@ -162,6 +171,11 @@ final class AlertBanner: NSPanel {
     @objc private func dismissPressed() {
         hide()
         onDismiss?()
+    }
+
+    @objc private func buttonPressed() {
+        hide()
+        onButton?()
     }
 
     private func dismissButton(compact: Bool, color: NSColor = .white) -> NSButton {
@@ -233,7 +247,7 @@ final class AlertBanner: NSPanel {
         content.subviews.forEach { $0.removeFromSuperview() }
         let closed = closedRect
         let icon = NSImageView()
-        icon.image = NSImage(systemSymbolName: alert.symbol, accessibilityDescription: alert.title)?
+        icon.image = alert.image ?? NSImage(systemSymbolName: alert.symbol, accessibilityDescription: alert.title)?
             .withSymbolConfiguration(.init(pointSize: 14, weight: .semibold))
         icon.contentTintColor = alert.tone.color
         icon.imageScaling = .scaleProportionallyUpOrDown
@@ -261,7 +275,7 @@ final class AlertBanner: NSPanel {
             return wing
         case .card:
             let rect = openRect(wing: 0)
-            let title = NSTextField(labelWithString: "\(alert.title) · \(alert.value)")
+            let title = NSTextField(labelWithString: alert.value.isEmpty ? alert.title : "\(alert.title) · \(alert.value)")
             title.font = .systemFont(ofSize: 13, weight: .semibold)
             title.textColor = .white
             let detail = NSTextField(labelWithString: alert.detail)
@@ -281,10 +295,20 @@ final class AlertBanner: NSPanel {
             content.addSubview(title)
             content.addSubview(detail)
             if alert.dismissible {
-                let button = dismissButton(compact: false, color: alert.tone.color)
-                let size = button.intrinsicContentSize
-                button.frame = NSRect(x: rect.midX - size.width / 2, y: top - 69 - size.height, width: size.width, height: size.height)
-                content.addSubview(button)
+                var buttons = [dismissButton(compact: false, color: alert.button == nil ? alert.tone.color : .lightGray)]
+                if let own = alert.button {
+                    let button = HoverTextButton(title: own.title, color: alert.tone.color, target: self, action: #selector(buttonPressed))
+                    // Where it leads, as the title is another app's word.
+                    if case .page(let url) = own.action { button.toolTip = url.absoluteString }
+                    buttons.insert(button, at: 0)
+                }
+                var x = rect.midX - (buttons.map(\.intrinsicContentSize.width).reduce(0, +) + 8 * CGFloat(buttons.count - 1)) / 2
+                for button in buttons {
+                    let size = button.intrinsicContentSize
+                    button.frame = NSRect(x: x, y: top - 69 - size.height, width: size.width, height: size.height)
+                    content.addSubview(button)
+                    x += size.width + 8
+                }
             }
             return 0
         }

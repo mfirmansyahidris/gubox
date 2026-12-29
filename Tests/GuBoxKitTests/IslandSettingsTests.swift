@@ -162,6 +162,7 @@ struct IslandSettingsTests {
         let alerts = try JSONDecoder().decode(NotchAlertSettings.self, from: Data(old.utf8))
         #expect(alerts.style == .card && alerts.cpuPercent == 70)
         #expect(alerts.timer && alerts.timerRepeat && alerts.batteryLow)
+        #expect(!alerts.otherApps)
     }
 
     @Test func alertSettingsStayTidy() {

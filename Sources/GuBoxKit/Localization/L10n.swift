@@ -326,6 +326,10 @@ public enum L10n {
         public static func diskCaption(_ gigabytes: Int) -> String { tr("alerts.disk.caption", gigabytes) }
         public static var diskThreshold: String { tr("alerts.disk.threshold") }
 
+        public static var others: String { tr("alerts.others") }
+        public static var othersAllow: String { tr("alerts.others.allow") }
+        public static var othersCaption: String { tr("alerts.others.caption") }
+
         // What the alerts themselves say.
         public static var charging: String { tr("alerts.charging") }
         public static var onBattery: String { tr("alerts.onBattery") }

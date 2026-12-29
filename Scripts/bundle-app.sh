@@ -70,6 +70,10 @@ add_feature() {
     local app="$APP/Contents/Library/LoginItems/$1.app"
     make_app "$app" "$2" "$3" "$1" true
     if [ "$2" = GuBoxVoice ]; then add_voice "$app/Contents/Resources"; fi
+    # gubox://alert links, for alerts from other apps.
+    if [ "$2" = GuBoxNotch ]; then
+        plutil -insert CFBundleURLTypes -json '[{"CFBundleURLName":"guBOX alert","CFBundleURLSchemes":["gubox"]}]' "$app/Contents/Info.plist"
+    fi
     codesign --force --sign "$SIGN_IDENTITY" "$app" >/dev/null
 }
 

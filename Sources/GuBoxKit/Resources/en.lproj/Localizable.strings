@@ -613,6 +613,9 @@
 "alerts.disk" = "Disk almost full";
 "alerts.disk.caption" = "Under %d GB free on the startup disk.";
 "alerts.disk.threshold" = "Under";
+"alerts.others" = "Other apps";
+"alerts.others.allow" = "Alerts from other apps";
+"alerts.others.caption" = "Any app or script can show text on the notch with a gubox://alert link.";
 "alerts.charging" = "Charging";
 "alerts.onBattery" = "On battery";
 "alerts.timeLeft" = "%@ left";

@@ -190,6 +190,19 @@ The terminal tab is the terminal alone.
   one again to work in the app below. Esc clears the ink, then turns the
   effects off, then closes the tools. Only zoom needs a
   permission, Screen Recording, and asks the first time.
+- **Alerts from other apps**: apps and scripts can show an alert on the notch with a link.
+  Off until you turn it on in Notch → Alerts, as any app can use it. It shows text only, at
+  most 10 alerts a minute:
+
+  ```bash
+  open -g "gubox://alert?title=Build%20finished&text=3%20min&app=com.apple.Terminal&level=good"
+  ```
+
+  Only `title` is needed. `text` shows on the card, not on the pill. `icon` is the name of an
+  SF Symbol; without it the alert has the icon of `app` (a bundle ID), or of the app that
+  opened the link. Scripts need `app` for that. `level` is `good`, `warning` or `critical`.
+  `button` adds a button that opens the web page in `open`, or else the app; the alert then
+  stays until you pick a button.
 - **Which tab opens**: the one where something new happened (a file dropped on the
   notch, a note, a snippet, a timer that ran out) until you pick another; otherwise
   the terminal or Features, whichever you picked last.

@@ -447,6 +447,12 @@ private struct IslandAlertsForm: View {
                              range: NotchAlertSettings.diskRange, text: L10n.Alerts.gigabytes)
                     .disabled(!settings.island.alerts.disk)
             }
+            Section(L10n.Alerts.others) {
+                Toggle(isOn: alerts.otherApps) {
+                    Text(L10n.Alerts.othersAllow)
+                    Text(L10n.Alerts.othersCaption)
+                }
+            }
         }
         .formStyle(.grouped)
         .disabled(!settings.island.isEnabled)

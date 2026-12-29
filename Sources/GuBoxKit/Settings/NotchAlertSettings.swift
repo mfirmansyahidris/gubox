@@ -48,6 +48,8 @@ public struct NotchAlertSettings: Equatable, Codable, Sendable {
     public var timerRepeat = true
     /// Keep awake ran out: an alert that stays until dismissed.
     public var keepAwake = true
+    /// Other apps and scripts may show alerts with a `gubox://alert` link.
+    public var otherApps = false
 
     public static let secondsRange = 2...15
     public static let cpuRange = 50...95
@@ -59,7 +61,7 @@ public struct NotchAlertSettings: Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case style, lightEdge, seconds, batteryLow, batteryLevels, charger, charged, hot, cpu, cpuPercent
-        case memory, disk, diskGB, timer, timerRepeat, keepAwake
+        case memory, disk, diskGB, timer, timerRepeat, keepAwake, otherApps
     }
 
     /// Each value read on its own: one missing (saved by an older version) keeps its default.
@@ -84,6 +86,7 @@ public struct NotchAlertSettings: Equatable, Codable, Sendable {
         read(.timer, &timer)
         read(.timerRepeat, &timerRepeat)
         read(.keepAwake, &keepAwake)
+        read(.otherApps, &otherApps)
     }
 
     /// Levels in range, without repeats, highest first.

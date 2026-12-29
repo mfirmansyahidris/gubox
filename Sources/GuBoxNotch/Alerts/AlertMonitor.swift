@@ -27,6 +27,8 @@ struct NotchAlert: Equatable {
     }
 
     var symbol: String
+    /// An app's icon, shown instead of the symbol.
+    var image: NSImage?
     var title: String
     /// Short, beside the camera: "10%", "Hot".
     var value: String
@@ -40,6 +42,26 @@ struct NotchAlert: Equatable {
     var sticky = false
     /// Has a Dismiss button, which hides it without opening the panel.
     var dismissible = false
+    /// A button beside Dismiss. The alert is then a card, as the pill has no room for it.
+    var button: Button?
+
+    struct Button: Equatable {
+        enum Action: Equatable {
+            /// A web page, in the browser.
+            case page(URL)
+            case app(URL)
+        }
+
+        var title: String
+        var action: Action
+    }
+
+    /// Stays until the user picks a button.
+    mutating func add(_ button: Button) {
+        self.button = button
+        sticky = true
+        dismissible = true
+    }
 }
 
 /// Watches the battery, heat, memory, CPU and the startup disk, and calls `onAlert`
