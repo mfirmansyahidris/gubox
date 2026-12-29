@@ -54,6 +54,7 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate {
                 self?.controller?.settings = IslandSettings.load()
             },
             GuBoxMessage.previewAlert.observe { [weak self] kind in self?.controller?.previewAlert(kind ?? "") },
+            GuBoxMessage.suspiciousConnection.observe { [weak self] text in self?.controller?.showSuspicious(text ?? "") },
             GuBoxMessage.startAtLoginChanged.observe { _ in FeatureLoginItem.apply(for: .island) },
             GuBoxMessage.quitAll.observe { _ in NSApp.terminate(nil) }
         ]

@@ -12,6 +12,7 @@ final class AppEnvironment {
     let navigator = Navigator()
     let features = FeatureCatalog()
     let cleaner = Cleaner()
+    let network = NetworkRecorder()
     private(set) lazy var updates = UpdateCenter(features: features)
 
     private(set) lazy var dashboard = DashboardWindowController(environment: self)
@@ -29,7 +30,12 @@ final class AppEnvironment {
 
         observers = [
             GuBoxMessage.showDashboard.observe { [weak self] section in
-                self?.dashboard.show(section: section.flatMap(AppSection.init(rawValue:)))
+                if section == GuBoxMessage.suspiciousSection {
+                    self?.network.showSuspicious()
+                    self?.dashboard.show(section: .network)
+                } else {
+                    self?.dashboard.show(section: section.flatMap(AppSection.init(rawValue:)))
+                }
             },
             GuBoxMessage.settingsChanged.observe { [weak self] _ in self?.settings.reload() },
             GuBoxMessage.quitAll.observe { _ in NSApp.terminate(nil) }

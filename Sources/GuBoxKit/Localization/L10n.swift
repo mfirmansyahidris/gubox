@@ -326,6 +326,10 @@ public enum L10n {
         public static func diskCaption(_ gigabytes: Int) -> String { tr("alerts.disk.caption", gigabytes) }
         public static var diskThreshold: String { tr("alerts.disk.threshold") }
 
+        public static var suspicious: String { tr("alerts.suspicious") }
+        public static var suspiciousShort: String { tr("alerts.suspicious.short") }
+        public static func suspiciousDetail(_ app: String, _ server: String) -> String { tr("alerts.suspicious.detail", app, server) }
+        public static var show: String { tr("alerts.show") }
         public static var others: String { tr("alerts.others") }
         public static var othersAllow: String { tr("alerts.others.allow") }
         public static var othersCaption: String { tr("alerts.others.caption") }
@@ -966,6 +970,71 @@ public enum L10n {
         public static var nothingLost: String { tr("cleaner.nothingLost") }
     }
 
+    public enum NetworkAnalyzer {
+        public static var title: String { tr("networkAnalyzer.title") }
+        public static var apps: String { tr("networkAnalyzer.apps") }
+        public static var log: String { tr("networkAnalyzer.log") }
+        public static var claudeCode: String { tr("networkAnalyzer.claudeCode") }
+        public static var record: String { tr("networkAnalyzer.record") }
+        public static var stop: String { tr("networkAnalyzer.stop") }
+        public static var clear: String { tr("networkAnalyzer.clear") }
+        public static var recording: String { tr("networkAnalyzer.recording") }
+        public static var notRecording: String { tr("networkAnalyzer.notRecording") }
+        public static var noMatches: String { tr("networkAnalyzer.noMatches") }
+        public static var pressRecord: String { tr("networkAnalyzer.pressRecord") }
+        public static var waitingLog: String { tr("networkAnalyzer.waitingLog") }
+        public static var changeAndRecord: String { tr("networkAnalyzer.changeAndRecord") }
+        public static var changeFolder: String { tr("networkAnalyzer.changeFolder") }
+        public static var choose: String { tr("networkAnalyzer.choose") }
+        public static var chooseApp: String { tr("networkAnalyzer.chooseApp") }
+        public static var logIdle: String { tr("networkAnalyzer.logIdle") }
+        public static var logAsking: String { tr("networkAnalyzer.logAsking") }
+        public static var logStarting: String { tr("networkAnalyzer.logStarting") }
+        public static var logRecording: String { tr("networkAnalyzer.logRecording") }
+        public static var stoppedLog: String { tr("networkAnalyzer.stoppedLog") }
+        public static var lost: String { tr("networkAnalyzer.lost") }
+        public static var noPassword: String { tr("networkAnalyzer.noPassword") }
+        public static var noRules: String { tr("networkAnalyzer.noRules") }
+        public static var selectLine: String { tr("networkAnalyzer.selectLine") }
+        public static var noDetails: String { tr("networkAnalyzer.noDetails") }
+        public static var app: String { tr("networkAnalyzer.app") }
+        public static var allApps: String { tr("networkAnalyzer.allApps") }
+        public static var domain: String { tr("networkAnalyzer.domain") }
+        public static var domainHelp: String { tr("networkAnalyzer.domainHelp") }
+        public static var address: String { tr("networkAnalyzer.address") }
+        public static var portTitle: String { tr("networkAnalyzer.portTitle") }
+        public static var time: String { tr("networkAnalyzer.time") }
+        public static var wholeRecording: String { tr("networkAnalyzer.wholeRecording") }
+        public static var lastSeconds: String { tr("networkAnalyzer.lastSeconds") }
+        public static var lastMinute: String { tr("networkAnalyzer.lastMinute") }
+        public static var other: String { tr("networkAnalyzer.other") }
+        public static var connection: String { tr("networkAnalyzer.connection") }
+        public static var failed: String { tr("networkAnalyzer.failed") }
+        public static var errors: String { tr("networkAnalyzer.errors") }
+        public static var newDomain: String { tr("networkAnalyzer.newDomain") }
+        public static var resetFilters: String { tr("networkAnalyzer.resetFilters") }
+        public static var process: String { tr("networkAnalyzer.process") }
+        public static var type: String { tr("networkAnalyzer.type") }
+        public static var url: String { tr("networkAnalyzer.url") }
+        public static var duration: String { tr("networkAnalyzer.duration") }
+        public static func alreadyOpen(_ app: String) -> String { tr("networkAnalyzer.alreadyOpen", app) }
+        public static func notOpened(_ app: String) -> String { tr("networkAnalyzer.notOpened", app) }
+        public static func stoppedApps(_ app: String) -> String { tr("networkAnalyzer.stoppedApps", app) }
+        public static func waitingApps(_ app: String) -> String { tr("networkAnalyzer.waitingApps", app) }
+        public static func appsIdle(_ app: String) -> String { tr("networkAnalyzer.appsIdle", app) }
+        public static func appsRecording(_ app: String) -> String { tr("networkAnalyzer.appsRecording", app) }
+        public static func claudeIdle(_ folder: String) -> String { tr("networkAnalyzer.claudeIdle", folder) }
+        public static func milliseconds(_ count: Int) -> String { tr("networkAnalyzer.milliseconds", count.formatted()) }
+        public static func lines(_ shown: Int, _ all: Int) -> String { tr("networkAnalyzer.lines", shown.formatted(), all.formatted()) }
+        public static var suspicious: String { tr("networkAnalyzer.suspicious") }
+        public static func suspiciousCount(_ count: Int) -> String { tr("networkAnalyzer.suspicious.count", count.formatted()) }
+        public static var reported: String { tr("networkAnalyzer.reported") }
+        public static var needsList: String { tr("networkAnalyzer.needsList") }
+        public static func port(_ address: String, _ port: Int) -> String {
+            address.isEmpty ? tr("networkAnalyzer.port", "\(port)") : tr("networkAnalyzer.addressPort", address, "\(port)")
+        }
+    }
+
     public enum Section {
         public static var home: String { tr("section.home") }
         public static var scroll: String { tr("section.scroll") }
@@ -973,6 +1042,7 @@ public enum L10n {
         public static var island: String { tr("section.island") }
         public static var cleaner: String { tr("section.cleaner") }
         public static var voice: String { tr("section.voice") }
+        public static var network: String { tr("section.network") }
         public static var settings: String { tr("section.settings") }
         public static var scrollDescription: String { tr("section.scroll.description") }
         public static var menuBarDescription: String { tr("section.menuBar.description") }

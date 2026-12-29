@@ -50,6 +50,8 @@ struct NotchAlert: Equatable {
             /// A web page, in the browser.
             case page(URL)
             case app(URL)
+            /// guBOX's Network page.
+            case suspicious
         }
 
         var title: String
@@ -61,6 +63,13 @@ struct NotchAlert: Equatable {
         self.button = button
         sticky = true
         dismissible = true
+    }
+
+    static func suspicious(app: String, server: String) -> NotchAlert {
+        var alert = NotchAlert(symbol: "exclamationmark.triangle.fill", title: L10n.Alerts.suspicious, value: "",
+                               detail: L10n.Alerts.suspiciousDetail(app, server), tone: .critical, short: L10n.Alerts.suspiciousShort)
+        alert.add(.init(title: L10n.Alerts.show, action: .suspicious))
+        return alert
     }
 }
 

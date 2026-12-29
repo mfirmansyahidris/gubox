@@ -22,6 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         !environment.updates.isRestarting && !Uninstaller.isFinishing
     }
 
+    /// A recording ends with the dashboard, and takes its firewall rules along.
+    func applicationWillTerminate(_ notification: Notification) {
+        environment.network.stop()
+    }
+
     /// Opening guBOX again (Finder, Spotlight) brings the dashboard back.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         environment.dashboard.show()

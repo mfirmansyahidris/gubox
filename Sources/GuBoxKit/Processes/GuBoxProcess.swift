@@ -99,6 +99,13 @@ public enum GuBoxMessage: String, Sendable {
     /// The Voice helper reported a new `VoiceStatus`.
     case voiceStatusChanged
 
+    /// The dashboard saw a connection to a reported server; the section holds the program and,
+    /// on the next line, the server.
+    case suspiciousConnection
+
+    /// Asks the dashboard for the Network page with only those connections.
+    public static let suspiciousSection = "network.suspicious"
+
     private static let sectionKey = "section"
     private static let targetKey = "target"
 

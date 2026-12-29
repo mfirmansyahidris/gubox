@@ -41,10 +41,17 @@ let package = Package(
             name: "GuBoxClean",
             path: "Sources/GuBoxClean"
         ),
+        // Records what apps connect to, for the Network page. Only the dashboard links it.
+        // Its connections run on their own queue or thread, which Swift 6 can't check.
+        .target(
+            name: "GuBoxNetwork",
+            path: "Sources/GuBoxNetwork",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
         // The dashboard and settings window (SwiftUI). Runs only while its window is open.
         .executableTarget(
             name: "GuBox",
-            dependencies: ["GuBoxClean", "GuBoxCore", "GuBoxKit", "GuBoxUpdate"],
+            dependencies: ["GuBoxClean", "GuBoxCore", "GuBoxKit", "GuBoxNetwork", "GuBoxUpdate"],
             path: "Sources/GuBox"
         ),
         // Menu bar helper: a small AppKit-only agent that keeps running in the background.
@@ -101,6 +108,12 @@ let package = Package(
             name: "GuBoxVoiceTests",
             dependencies: ["GuBoxVoice"],
             path: "Tests/GuBoxVoiceTests"
+        ),
+        .testTarget(
+            name: "GuBoxNetworkTests",
+            dependencies: ["GuBoxNetwork"],
+            path: "Tests/GuBoxNetworkTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]
 )

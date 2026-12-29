@@ -8,13 +8,14 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case menuBar
     case island
     case voice
+    case network
     case cleaner
     case settings
 
     var id: String { rawValue }
 
     /// Every section listed in the sidebar above Settings, in order.
-    static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .voice, .cleaner]
+    static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .voice, .network, .cleaner]
 
     /// Usable on this Mac: part of the dashboard, or its feature app is installed.
     @MainActor
@@ -29,6 +30,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: L10n.Section.menuBar
         case .island: L10n.Section.island
         case .voice: L10n.Section.voice
+        case .network: L10n.Section.network
         case .cleaner: L10n.Section.cleaner
         case .settings: L10n.Section.settings
         }
@@ -40,7 +42,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: L10n.Section.menuBarDescription
         case .island: L10n.Section.islandDescription
         case .voice: L10n.Section.voiceDescription
-        case .home, .cleaner, .settings: ""
+        case .home, .network, .cleaner, .settings: ""
         }
     }
 
@@ -51,20 +53,21 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: "menubar.rectangle"
         case .island: "capsule"
         case .voice: "person.wave.2"
+        case .network: "network"
         case .cleaner: "wind"
         case .settings: "gearshape"
         }
     }
 
     /// The separately installed app behind this section, if it has one. Sections without
-    /// one (Home, Cleaner, Settings) are part of the dashboard itself.
+    /// one (Home, Network, Cleaner, Settings) are part of the dashboard itself.
     var feature: GuBoxFeature? {
         switch self {
         case .menuBar: .menuBar
         case .scroll: .scroll
         case .island: .island
         case .voice: .voice
-        case .home, .cleaner, .settings: nil
+        case .home, .network, .cleaner, .settings: nil
         }
     }
 }

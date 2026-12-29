@@ -1441,6 +1441,13 @@ final class IslandController: NSObject, NSWindowDelegate {
         showInTurn(link.alert(sender: sender))
     }
 
+    /// The dashboard saw a connection to a reported server.
+    func showSuspicious(_ text: String) {
+        let parts = text.split(separator: "\n", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return }
+        showInTurn(.suspicious(app: parts[0], server: parts[1]))
+    }
+
     private func showInTurn(_ alert: NotchAlert) {
         if banner?.isWaiting == true { nextAlert = alert } else { showAlert(alert) }
     }
@@ -1449,6 +1456,11 @@ final class IslandController: NSObject, NSWindowDelegate {
         switch button.action {
         case .page(let url): NSWorkspace.shared.open(url)
         case .app(let url): GuBoxProcess.launch(url, activates: true)
+        case .suspicious:
+            // The dashboard is open as long as it records.
+            if GuBoxProcess.isRunning(GuBoxProcess.dashboardID) {
+                GuBoxMessage.showDashboard.post(section: GuBoxMessage.suspiciousSection)
+            }
         }
     }
 

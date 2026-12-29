@@ -45,6 +45,8 @@ struct RootView: View {
             IslandFeatureView()
         case .voice:
             VoiceFeatureView()
+        case .network:
+            NetworkView()
         case .cleaner:
             CleanerView()
         }
