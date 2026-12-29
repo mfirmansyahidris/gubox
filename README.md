@@ -170,7 +170,7 @@ The terminal tab is the terminal alone.
 - **Tabs**: terminal (your login shell, kept running while closed; [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), MIT),
   quick note, file shelf, snippets and Features are on by default. Clipboard history is off by default, as are the tabs that need a
   permission, which they ask for only when you press their button: Today (Calendar),
-  Reminders, Now playing (control of Music or Spotify) and Screenshots.
+  Reminders (add one with a time, and tick off what is done), Now playing (control of Music or Spotify) and Screenshots.
 - **Features**: round buttons spread across the panel: keep awake (15 min to
   indefinitely, and with the lid closed too, on battery as well, with only the display off: that asks for
   an administrator's password), a timer, a stopwatch, a lock for the

@@ -441,7 +441,7 @@
 "island.tab.snippets.caption" = "Saved text; click one to copy it.";
 "island.tab.screenshots.caption" = "Your latest screenshots, ready to drag into a message.";
 "island.tab.agenda.caption" = "Today's events, with a button to join online meetings.";
-"island.tab.reminders.caption" = "Reminders that are not done yet.";
+"island.tab.reminders.caption" = "Add reminders, and see those that are not done yet.";
 "island.tab.nowPlaying.caption" = "What Music or Spotify is playing, with controls.";
 "island.tab.mirror" = "Mirror";
 "island.tab.mirror.caption" = "Your camera as a mirror, to check how you look before a call. It runs only while it shows.";
@@ -479,6 +479,15 @@
 "island.join" = "Join";
 "island.allDay" = "All day";
 "island.reminders.empty" = "No reminders left.";
+"island.reminder.new" = "New reminder";
+"island.reminder.when" = "When";
+"island.reminder.noDate" = "No date";
+"island.reminder.hour" = "In 1 hour";
+"island.reminder.evening" = "This evening";
+"island.reminder.tomorrow" = "Tomorrow morning";
+"island.reminder.week" = "Next week";
+"island.reminder.choose" = "Choose…";
+"island.reminder.failed" = "Not saved. Check that the Reminders app has a list.";
 "island.nowPlaying.nothing" = "Nothing is playing in Music or Spotify.";
 "island.allowAccess" = "Allow access";
 "island.accessDenied" = "Access was turned off. Turn it on in System Settings → Privacy & Security.";

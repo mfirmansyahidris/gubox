@@ -68,6 +68,7 @@ class PermissionContent: NSObject, IslandContent {
     }
 
     // Defined here so the subclasses' versions are the ones IslandContent calls.
+    var firstResponder: NSResponder? { nil }
     func willShow() {}
     func didHide() {}
     @objc func askPermission() {}
@@ -213,12 +214,27 @@ final class AgendaContent: PermissionContent {
 final class RemindersContent: PermissionContent {
     private let store = EKEventStore()
     private var reminders: [ObjectIdentifier: EKReminder] = [:]
+    private let entry = ReminderEntry()
+    /// Below the entry: the reminders, or a message.
+    private let list = NSView()
+    /// Why the last one was not saved.
+    private let problem = IslandUI.label(L10n.Island.reminderFailed, size: 11, color: .systemOrange)
+    /// Just added: it shows even in a long list, and lights up.
+    private var added: String?
 
-    init() { super.init(kind: .reminders) }
+    init() {
+        super.init(kind: .reminders)
+        entry.onAdd = { [weak self] title, due in self?.add(title, due: due) ?? false }
+    }
+
+    /// The field, once there may be one.
+    override var firstResponder: NSResponder? { entry.superview == nil ? nil : entry.field }
 
     override func willShow() {
         switch EKEventStore.authorizationStatus(for: .reminder) {
-        case .fullAccess: load()
+        case .fullAccess:
+            showEntry()
+            load()
         case .notDetermined: showAsk()
         default: showDenied()
         }
@@ -232,32 +248,67 @@ final class RemindersContent: PermissionContent {
 
     override func openSettings() { IslandUI.openPrivacySettings("Privacy_Reminders") }
 
+    private func showEntry() {
+        guard entry.superview == nil else { return }
+        clearBody()
+        problem.isHidden = true
+        let stack = NSStackView(views: [entry, problem, list])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        list.setContentHuggingPriority(.defaultLow, for: .vertical)
+        IslandUI.pin(stack, in: body)
+        for view in [entry, list] { view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
+    }
+
+    /// Into the list that the Reminders app uses for new ones. macOS tells the user when it is due.
+    private func add(_ title: String, due: Date?) -> Bool {
+        let reminder = EKReminder(eventStore: store)
+        reminder.title = title
+        reminder.calendar = store.defaultCalendarForNewReminders()
+        if let due {
+            reminder.dueDateComponents = Calendar.current.dateComponents([.calendar, .timeZone, .year, .month, .day, .hour, .minute], from: due)
+            // On the minute, as the due date has no seconds.
+            reminder.addAlarm(EKAlarm(absoluteDate: reminder.dueDateComponents?.date ?? due))
+        }
+        let isSaved = reminder.calendar != nil && (try? store.save(reminder, commit: true)) != nil
+        problem.isHidden = isSaved
+        guard isSaved else { return false }
+        added = reminder.calendarItemIdentifier
+        load()
+        return true
+    }
+
     private func load() {
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+        let added = added
         // EventKit calls this on a queue of its own.
         store.fetchReminders(matching: predicate) { @Sendable [weak self] found in
-            nonisolated(unsafe) let list = Self.sorted(found ?? [])
+            nonisolated(unsafe) let list = Self.sorted(found ?? [], keeping: added)
             DispatchQueue.main.async { self?.show(list) }
         }
     }
 
-    /// The first 30 by due date.
-    nonisolated static func sorted(_ found: [EKReminder]) -> [EKReminder] {
-        Array(found.sorted {
+    /// The first 30 by due date, and the one just added wherever it comes.
+    nonisolated static func sorted(_ found: [EKReminder], keeping added: String?) -> [EKReminder] {
+        let sorted = found.sorted {
             ($0.dueDateComponents?.date ?? .distantFuture) < ($1.dueDateComponents?.date ?? .distantFuture)
-        }.prefix(30))
+        }
+        return sorted.prefix(30) + sorted.dropFirst(30).filter { $0.calendarItemIdentifier == added }
     }
 
-    private func show(_ list: [EKReminder]) {
-        guard !list.isEmpty else {
-            showMessage(symbol: "checklist", text: L10n.Island.remindersEmpty)
+    private func show(_ found: [EKReminder]) {
+        guard entry.superview != nil else { return }
+        list.subviews.forEach { $0.removeFromSuperview() }
+        reminders = [:]
+        guard !found.isEmpty else {
+            IslandUI.pin(IslandUI.placeholder(symbol: "checklist", text: L10n.Island.remindersEmpty), in: list)
             return
         }
-        clearBody()
         let (scroll, stack) = IslandUI.scrollingList()
-        IslandUI.pin(scroll, in: body)
-        reminders = [:]
-        for reminder in list {
+        IslandUI.pin(scroll, in: list)
+        var new: IslandRow?
+        for reminder in found {
             let done = NSButton(image: NSImage(systemSymbolName: "circle", accessibilityDescription: nil)!,
                                 target: self, action: #selector(complete(_:)))
             done.isBordered = false
@@ -269,6 +320,13 @@ final class RemindersContent: PermissionContent {
             let row = detailRow(title: reminder.title ?? "", detail: detail, button: done)
             stack.addArrangedSubview(row)
             row.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+            if reminder.calendarItemIdentifier == added { new = row }
+        }
+        added = nil
+        if let new {
+            view.layoutSubtreeIfNeeded()
+            new.scrollToVisible(new.bounds)
+            new.flash()
         }
     }
 

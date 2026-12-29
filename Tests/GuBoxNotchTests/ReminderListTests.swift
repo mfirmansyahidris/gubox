@@ -18,11 +18,11 @@ struct ReminderListTests {
                     }
                     return reminder
                 }
-                let list = RemindersContent.sorted(reminders)
+                let list = RemindersContent.sorted(reminders, keeping: reminders[0].calendarItemIdentifier)
                 done.resume(returning: list.map { $0.title ?? "" })
             }
         }
-        #expect(titles.count == 30)
-        #expect(titles.first == "39" && titles.last == "10")
+        #expect(titles.count == 31)
+        #expect(titles.first == "39" && titles.last == "0")
     }
 }

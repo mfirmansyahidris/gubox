@@ -33,7 +33,7 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>guBOX Notch's Today tab lists today's events.</string>
 	<key>NSRemindersFullAccessUsageDescription</key>
-	<string>guBOX Notch's Reminders tab lists reminders that are not done yet.</string>
+	<string>guBOX Notch's Reminders tab lists reminders that are not done yet, and adds new ones.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>guBOX Notch's Now playing tab shows and controls what Music or Spotify is playing. Cleaner asks Finder to move apps to the Trash and back.</string>
 	<key>NSCameraUsageDescription</key>

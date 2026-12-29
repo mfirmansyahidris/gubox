@@ -570,6 +570,15 @@ public enum L10n {
         public static var join: String { tr("island.join") }
         public static var allDay: String { tr("island.allDay") }
         public static var remindersEmpty: String { tr("island.reminders.empty") }
+        public static var reminderNew: String { tr("island.reminder.new") }
+        public static var reminderWhen: String { tr("island.reminder.when") }
+        public static var reminderNoDate: String { tr("island.reminder.noDate") }
+        public static var reminderHour: String { tr("island.reminder.hour") }
+        public static var reminderEvening: String { tr("island.reminder.evening") }
+        public static var reminderTomorrow: String { tr("island.reminder.tomorrow") }
+        public static var reminderWeek: String { tr("island.reminder.week") }
+        public static var reminderChoose: String { tr("island.reminder.choose") }
+        public static var reminderFailed: String { tr("island.reminder.failed") }
         public static var nowPlayingNothing: String { tr("island.nowPlaying.nothing") }
         public static var allowAccess: String { tr("island.allowAccess") }
         public static var accessDenied: String { tr("island.accessDenied") }
