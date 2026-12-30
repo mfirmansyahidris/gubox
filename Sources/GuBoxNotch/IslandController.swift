@@ -1453,6 +1453,21 @@ final class IslandController: NSObject, NSWindowDelegate {
         showInTurn(.suspicious(app: parts[0], server: parts[1]))
     }
 
+    /// Files didn't reach the phone. No answer when it can't show: the Android helper then does.
+    func showUnsent(_ text: String) {
+        let parts = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 2, canShowAlert else { return }
+        showInTurn(.unsent(parts[0], folder: parts[1].isEmpty ? nil : URL(fileURLWithPath: parts[1], isDirectory: true)))
+        GuBoxMessage.androidUnsentShown.post(to: GuBoxProcess.androidID)
+    }
+
+    /// Files or text that came from the phone's guBOX app.
+    func showArrived(_ text: String) {
+        let parts = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 3, canShowAlert else { return }
+        showInTurn(.arrived(parts[0], from: parts[1], file: parts[2].isEmpty ? nil : URL(fileURLWithPath: parts[2])))
+    }
+
     private func showInTurn(_ alert: NotchAlert) {
         if banner?.isWaiting == true { nextAlert = alert } else { showAlert(alert) }
     }
@@ -1502,6 +1517,7 @@ final class IslandController: NSObject, NSWindowDelegate {
     private func press(_ button: NotchAlert.Button) {
         switch button.action {
         case .page(let url): NSWorkspace.shared.open(url)
+        case .folder(let url): NSWorkspace.shared.activateFileViewerSelecting([url])
         case .app(let url): GuBoxProcess.launch(url, activates: true)
         case .suspicious:
             // The dashboard is open as long as it records.
@@ -1569,8 +1585,10 @@ final class IslandController: NSObject, NSWindowDelegate {
 
     /// Alerts are left out while the island is open (it is in the way, and the user is
     /// there) and while presenting.
+    private var canShowAlert: Bool { settings.isEnabled && !isOpen && !presenter.isActive && activeScreen != nil }
+
     private func showAlert(_ alert: NotchAlert) {
-        guard settings.isEnabled, !isOpen, !presenter.isActive, activeScreen != nil else { return }
+        guard canShowAlert else { return }
         let banner = self.banner ?? AlertBanner(
             notch: notch, room: roomBesideNotch, style: settings.alerts.style, color: settings.color.nsColor,
             radius: notchRadius, ear: ear, lightEdge: settings.alerts.lightEdge)

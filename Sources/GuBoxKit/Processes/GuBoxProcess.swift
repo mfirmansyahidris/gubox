@@ -15,6 +15,8 @@ public enum GuBoxProcess {
     public static let islandID = "io.github.mfirmansyahidris.gubox.notch"
     /// The Voice helper.
     public static let voiceID = "io.github.mfirmansyahidris.gubox.voice"
+    /// The Android helper.
+    public static let androidID = "io.github.mfirmansyahidris.gubox.android"
 
     /// Settings shared by every process: the dashboard's own defaults domain.
     /// UserDefaults is documented as thread-safe.
@@ -98,6 +100,18 @@ public enum GuBoxMessage: String, Sendable {
     case voiceCommand
     /// The Voice helper reported a new `VoiceStatus`.
     case voiceStatusChanged
+    /// The dashboard asks the Android helper for something; the section is an `AndroidCommand`.
+    case androidCommand
+    /// The Android helper reported a new `AndroidStatus`.
+    case androidStatusChanged
+    /// The Android helper asks the Notch to say that files didn't reach the phone; the section
+    /// holds the words and, on the next line, the folder that has them now.
+    case androidUnsent
+    /// The Notch does.
+    case androidUnsentShown
+    /// The Android helper asks the Notch to say that something came from the phone; the section
+    /// holds the words, the phone's name and the file to show (empty for text), each on its own line.
+    case androidArrived
 
     /// The dashboard saw a connection to a reported server; the section holds the program and,
     /// on the next line, the server.

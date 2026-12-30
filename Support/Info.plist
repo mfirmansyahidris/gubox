@@ -50,6 +50,8 @@
 	<string>$(UPDATE_FEED)</string>
 	<key>GuBoxUpdateKey</key>
 	<string>$(UPDATE_KEY)</string>
+	<key>GuBoxMeeting</key>
+	<string>$(MEETING_URL)</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>

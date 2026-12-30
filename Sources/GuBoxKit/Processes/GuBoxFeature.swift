@@ -9,6 +9,7 @@ public enum GuBoxFeature: String, CaseIterable, Sendable {
     case scroll
     case island
     case voice
+    case android
 
     public var bundleID: String {
         switch self {
@@ -16,6 +17,7 @@ public enum GuBoxFeature: String, CaseIterable, Sendable {
         case .scroll: GuBoxProcess.scrollID
         case .island: GuBoxProcess.islandID
         case .voice: GuBoxProcess.voiceID
+        case .android: GuBoxProcess.androidID
         }
     }
 
@@ -26,6 +28,7 @@ public enum GuBoxFeature: String, CaseIterable, Sendable {
         case .scroll: "guBOX Scroll"
         case .island: "guBOX Notch"
         case .voice: "guBOX Voice"
+        case .android: "guBOX Android"
         }
     }
 
@@ -39,6 +42,7 @@ public enum GuBoxFeature: String, CaseIterable, Sendable {
         case .scroll: "computermouse"
         case .island: "capsule"
         case .voice: "person.wave.2"
+        case .android: "iphone.gen1"
         }
     }
 

@@ -9,12 +9,13 @@
 #       guBOX Notch.app       notch panel with a terminal (keeps running)
 #       guBOX Voice.app       microphone for the user's voice only (keeps running), with
 #                             its driver, guBOX Mic
+#       guBOX Android.app     a connected phone in Finder (keeps running)
 #
 # In <output-dir>/dist: gubox-<version>.dmg to download, gubox.rb (the Homebrew cask for
 # that DMG) and gubox-<version>.zip for the dashboard's updates.
 #
 # Usage: Scripts/bundle-app.sh [output-dir]
-#   FEATURES="menubar scroll notch voice"  which features to put in (default: all)
+#   FEATURES="menubar scroll notch voice android"  which features to put in (default: all)
 #   SIGN_IDENTITY="name"             code signing certificate (default: ad-hoc). Releases
 #                                    must all use the same one: macOS ties Accessibility
 #                                    and Screen Recording access to it.
@@ -30,6 +31,10 @@ SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 # (made by Scripts/release-key.swift). Without the key the build never updates itself.
 UPDATE_FEED="${UPDATE_FEED:-https://github.com/mfirmansyahidris/gubox/releases/latest/download/update.json}"
 UPDATE_KEY="${UPDATE_KEY:-$(cat "$ROOT/Support/update-key.pub" 2>/dev/null || true)}"
+# The Firebase Realtime Database where phone and Mac find each other on different networks.
+# Kept out of Git; without it the phone app works on the same network only.
+MEETING_URL="${MEETING_URL:-$(cat "$ROOT/Support/meeting-url" 2>/dev/null || true)}"
+[ -n "$MEETING_URL" ] || echo "No Support/meeting-url: the phone app will work on the same network only" >&2
 
 cd "$ROOT"
 swift build -c release --arch arm64
@@ -55,12 +60,13 @@ make_app() {
         -e "s/\$(BUILD_NUMBER)/$BUILD_NUMBER/" \
         -e "s|\$(UPDATE_FEED)|$UPDATE_FEED|" \
         -e "s|\$(UPDATE_KEY)|$UPDATE_KEY|" \
+        -e "s|\$(MEETING_URL)|$MEETING_URL|" \
         "$ROOT/Support/Info.plist" > "$app/Contents/Info.plist"
     # macOS's mark on downloads can't be taken off a read-only file.
     chmod -R u+w "$app"
 }
 
-FEATURES="${FEATURES:-menubar scroll notch voice}"
+FEATURES="${FEATURES:-menubar scroll notch voice android}"
 DIST="$OUT_DIR/dist"
 APP="$OUT_DIR/guBOX.app"
 mkdir -p "$OUT_DIR" "$DIST"
@@ -100,6 +106,7 @@ for feature in $FEATURES; do
         scroll) add_feature "guBOX Scroll" GuBoxScroll "$BUNDLE_ID.scroll" ;;
         notch) add_feature "guBOX Notch" GuBoxNotch "$BUNDLE_ID.notch" ;;
         voice) add_feature "guBOX Voice" GuBoxVoice "$BUNDLE_ID.voice" ;;
+        android) add_feature "guBOX Android" GuBoxAndroid "$BUNDLE_ID.android" ;;
         *) echo "Unknown feature: $feature" >&2; exit 1 ;;
     esac
 done

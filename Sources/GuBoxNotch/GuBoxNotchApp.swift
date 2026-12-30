@@ -55,6 +55,8 @@ final class IslandAppDelegate: NSObject, NSApplicationDelegate {
             },
             GuBoxMessage.previewAlert.observe { [weak self] kind in self?.controller?.previewAlert(kind ?? "") },
             GuBoxMessage.suspiciousConnection.observe { [weak self] text in self?.controller?.showSuspicious(text ?? "") },
+            GuBoxMessage.androidUnsent.observe { [weak self] text in self?.controller?.showUnsent(text ?? "") },
+            GuBoxMessage.androidArrived.observe { [weak self] text in self?.controller?.showArrived(text ?? "") },
             GuBoxMessage.agentChanged.observe { [weak self] _ in self?.controller?.updateAgents() },
             GuBoxMessage.startAtLoginChanged.observe { _ in FeatureLoginItem.apply(for: .island) },
             GuBoxMessage.quitAll.observe { _ in NSApp.terminate(nil) }

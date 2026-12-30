@@ -54,6 +54,11 @@ public final class AppSettings {
         didSet { persist { voice.save(to: $0) } }
     }
 
+    /// The Android helper shows a connected phone in Finder.
+    public var androidShowsInFinder: Bool {
+        didSet { persist { AndroidSettings.setShowsInFinder(androidShowsInFinder, in: $0) } }
+    }
+
     /// The user's menu bar items, in display order (left to right).
     public private(set) var statusItems: [StatusItemEntry] {
         didSet { persist(saveStatusItems) }
@@ -77,6 +82,7 @@ public final class AppSettings {
         scroll = ScrollSettings.load(from: defaults)
         island = IslandSettings.load(from: defaults)
         voice = VoiceSettings.load(from: defaults)
+        androidShowsInFinder = AndroidSettings.showsInFinder(in: defaults)
         statusItems = Self.loadStatusItems(from: defaults)
     }
 
@@ -179,6 +185,10 @@ public final class AppSettings {
         let voice = VoiceSettings.load(from: defaults)
         if voice != self.voice {
             self.voice = voice
+        }
+        let showsInFinder = AndroidSettings.showsInFinder(in: defaults)
+        if showsInFinder != androidShowsInFinder {
+            androidShowsInFinder = showsInFinder
         }
         let items = Self.loadStatusItems(from: defaults)
         if items != statusItems {

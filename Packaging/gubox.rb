@@ -17,6 +17,7 @@ cask "gubox" do
 
   uninstall quit: [
     "io.github.mfirmansyahidris.gubox",
+    "io.github.mfirmansyahidris.gubox.android",
     "io.github.mfirmansyahidris.gubox.bar",
     "io.github.mfirmansyahidris.gubox.notch",
     "io.github.mfirmansyahidris.gubox.scroll",
@@ -34,6 +35,7 @@ cask "gubox" do
     "~/Library/Application Support/guBOX",
     "~/Library/Caches/io.github.mfirmansyahidris.gubox",
     "~/Library/HTTPStorages/io.github.mfirmansyahidris.gubox",
+    "~/Library/Preferences/io.github.mfirmansyahidris.gubox.android.plist",
     "~/Library/Preferences/io.github.mfirmansyahidris.gubox.bar.plist",
     "~/Library/Preferences/io.github.mfirmansyahidris.gubox.notch.plist",
     "~/Library/Preferences/io.github.mfirmansyahidris.gubox.plist",

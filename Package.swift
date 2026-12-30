@@ -11,6 +11,7 @@ let package = Package(
         .executable(name: "GuBoxScroll", targets: ["GuBoxScroll"]),
         .executable(name: "GuBoxNotch", targets: ["GuBoxNotch"]),
         .executable(name: "GuBoxVoice", targets: ["GuBoxVoice"]),
+        .executable(name: "GuBoxAndroid", targets: ["GuBoxAndroid"]),
         .executable(name: "GuBoxMCP", targets: ["GuBoxMCP"])
     ],
     dependencies: [
@@ -80,6 +81,20 @@ let package = Package(
             dependencies: ["GuBoxKit"],
             path: "Sources/GuBoxVoice"
         ),
+        // Reads an Android phone over USB and serves its files to Finder as a drive. Only the
+        // Android helper links it. It runs on its own queue and threads, which Swift 6 can't check.
+        .target(
+            name: "GuBoxPhone",
+            dependencies: ["GuBoxKit"],
+            path: "Sources/GuBoxPhone",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        // Android helper: shows a connected phone in Finder.
+        .executableTarget(
+            name: "GuBoxAndroid",
+            dependencies: ["GuBoxKit", "GuBoxPhone"],
+            path: "Sources/GuBoxAndroid"
+        ),
         // What Claude and other agents can use, over MCP. Started by the agent, for as long as
         // its session runs.
         .target(
@@ -131,6 +146,12 @@ let package = Package(
             name: "GuBoxNetworkTests",
             dependencies: ["GuBoxNetwork"],
             path: "Tests/GuBoxNetworkTests",
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        .testTarget(
+            name: "GuBoxPhoneTests",
+            dependencies: ["GuBoxKit", "GuBoxPhone"],
+            path: "Tests/GuBoxPhoneTests",
             swiftSettings: [.swiftLanguageMode(.v5)]
         )
     ]

@@ -29,6 +29,7 @@
 "welcome.scroll" = "Separate directions for mouse and trackpad. Needs Accessibility";
 "welcome.island" = "Terminal, notes, file shelf and timers";
 "welcome.voice" = "A microphone that passes only your voice. Needs Microphone and a password";
+"welcome.android" = "Your Android phone in Finder, over a USB cable";
 "welcome.network" = "What each app sends and where, with known malware marked";
 "welcome.cleaner" = "Finds leftovers, large files and duplicates to clean up";
 "welcome.agent" = "Lets Claude and other agents use guBOX. Off until you switch it on";
@@ -115,6 +116,7 @@
 "section.menuBar" = "Menu bar";
 "section.island" = "Notch";
 "section.voice" = "Voice";
+"section.android" = "Android";
 "section.network" = "Network";
 "section.cleaner" = "Cleaner";
 "section.agent" = "MCP";
@@ -125,6 +127,7 @@
 "section.menuBar.description" = "System indicators in the menu bar, and collapsing other apps' icons to keep it tidy.";
 "section.island.description" = "Quick tools that open from the notch at the top of the screen.";
 "section.voice.description" = "A microphone for your calls that lets only your voice through and leaves out everyone else.";
+"section.android.description" = "Shows your Android phone in Finder when you plug it in, to copy files both ways.";
 "section.network.description" = "What each app sends and where. Servers known for malware are marked.";
 "section.cleaner.description" = "Finds leftovers, old files and duplicates, and moves what you choose to the Trash.";
 "section.agent.description" = "Lets Claude and other agents show alerts in the notch and read your Mac's figures, once you switch it on.";
@@ -967,6 +970,53 @@
 "voice.tone.high.hint" = "Call someone across the room.";
 "voice.tone.lower.hint" = "Talk calmly, as late in the evening.";
 "voice.tone.count" = "%1$@ of %2$@";
+
+/* Android */
+"android.none" = "No phone connected";
+"android.none.detail" = "Plug in your Android phone with a USB cable";
+"android.locked" = "Phone found, files are locked";
+"android.locked.detail" = "Unlock the phone, tap the USB notification and choose File transfer";
+"android.inUse.detail" = "Another app on this Mac is using the phone. Close it, then try again";
+"android.used" = "%@ of %@ used";
+"android.open" = "Open in Finder";
+"android.eject" = "Eject";
+"android.eject.failed" = "A file on the phone is still open. Close it, then eject again";
+"android.mount.failed" = "macOS could not show the phone in Finder";
+"android.tryAgain" = "Try again";
+"android.showInFinder" = "Show the phone in Finder";
+"android.showInFinder.detail" = "Appears by itself when you plug it in";
+"android.startAtLogin.caption" = "The phone only appears while guBOX Android is running.";
+"android.unsent.alert" = "Not copied to the phone";
+"android.unsent.short" = "Not copied";
+"android.unsent.one" = "%@ was not copied to the phone";
+"android.unsent.many" = "%@ files were not copied to the phone";
+"android.unsent.full" = "The phone is full.";
+"android.unsent.disconnected" = "The phone was disconnected.";
+"android.unsent.refused" = "The phone refused it.";
+"android.kept.one" = "%@ was kept on this Mac";
+"android.kept.many" = "%@ files were kept on this Mac";
+"android.kept.detail.one" = "guBOX kept the file on this Mac.";
+"android.kept.detail.many" = "guBOX kept the files on this Mac.";
+"android.kept.downloads" = "Kept in Downloads, in the folder “%@”";
+"android.kept.home" = "Kept in your home folder, in the folder “%@”";
+"android.lost.one" = "No room to keep %@ on this Mac";
+"android.lost.many" = "Files this Mac had no room to keep: %@";
+"android.lost.detail" = "Files that this Mac had no room to keep: %@";
+"android.show" = "Show in Finder";
+"android.close" = "Close";
+"android.dismiss" = "Dismiss";
+"android.connect" = "Connect your phone";
+"android.connect.detail" = "Open guBOX on the phone and scan this code. Only needed once.";
+"android.connect.code" = "Code for the guBOX app on your phone";
+"android.paired" = "Paired with this Mac";
+"android.unpair" = "Unpair";
+"android.fromPhone" = "From the phone";
+"android.fromPhone.detail" = "Files it shares are saved in Downloads, text is copied to the clipboard";
+"android.arrived.many" = "%@ files";
+"android.arrived.from" = "From %@";
+"android.arrived.short" = "File received";
+"android.text" = "Text copied";
+"android.text.short" = "Copied";
 
 /* Network Analyzer */
 "networkAnalyzer.title" = "Network Analyzer";

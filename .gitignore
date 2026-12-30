@@ -13,3 +13,6 @@ DerivedData/
 
 # macOS
 .DS_Store
+
+# The address of your own Firebase database (see README)
+Support/meeting-url

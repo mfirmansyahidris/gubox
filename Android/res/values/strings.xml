@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app" translatable="false">guBOX</string>
+    <string name="scan">Point at the code on your Mac</string>
+    <string name="scan_where">In guBOX on the Mac, open Android. The code is only needed once.</string>
+    <string name="allow_camera">Allow the camera</string>
+    <string name="allow_camera_why">guBOX uses the camera only to scan the code on your Mac.</string>
+    <string name="connecting">Looking for your Mac…</string>
+    <string name="connected">Connected to %s</string>
+    <string name="not_found">Can\'t reach your Mac</string>
+    <string name="not_found_why">Check that the Mac is awake and guBOX is running on it.</string>
+    <string name="how">To send files or text, share them from any app and choose guBOX. Files are saved in Downloads on your Mac, and text is ready to paste there.</string>
+    <string name="try_again">Try again</string>
+    <string name="unpair">Unpair</string>
+    <string name="cancel">Cancel</string>
+    <string name="hide">Hide</string>
+    <string name="done">Done</string>
+    <string name="sending">Sending to your Mac</string>
+    <string name="progress">%1$s of %2$s</string>
+    <string name="sent">Sent to your Mac</string>
+    <string name="sent_where">Saved in Downloads</string>
+    <string name="full">Not enough room on your Mac</string>
+    <string name="broken">Sending stopped</string>
+    <string name="broken_why">The connection to your Mac was lost.</string>
+    <string name="unreadable">This file can\'t be read</string>
+    <string name="nothing">There is nothing to send</string>
+    <string name="text">Text</string>
+    <string name="sent_text">Ready to paste</string>
+    <string name="pair_first">Pair with your Mac first</string>
+    <plurals name="files">
+        <item quantity="one">%d file</item>
+        <item quantity="other">%d files</item>
+    </plurals>
+</resources>

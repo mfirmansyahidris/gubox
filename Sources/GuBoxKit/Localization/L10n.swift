@@ -147,6 +147,54 @@ public enum L10n {
         public static var accessSteps: String { tr("scroll.access.steps") }
     }
 
+    public enum Android {
+        public static var noPhone: String { tr("android.none") }
+        public static var noPhoneDetail: String { tr("android.none.detail") }
+        public static var locked: String { tr("android.locked") }
+        public static var lockedDetail: String { tr("android.locked.detail") }
+        public static var inUseDetail: String { tr("android.inUse.detail") }
+        public static func used(_ used: String, _ total: String) -> String { tr("android.used", used, total) }
+        public static var open: String { tr("android.open") }
+        public static var eject: String { tr("android.eject") }
+        public static var ejectFailed: String { tr("android.eject.failed") }
+        public static var mountFailed: String { tr("android.mount.failed") }
+        public static var tryAgain: String { tr("android.tryAgain") }
+        public static var showInFinder: String { tr("android.showInFinder") }
+        public static var showInFinderDetail: String { tr("android.showInFinder.detail") }
+        public static var startAtLoginCaption: String { tr("android.startAtLogin.caption") }
+        public static var unsentAlert: String { tr("android.unsent.alert") }
+        public static var unsentShort: String { tr("android.unsent.short") }
+        public static func unsentOne(_ name: String) -> String { tr("android.unsent.one", name) }
+        public static func unsentMany(_ count: Int) -> String { tr("android.unsent.many", count.formatted()) }
+        public static var unsentFull: String { tr("android.unsent.full") }
+        public static var unsentDisconnected: String { tr("android.unsent.disconnected") }
+        public static var unsentRefused: String { tr("android.unsent.refused") }
+        public static func keptOne(_ name: String) -> String { tr("android.kept.one", name) }
+        public static func keptMany(_ count: Int) -> String { tr("android.kept.many", count.formatted()) }
+        public static var keptDetailOne: String { tr("android.kept.detail.one") }
+        public static var keptDetailMany: String { tr("android.kept.detail.many") }
+        public static func keptInDownloads(_ folder: String) -> String { tr("android.kept.downloads", folder) }
+        public static func keptInHome(_ folder: String) -> String { tr("android.kept.home", folder) }
+        public static func lostOne(_ name: String) -> String { tr("android.lost.one", name) }
+        public static func lostMany(_ count: Int) -> String { tr("android.lost.many", count.formatted()) }
+        public static func lostDetail(_ count: Int) -> String { tr("android.lost.detail", count.formatted()) }
+        public static var show: String { tr("android.show") }
+        public static var close: String { tr("android.close") }
+        public static var dismiss: String { tr("android.dismiss") }
+        public static var connect: String { tr("android.connect") }
+        public static var connectDetail: String { tr("android.connect.detail") }
+        public static var connectCode: String { tr("android.connect.code") }
+        public static var paired: String { tr("android.paired") }
+        public static var unpair: String { tr("android.unpair") }
+        public static var fromPhone: String { tr("android.fromPhone") }
+        public static var fromPhoneDetail: String { tr("android.fromPhone.detail") }
+        public static func arrivedMany(_ count: Int) -> String { tr("android.arrived.many", count.formatted()) }
+        public static func arrivedFrom(_ phone: String) -> String { tr("android.arrived.from", phone) }
+        public static var arrivedShort: String { tr("android.arrived.short") }
+        public static var textArrived: String { tr("android.text") }
+        public static var textArrivedShort: String { tr("android.text.short") }
+    }
+
     public enum Voice {
         public static var stepMicrophone: String { tr("voice.step.microphone") }
         public static var stepMicrophoneDetail: String { tr("voice.step.microphone.detail") }
@@ -1097,12 +1145,14 @@ public enum L10n {
         public static var cleaner: String { tr("section.cleaner") }
         public static var agent: String { tr("section.agent") }
         public static var voice: String { tr("section.voice") }
+        public static var android: String { tr("section.android") }
         public static var network: String { tr("section.network") }
         public static var settings: String { tr("section.settings") }
         public static var scrollDescription: String { tr("section.scroll.description") }
         public static var menuBarDescription: String { tr("section.menuBar.description") }
         public static var islandDescription: String { tr("section.island.description") }
         public static var voiceDescription: String { tr("section.voice.description") }
+        public static var androidDescription: String { tr("section.android.description") }
         public static var networkDescription: String { tr("section.network.description") }
         public static var cleanerDescription: String { tr("section.cleaner.description") }
         public static var agentDescription: String { tr("section.agent.description") }

@@ -1,0 +1,3 @@
+-keep class io.github.mfirmansyahidris.gubox.*Activity { <init>(); }
+-keep class io.github.mfirmansyahidris.gubox.SendService { <init>(); }
+-dontobfuscate

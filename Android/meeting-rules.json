@@ -1,0 +1,13 @@
+{
+  "rules": {
+    "m": {
+      "$room": {
+        "$side": {
+          ".read": "$room.matches(/^[0-9a-f]{64}$/)",
+          ".write": "$room.matches(/^[0-9a-f]{64}$/) && ($side === 'call' || $side === 'answer')",
+          ".validate": "newData.isString() && newData.val().length < 1500"
+        }
+      }
+    }
+  }
+}

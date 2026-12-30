@@ -59,6 +59,8 @@ struct NotchAlert: Equatable {
             /// A web page, in the browser.
             case page(URL)
             case app(URL)
+            /// Shown in Finder, never opened.
+            case folder(URL)
             /// guBOX's Network page.
             case suspicious
         }
@@ -94,6 +96,22 @@ struct NotchAlert: Equatable {
         alert.choices = choices
         alert.sticky = true
         alert.dismissible = true
+        return alert
+    }
+
+    static func unsent(_ detail: String, folder: URL?) -> NotchAlert {
+        var alert = NotchAlert(symbol: "exclamationmark.triangle.fill", title: L10n.Android.unsentAlert, value: "",
+                               detail: detail, tone: .warning, short: L10n.Android.unsentShort)
+        if let folder { alert.add(.init(title: L10n.Alerts.show, action: .folder(folder))) }
+        alert.sticky = true
+        alert.dismissible = true
+        return alert
+    }
+
+    static func arrived(_ name: String, from phone: String, file: URL?) -> NotchAlert {
+        var alert = NotchAlert(symbol: file == nil ? "doc.on.clipboard.fill" : "arrow.down.circle.fill", title: name, value: "",
+                               detail: L10n.Android.arrivedFrom(phone), tone: .good, short: file == nil ? L10n.Android.textArrivedShort : L10n.Android.arrivedShort)
+        if let file { alert.add(.init(title: L10n.Alerts.show, action: .folder(file))) }
         return alert
     }
 

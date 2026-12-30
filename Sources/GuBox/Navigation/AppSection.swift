@@ -8,6 +8,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case menuBar
     case island
     case voice
+    case android
     case network
     case cleaner
     /// Shown as "MCP".
@@ -17,7 +18,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
 
     /// Every section listed in the sidebar above Settings, in order.
-    static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .voice, .network, .cleaner, .agent]
+    static let features: [AppSection] = [.home, .menuBar, .scroll, .island, .voice, .android, .network, .cleaner, .agent]
 
     /// Usable on this Mac: always there, or added by the user.
     @MainActor
@@ -36,6 +37,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: L10n.Section.menuBar
         case .island: L10n.Section.island
         case .voice: L10n.Section.voice
+        case .android: L10n.Section.android
         case .network: L10n.Section.network
         case .cleaner: L10n.Section.cleaner
         case .agent: L10n.Section.agent
@@ -49,6 +51,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: L10n.Section.menuBarDescription
         case .island: L10n.Section.islandDescription
         case .voice: L10n.Section.voiceDescription
+        case .android: L10n.Section.androidDescription
         case .network: L10n.Section.networkDescription
         case .cleaner: L10n.Section.cleanerDescription
         case .agent: L10n.Section.agentDescription
@@ -63,6 +66,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .menuBar: "menubar.rectangle"
         case .island: "capsule"
         case .voice: "person.wave.2"
+        case .android: "iphone.gen1"
         case .network: "network"
         case .cleaner: "wind"
         case .agent: "powerplug"
@@ -77,6 +81,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .scroll: .scroll
         case .island: .island
         case .voice: .voice
+        case .android: .android
         case .home, .network, .cleaner, .agent, .settings: nil
         }
     }
@@ -87,7 +92,7 @@ enum AppSection: String, CaseIterable, Identifiable, Hashable {
         case .network: .network
         case .cleaner: .cleaner
         case .agent: .agent
-        case .home, .menuBar, .scroll, .island, .voice, .settings: nil
+        case .home, .menuBar, .scroll, .island, .voice, .android, .settings: nil
         }
     }
 }
