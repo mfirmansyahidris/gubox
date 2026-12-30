@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bag in one color, for notifications and themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.038" android:scaleY="0.038" android:translateX="-7.456" android:translateY="-7.38">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="58" android:pathData="M392,400V352a64,64 0 0 1 64,-64h112a64,64 0 0 1 64,64V400" />
+        <path android:fillColor="#FFFFFF" android:pathData="M286,392H738a62,62 0 0 1 62,62V532H224V454a62,62 0 0 1 62,-62z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M224,572H430V592a44,44 0 0 0 44,44H550a44,44 0 0 0 44,-44V572H800V700a62,62 0 0 1 -62,62H286a62,62 0 0 1 -62,-62z" />
+    </group>
+</vector>

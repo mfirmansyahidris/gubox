@@ -146,7 +146,7 @@ public final class ScreenService extends Service {
     private Notification notification(int title, String detail) {
         boolean isResult = title == R.string.not_found || title == R.string.off || title == R.string.sharing_broken;
         Notification.Builder all = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.send)
+            .setSmallIcon(R.drawable.bag)
             .setContentTitle(getString(title))
             .setContentText(detail)
             .setOnlyAlertOnce(true)

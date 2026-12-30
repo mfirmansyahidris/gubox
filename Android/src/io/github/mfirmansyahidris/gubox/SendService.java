@@ -267,7 +267,7 @@ public final class SendService extends Service {
     private Notification notification(State now, boolean isRunning) {
         String detail = now.detail(this);
         Notification.Builder all = new Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.send)
+            .setSmallIcon(R.drawable.bag)
             .setContentTitle(getString(now.title()))
             .setContentText(now.step == Step.NOT_FOUND || detail.isEmpty() ? now.name : now.name + " · " + detail)
             .setOnlyAlertOnce(true)

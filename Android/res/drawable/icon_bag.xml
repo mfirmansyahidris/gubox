@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The bag of Support/Logo/gubox-icon.svg, within what every launcher's shape leaves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.085" android:scaleY="0.085" android:translateX="10.48" android:translateY="10.65">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="58" android:pathData="M392,420V352a64,64 0 0 1 64,-64h112a64,64 0 0 1 64,64V420" />
+        <path android:fillColor="#A78BFA" android:pathData="M286,392H738a62,62 0 0 1 62,62V552H224V454a62,62 0 0 1 62,-62z" />
+        <path android:fillColor="#7C3AED" android:pathData="M224,552H800V700a62,62 0 0 1 -62,62H286a62,62 0 0 1 -62,-62z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M430,530H594V592a44,44 0 0 1 -44,44H474a44,44 0 0 1 -44,-44z" />
+    </group>
+</vector>

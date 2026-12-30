@@ -88,7 +88,7 @@ public final class ReceiveService extends Service {
 
     private static Notification.Builder notification(Context context, String title, String detail) {
         return new Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.send)
+            .setSmallIcon(R.drawable.bag)
             .setContentTitle(title)
             .setContentText(detail)
             .setOnlyAlertOnce(true)
