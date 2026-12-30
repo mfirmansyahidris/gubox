@@ -112,6 +112,8 @@ public enum GuBoxMessage: String, Sendable {
     /// The Android helper asks the Notch to say that something came from the phone; the section
     /// holds the words, the phone's name and the file to show (empty for text), each on its own line.
     case androidArrived
+    /// The phone is taking something from the outbox: its id and how much, in percent.
+    case androidGiving
 
     /// The dashboard saw a connection to a reported server; the section holds the program and,
     /// on the next line, the server.

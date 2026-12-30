@@ -3,7 +3,7 @@ import GuBoxKit
 import GuBoxPhone
 
 /// Android helper: shows a connected phone in Finder, and takes the files that its guBOX app
-/// sends. Runs without a Dock icon and without
+/// sends, or shows its screen. Runs without a Dock icon and without
 /// SwiftUI, and does nothing while no phone is plugged in.
 @main
 @MainActor
@@ -49,6 +49,7 @@ final class AndroidAppDelegate: NSObject, NSApplicationDelegate {
             GuBoxMessage.androidCommand.observe { [connection, link] section in
                 switch section.flatMap(AndroidCommand.init(rawValue:)) {
                 case .pair: link.load()
+                case .outbox: link.offer()
                 case let command?: connection.run(command)
                 case nil: break
                 }

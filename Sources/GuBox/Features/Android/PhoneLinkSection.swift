@@ -2,12 +2,17 @@ import CoreImage
 import GuBoxKit
 import SwiftUI
 
-/// On the Android page: pairs the phone's guBOX app with a QR code, then says what it may do.
+/// On the Android page: pairs the phone's app with a QR code, then says what it may do and sends to it.
 struct PhoneLinkSection: View {
     @State private var pair = AndroidPair.load()
     @State private var observer: NSObjectProtocol?
 
     var body: some View {
+        phone
+        if pair?.phone != nil { OutboxSection() }
+    }
+
+    private var phone: some View {
         Section {
             if let pair, let phone = pair.phone {
                 paired(phone)
@@ -67,7 +72,11 @@ struct PhoneLinkSection: View {
                 Text(L10n.Android.paired).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
-            Button(L10n.Android.unpair) { change(AndroidPair()) }
+            Button(L10n.Android.unpair) {
+                // It was for this phone.
+                AndroidOutbox().removeAll()
+                change(AndroidPair())
+            }
         }
     }
 

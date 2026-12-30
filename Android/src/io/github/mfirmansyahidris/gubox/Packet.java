@@ -11,7 +11,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 /** One packet between this app and guBOX on the Mac. LinkCrypto.swift is its other half. */
 final class Packet {
-    static final byte HELLO = 1, KNOCK = 2, WELCOME = 3, DATA = 4, ACK = 5;
+    static final byte HELLO = 1, KNOCK = 2, WELCOME = 3, DATA = 4, ACK = 5, ASK = 6, PIECE = 7;
     static final int HEADER = 25, TAG = 16;
 
     /** Making one takes longer than using it. */

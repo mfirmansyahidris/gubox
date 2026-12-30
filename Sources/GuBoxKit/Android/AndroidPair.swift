@@ -1,6 +1,6 @@
 import Foundation
 
-/// The phone whose guBOX app may send files to this Mac. Made by the dashboard, used by the
+/// The phone whose app, guBOX Connect, may reach this Mac. Made by the dashboard, used by the
 /// Android helper. In a file only the user can read, as the key in it is all it takes.
 public struct AndroidPair: Codable, Equatable, Sendable {
     public var key: Data
@@ -8,7 +8,7 @@ public struct AndroidPair: Codable, Equatable, Sendable {
     public var port: UInt16
     /// The phone's name, once it scanned the code.
     public var phone: String?
-    /// Off: the phone stays paired, but this Mac doesn't listen for it.
+    /// Off: the phone stays paired and can take what is sent to it, but this Mac takes nothing.
     public var takesFiles = true
 
     public init() {

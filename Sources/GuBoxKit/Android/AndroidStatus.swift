@@ -10,6 +10,8 @@ public enum AndroidCommand: String, Sendable {
     case refresh
     /// Reads the `AndroidPair` again.
     case pair
+    /// Reads the `AndroidOutbox` again.
+    case outbox
 
     public func send() { GuBoxMessage.androidCommand.post(section: rawValue, to: GuBoxProcess.androidID) }
 }

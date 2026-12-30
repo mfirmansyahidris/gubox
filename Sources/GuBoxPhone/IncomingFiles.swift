@@ -1,7 +1,8 @@
 import Foundation
 
 /// Turns the bytes of a session into files. For each file: the size of its description and the
-/// description (JSON with "name", and "kind" when it is text for the clipboard), then parts with their size in front, up to an empty one.
+/// description (JSON with "name", and "kind" when it is text for the clipboard
+/// or the phone's screen), then parts with their size in front, up to an empty one.
 /// A size of 0 in place of a description ends the session.
 final class IncomingFiles {
     enum Failure: Error { case noRoom, garbled }
@@ -12,6 +13,8 @@ final class IncomingFiles {
     /// Files and texts that are whole.
     private(set) var finished = 0
     private(set) var isDone = false
+    /// The phone's screen, piece by piece.
+    var screen: (LinkScreen) -> Void = { _ in }
 
     private let folder: URL
     private var buffer = Data()
@@ -19,6 +22,8 @@ final class IncomingFiles {
     private var file: FileHandle?
     private var place: URL?
     private var letters: Data?
+    /// What is here of the screen's current piece.
+    private var piece: Data?
     /// What is left of the current part.
     private var left = 0
     private static let largestPart = 1 << 20
@@ -46,6 +51,10 @@ final class IncomingFiles {
         if let place { try? FileManager.default.removeItem(at: place) }
         place = nil
         letters = nil
+        if piece != nil {
+            piece = nil
+            screen(.ended)
+        }
     }
 
     func take(_ data: Data) throws {
@@ -59,8 +68,13 @@ final class IncomingFiles {
                     guard letters!.count <= Self.largestText else { throw Failure.garbled }
                 }
                 do { try file?.write(contentsOf: part) } catch { throw Failure.noRoom }
+                piece?.append(part)
                 left -= part.count
                 drop(part.count)
+                if left == 0, let whole = piece {
+                    piece = Data()
+                    LinkScreen(piece: whole).map(screen)
+                }
                 continue
             }
             guard buffer.count >= 4 else { return }
@@ -89,6 +103,10 @@ final class IncomingFiles {
         struct Description: Decodable { var name: String, kind: String? }
         guard let told = try? JSONDecoder().decode(Description.self, from: description) else { throw Failure.garbled }
         if told.kind == "text" { return (name, letters) = (told.name, Data()) }
+        if told.kind == "screen" {
+            (name, piece) = (told.name, Data())
+            return screen(.began(String(told.name.prefix(60))))
+        }
         let place = folder.appendingPathComponent(Self.unfinished + UUID().uuidString)
         guard FileManager.default.createFile(atPath: place.path, contents: nil), let file = try? FileHandle(forWritingTo: place) else { throw Failure.noRoom }
         (name, self.place, self.file) = (Self.safe(told.name), place, file)
@@ -100,6 +118,10 @@ final class IncomingFiles {
             (name, self.letters) = (nil, nil)
             finished += 1
             return
+        }
+        if piece != nil {
+            (name, piece) = (nil, nil)
+            return screen(.ended)
         }
         guard let name, let place else { throw Failure.garbled }
         do { try file?.close() } catch { throw Failure.noRoom }

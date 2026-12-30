@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Takes files from the phone's guBOX app over UDP, on the same network or straight through the
+/// Takes files and the screen from the phone's app, and gives it what is on the shelf, over UDP, on the same network or straight through the
 /// internet. One thread, which sleeps until a packet comes.
 public final class LinkReceiver: @unchecked Sendable {
     public struct Events {
@@ -11,11 +11,17 @@ public final class LinkReceiver: @unchecked Sendable {
         public var files: ([URL]) -> Void = { _ in }
         /// Text for the clipboard.
         public var text: (String) -> Void = { _ in }
+        /// The phone's screen, with the session it comes in.
+        public var screen: (Data, LinkScreen) -> Void = { _, _ in }
+        /// How much of a thing from the shelf the phone asked for, in percent.
+        public var giving: (UInt64, Int) -> Void = { _, _ in }
+        /// The phone has it.
+        public var given: (UInt64) -> Void = { _ in }
         public init() {}
     }
 
     /// What the phone is told with each ack.
-    enum State: UInt8 { case fine = 0, noRoom = 1, garbled = 2 }
+    enum State: UInt8 { case fine = 0, noRoom = 1, garbled = 2, closed = 3, off = 4 }
 
     static let windowSize = 1024
     static let windowBytes = windowSize / 8
@@ -24,7 +30,7 @@ public final class LinkReceiver: @unchecked Sendable {
         let id: Data, macPart = LinkKeys.random(16), greeting: SymmetricKey, key: SymmetricKey, files: IncomingFiles
         var peer: sockaddr_in
         var next: UInt32 = 0, waiting: [UInt32: Data] = [:]
-        var echo: UInt32 = 0, acks: UInt64 = 0, unacked = 0
+        var echo: UInt32 = 0, acks: UInt64 = 0, pieces: UInt64 = 0, unacked = 0
         var state = State.fine, isTold = false, hasData = false
         var heard = Date()
 
@@ -47,6 +53,13 @@ public final class LinkReceiver: @unchecked Sendable {
     private var isStopped = false
     private var knocks: [(session: Data, peers: [sockaddr_in], until: Date)] = []
     private var found: [String] = []
+    private var closing: [Data] = []
+    private var takes = true
+    private var offered: [LinkShelf.Thing]?
+    // The thread's own.
+    private var shelf = LinkShelf([], revision: 1)
+    private var told: (id: UInt64, percent: Int) = (0, -1)
+    private var gave = Date.distantPast
 
     /// `name`: what the phone calls this Mac.
     public init(pair: Data, port: UInt16, folder: URL, name: String, events: Events) throws {
@@ -55,6 +68,8 @@ public final class LinkReceiver: @unchecked Sendable {
         var size: Int32 = 2 << 20, on: Int32 = 1
         setsockopt(socket, SOL_SOCKET, SO_RCVBUF, &size, 4)
         setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &on, 4)
+        var room: Int32 = 1 << 20
+        setsockopt(socket, SOL_SOCKET, SO_SNDBUF, &room, 4)
         _ = fcntl(socket, F_SETFL, O_NONBLOCK)
         var address = Self.address("0.0.0.0", port)!
         guard withUnsafePointer(to: &address, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(socket, $0, 16) } }) == 0, pipe(&wake) == 0 else {
@@ -71,6 +86,15 @@ public final class LinkReceiver: @unchecked Sendable {
     public func start() { Thread.detachNewThread { [self] in run() } }
 
     public func stop() { tell { isStopped = true } }
+
+    /// Off: the phone is told so when it sends something.
+    func setTakes(_ takes: Bool) { tell { self.takes = takes } }
+
+    /// What the phone may take from now on.
+    func offer(_ things: [LinkShelf.Thing]) { tell { offered = things } }
+
+    /// Tells the phone to stop sharing its screen.
+    func close(_ session: Data) { tell { closing.append(session) } }
 
     /// Sends knocks to where the phone may be, so that a router lets its hello in.
     func knock(_ session: Data, at addresses: [String]) {
@@ -110,6 +134,12 @@ public final class LinkReceiver: @unchecked Sendable {
                 return (isStopped, !knocks.isEmpty)
             }
             if stops { break }
+            if let things = lock.withLock({ defer { offered = nil }; return offered }) { shelf = LinkShelf(things, revision: shelf.revision + 1) }
+            for session in lock.withLock({ defer { closing = [] }; return closing }).compactMap({ sessions[$0] }) where session.state == .fine {
+                (session.state, session.isTold, session.waiting) = (.closed, true, [:])
+                session.files.giveUp()
+                ack(session)
+            }
             var waits = [pollfd(fd: socket, events: Int16(POLLIN), revents: 0), pollfd(fd: wake[0], events: Int16(POLLIN), revents: 0)]
             // Without a session nothing wakes this thread but a packet.
             let isOwing = sessions.values.contains { $0.unacked > 0 }
@@ -138,10 +168,10 @@ public final class LinkReceiver: @unchecked Sendable {
                 // It broke off, but these are whole.
                 if !session.isTold, !session.files.saved.isEmpty { events.files(session.files.saved) }
             }
-            let isReceiving = sessions.values.contains { $0.hasData && !$0.files.isDone }
-            if isReceiving, activity == nil {
-                activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Receiving files from the phone")
-            } else if !isReceiving, let done = activity {
+            let isBusy = gave.timeIntervalSinceNow > -5 || sessions.values.contains { $0.hasData && !$0.files.isDone && $0.state == .fine }
+            if isBusy, activity == nil {
+                activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Files from or for the phone")
+            } else if !isBusy, let done = activity {
                 ProcessInfo.processInfo.endActivity(done)
                 activity = nil
             }
@@ -163,6 +193,7 @@ public final class LinkReceiver: @unchecked Sendable {
             guard known != nil || sessions.count < 8,
                   let body = packet.body(known?.greeting ?? LinkKeys.greeting(pair, session: packet.session)) else { return }
             let session = known ?? Session(packet.session, pair: pair, peer: peer, folder: folder)
+            if known == nil { session.files.screen = { [events] in events.screen(packet.session, $0) } }
             (session.peer, session.heard) = (peer, Date())
             sessions[packet.session] = session
             lock.withLock { knocks.removeAll { $0.session == packet.session } }
@@ -174,10 +205,56 @@ public final class LinkReceiver: @unchecked Sendable {
             // The phone may have changed to another network.
             if !sessions.values.contains(where: \.hasData) { IncomingFiles.tidy(folder) }
             (session.peer, session.heard, session.hasData) = (peer, Date(), true)
+            if session.state == .fine, !lock.withLock({ takes }) { (session.state, session.isTold) = (.off, true) }
             session.echo = body.big(at: 4)
             session.unacked += 1
             add(Data(body.dropFirst(8)), at: body.big(at: 0), to: session)
             if session.unacked >= 16 || session.isTold { ack(session) }
+        case .ask:
+            guard let session = sessions[packet.session], let body = packet.body(session.key), !body.isEmpty else { return }
+            (session.peer, session.heard) = (peer, Date())
+            answer(body, session)
+        default: return
+        }
+    }
+
+    /// 0: what is there? 1: pieces of a thing. 2: the phone has it. An answer of 3: it is gone.
+    private func answer(_ ask: Data, _ session: Session) {
+        func reply(_ body: Data) {
+            session.pieces += 1
+            send(LinkPacket.make(.piece, session: session.id, number: session.pieces, body: body, key: session.key), to: session.peer)
+        }
+        switch ask[ask.startIndex] {
+        case 0:
+            var body = Data([0])
+            body.add(big: shelf.revision)
+            body.add(big: UInt32(shelf.list.count))
+            reply(body)
+        case 1 where ask.count >= 17:
+            let id: UInt64 = ask.big(at: 1)
+            gave = Date()
+            for offset in stride(from: 13, to: ask.count - 3, by: 4).prefix(LinkShelf.most) {
+                let number: UInt32 = ask.big(at: offset)
+                var body = Data([1])
+                body.add(big: id)
+                guard let piece = shelf.piece(number, of: id) else {
+                    body[0] = 3
+                    return reply(body)
+                }
+                body.append(Data(ask.dropFirst(9).prefix(4)))
+                body.add(big: number)
+                reply(body + piece)
+                guard let size = shelf.size(of: id), size > 0 else { continue }
+                let percent = Int(min(100, UInt64(number) * UInt64(LinkShelf.pieceSize) * 100 / size))
+                if told.id != id || percent > told.percent {
+                    told = (id, percent)
+                    events.giving(id, percent)
+                }
+            }
+        case 2 where ask.count >= 9:
+            reply(Data(ask.prefix(9)))
+            let id: UInt64 = ask.big(at: 1)
+            if shelf.size(of: id) != nil { events.given(id) }
         default: return
         }
     }

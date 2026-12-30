@@ -77,7 +77,7 @@ With Homebrew alone: `brew uninstall --cask gubox`, with `--zap` to delete the s
 | Scroll   | Available   | A scroll direction for mice and another for trackpads, applied together. Needs Accessibility access for guBOX Scroll only |
 | Notch    | Available   | Quick tools that grow out of the notch: tabs for a terminal, note, file shelf, snippets and Features (keep awake, timer, stopwatch, screen recorder) |
 | Voice    | Available   | guBOX Mic, a microphone for calls that passes only your voice and leaves out other people. Needs Microphone access for guBOX Voice only |
-| Android  | Available   | Shows an Android phone in Finder when you plug it in with a USB cable and choose File transfer on it, to copy files both ways, with nothing to install on the phone. With the guBOX app on the phone, paired once with a QR code, any app there can share files to Downloads on the Mac, and text to its clipboard |
+| Android  | Available   | Shows an Android phone in Finder when you plug it in with a USB cable and choose File transfer on it, to copy files both ways, with nothing to install on the phone. With the app guBOX Connect on the phone, paired once with a QR code, any app there can share files to Downloads on the Mac, and text to its clipboard. Share screen in the app shows the phone's screen in a window on the Mac, only to look at. Files and text dropped on the Android page wait on the Mac until the app is opened, then go to the phone's Downloads or its clipboard |
 | Network  | Available   | Network Analyzer, a running log with filters. Apps opens one app and shows each of its requests, with no network change. Log shows the new HTTPS connections of every app; it adds firewall rules after your password and removes them when you stop. With lists that guBOX downloads once a day while you use Network ([HaGeZi TIF Mini](https://github.com/hagezi/dns-blocklists), GPL-3.0, and [Feodo Tracker](https://feodotracker.abuse.ch)), connections to servers reported for malware, phishing, scams or spam are marked and shown on the notch; the check is made on your Mac and blocks nothing |
 | Cleaner  | Available   | Clean up, uninstall, startup items, large files, duplicates, a disk map and a review of the Trash |
 | MCP      | Available   | Lets Claude Code, and other agents that support MCP, show alerts and questions in the notch, put files on the File shelf, keep the Mac awake, and read the Mac's figures and disk use. Off until you add it and switch it on |
@@ -429,7 +429,7 @@ Sources/
   GuBoxScroll/            Scroll helper: event tap that flips scrolling per device
   GuBoxNotch/             Notch helper: notch windows, animation, light, buttons, tabs
   GuBoxVoice/             Voice helper: microphone in, voice filter, guBOX Mic out
-  GuBoxPhone/             Speaks MTP with an Android phone and serves its files to Finder over WebDAV; takes files from the phone's guBOX app (Link*.swift)
+  GuBoxPhone/             Speaks MTP with an Android phone and serves its files to Finder over WebDAV; takes files from the phone app, guBOX Connect, and gives it some (Link*.swift) and shows its screen (Screen*.swift)
   GuBoxAndroid/           Android helper: a small app around GuBoxPhone
   GuBoxMic/               guBOX Mic, the audio driver, in C; built by Scripts/bundle-app.sh
   GuBox/                  Dashboard app (SwiftUI)
@@ -438,7 +438,7 @@ Sources/
     Features/             One folder per page (Home, MenuBar, Settings, Installed, ...)
     Components/           Reusable views: MetricCard, RingGauge, Sparkline, BarMeter, CoreGrid
     Core/                 SwiftUI design tokens and layout
-Android/                  The phone's guBOX app, in Java; built by Android/build.sh
+Android/                  guBOX Connect, the phone app, in Java; built by Android/build.sh
 Tests/GuBoxCoreTests/     Swift Testing unit tests for readers and calculations
 Tests/GuBoxKitTests/      Swift Testing unit tests for shared settings
 Tests/GuBoxAgentTests/    Swift Testing tests of the MCP server's messages

@@ -19,6 +19,15 @@ final class Store {
 
     static void setMacName(Context context, String name) { values(context).edit().putString("name", name).apply(); }
 
+    /** Things from the Mac that are here. It may not know yet, so they aren't taken twice. */
+    static boolean has(Context context, long id) { return values(context).getString("has", "").contains(Long.toHexString(id) + ","); }
+
+    static void setHas(Context context, long id) {
+        String all = Long.toHexString(id) + "," + values(context).getString("has", "");
+        // The last ones are enough. At once, as the app may be closed any time.
+        values(context).edit().putString("has", all.substring(0, Math.min(all.length(), 4000))).commit();
+    }
+
     /** What the Mac calls this phone. */
     static String phoneName(Context context) {
         String name = Settings.Global.getString(context.getContentResolver(), Settings.Global.DEVICE_NAME);

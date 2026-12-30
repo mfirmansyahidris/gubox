@@ -14,6 +14,10 @@ struct LinkPacket {
         case welcome = 3
         case data = 4
         case ack = 5
+        /// The phone asks for something from the shelf.
+        case ask = 6
+        /// The answer.
+        case piece = 7
     }
 
     static let headerSize = 25

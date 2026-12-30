@@ -193,6 +193,20 @@ public enum L10n {
         public static var arrivedShort: String { tr("android.arrived.short") }
         public static var textArrived: String { tr("android.text") }
         public static var textArrivedShort: String { tr("android.text.short") }
+        public static var screenPin: String { tr("android.screen.pin") }
+        public static var screenSave: String { tr("android.screen.save") }
+        public static var screenWaiting: String { tr("android.screen.waiting") }
+        public static var sendDrop: String { tr("android.send.drop") }
+        public static var sendDropDetail: String { tr("android.send.drop.detail") }
+        public static var sendChoose: String { tr("android.send.choose") }
+        public static var sendClipboard: String { tr("android.send.clipboard") }
+        public static var sendText: String { tr("android.send.text") }
+        public static var sendWaiting: String { tr("android.send.waiting") }
+        public static func sendGiving(_ percent: Int) -> String { tr("android.send.giving", percent.formatted()) }
+        public static var sendCancel: String { tr("android.send.cancel") }
+        public static var sendNoText: String { tr("android.send.noText") }
+        public static var sendFolder: String { tr("android.send.folder") }
+        public static func sendFailed(_ name: String) -> String { tr("android.send.failed", name) }
     }
 
     public enum Voice {

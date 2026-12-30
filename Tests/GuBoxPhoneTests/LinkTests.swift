@@ -96,6 +96,28 @@ struct IncomingFilesTests {
         #expect(throws: IncomingFiles.Failure.garbled) { try IncomingFiles(folder: place).take(row("Text", kind: "text", large, large, large)) }
     }
 
+    @Test func theScreenComesPieceByPiece() throws {
+        let place = try folder()
+        defer { try? FileManager.default.removeItem(at: place) }
+        var all: [LinkScreen] = []
+        var files: IncomingFiles? = IncomingFiles(folder: place)
+        files?.screen = { all.append($0) }
+        let bytes = row("Phone", kind: "screen", Data([1, 7]), Data([3]) + Data(count: 3000), Data([0]), Data([9, 9]), Data([2, 5])) + end
+        for start in stride(from: 0, to: bytes.count, by: 701) { try files?.take(Data(bytes[start..<min(start + 701, bytes.count)])) }
+        let video: [LinkScreen] = [.began("Phone"), .setup(Data([7])), .picture(Data(count: 3000)), .nothing, .picture(Data([5]))]
+        #expect(all == video + [.ended])
+        #expect(files?.isDone == true)
+
+        // The phone is gone.
+        all = []
+        files = IncomingFiles(folder: place)
+        files?.screen = { all.append($0) }
+        try files?.take(row("Phone", kind: "screen", Data([1, 7])).dropLast(4))
+        files = nil
+        #expect(all == [.began("Phone"), .setup(Data([7])), .ended])
+        #expect(try names(place).isEmpty)
+    }
+
     @Test func leavesNothingUnfinished() throws {
         let place = try folder()
         defer { try? FileManager.default.removeItem(at: place) }
@@ -155,6 +177,36 @@ struct LinkReceiverTests {
         let welcome = try #require(hello(to: receiver.port, key: pair))
         #expect(welcome.kind == .welcome)
         #expect(welcome.body(LinkKeys.greeting(pair, session: session))?.dropFirst(16) == Data("Mac".utf8))
+    }
+}
+
+struct LinkShelfTests {
+    @Test func givesWhatIsOnItPieceByPiece() throws {
+        let place = try folder()
+        defer { try? FileManager.default.removeItem(at: place) }
+        let outbox = AndroidOutbox(place: place.appendingPathComponent("Outbox")), file = place.appendingPathComponent("a.bin")
+        let bytes = Data((0..<2500).map { UInt8($0 % 251) })
+        try bytes.write(to: file)
+        try outbox.add(file)
+        try outbox.add(text: "Halo 😀")
+        // The copy stays.
+        try FileManager.default.removeItem(at: file)
+        let items = outbox.items()
+        #expect(items.map(\.name) == ["a.bin", "Text"] && items.map(\.isText) == [false, true] && items[0].size == 2500)
+        #expect(try FileManager.default.attributesOfItem(atPath: outbox.content(items[0]).path)[.posixPermissions] as? Int == 0o600)
+
+        let shelf = LinkShelf(items.map { .init(id: $0.id, name: $0.name, size: $0.size, isText: $0.isText, file: outbox.content($0)) }, revision: 7)
+        #expect((0..<3).reduce(Data()) { $0 + (shelf.piece(UInt32($1), of: items[0].id) ?? Data()) } == bytes)
+        #expect(shelf.piece(3, of: items[0].id) == nil && shelf.piece(.max, of: items[0].id) == nil)
+        #expect(shelf.piece(0, of: items[1].id) == Data("Halo 😀".utf8))
+        #expect(shelf.piece(0, of: 7) == shelf.list && shelf.piece(0, of: 6) == nil && shelf.piece(0, of: 99) == nil)
+
+        outbox.remove(items[0].id)
+        #expect(outbox.items().map(\.name) == ["Text"])
+        #expect(throws: AndroidOutbox.Failure.folder) { try outbox.add(place) }
+        #expect(throws: AndroidOutbox.Failure.empty) { try outbox.add(text: "") }
+        outbox.removeAll()
+        #expect(outbox.items().isEmpty)
     }
 }
 

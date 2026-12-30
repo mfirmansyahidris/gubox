@@ -1006,17 +1006,31 @@
 "android.close" = "Close";
 "android.dismiss" = "Dismiss";
 "android.connect" = "Connect your phone";
-"android.connect.detail" = "Open guBOX on the phone and scan this code. Only needed once.";
-"android.connect.code" = "Code for the guBOX app on your phone";
+"android.connect.detail" = "Open guBOX Connect on the phone and scan this code. Only needed once.";
+"android.connect.code" = "Code for guBOX Connect on your phone";
 "android.paired" = "Paired with this Mac";
 "android.unpair" = "Unpair";
 "android.fromPhone" = "From the phone";
-"android.fromPhone.detail" = "Files it shares are saved in Downloads, text is copied to the clipboard";
+"android.fromPhone.detail" = "Files go to Downloads, text to the clipboard, and its screen opens in a window";
 "android.arrived.many" = "%@ files";
 "android.arrived.from" = "From %@";
 "android.arrived.short" = "File received";
 "android.text" = "Text copied";
 "android.text.short" = "Copied";
+"android.screen.pin" = "Keep on top";
+"android.screen.save" = "Save a picture";
+"android.screen.waiting" = "Waiting for the phone…";
+"android.send.drop" = "Drop files here to send them to the phone";
+"android.send.drop.detail" = "They arrive when you open guBOX Connect on it";
+"android.send.choose" = "Choose files…";
+"android.send.clipboard" = "Send clipboard";
+"android.send.text" = "Text";
+"android.send.waiting" = "waiting for the phone";
+"android.send.giving" = "sending, %@%%";
+"android.send.cancel" = "Don't send";
+"android.send.noText" = "There is no text on the clipboard";
+"android.send.folder" = "Folders can't be sent. Compress the folder first";
+"android.send.failed" = "%@ could not be read";
 
 /* Network Analyzer */
 "networkAnalyzer.title" = "Network Analyzer";

@@ -32,7 +32,7 @@ import java.util.List;
  * while files wait, as Android then keeps this app's right to read them.
  */
 public final class SendService extends Service {
-    enum Step { SENDING, SENT, NOT_FOUND, FULL, BROKEN, UNREADABLE }
+    enum Step { SENDING, SENT, NOT_FOUND, FULL, OFF, BROKEN, UNREADABLE }
 
     /** What the share window and the notification show. */
     static final class State {
@@ -41,13 +41,14 @@ public final class SendService extends Service {
         boolean isText;
         long done, total;
 
-        boolean canRetry() { return step == Step.NOT_FOUND || step == Step.FULL || step == Step.BROKEN; }
+        boolean canRetry() { return step == Step.NOT_FOUND || step == Step.FULL || step == Step.OFF || step == Step.BROKEN; }
 
         int title() {
             switch (step) {
                 case SENT: return R.string.sent;
                 case NOT_FOUND: return R.string.not_found;
                 case FULL: return R.string.full;
+                case OFF: return R.string.off;
                 case BROKEN: return R.string.broken;
                 case UNREADABLE: return R.string.unreadable;
                 default: return R.string.sending;
@@ -58,6 +59,7 @@ public final class SendService extends Service {
             switch (step) {
                 case SENT: return context.getString(isText ? R.string.sent_text : R.string.sent_where);
                 case NOT_FOUND: return context.getString(R.string.not_found_why);
+                case OFF: return context.getString(R.string.off_why);
                 case BROKEN: return context.getString(R.string.broken_why);
                 case SENDING:
                     if (done == 0 || total <= 0) return "";
@@ -208,6 +210,8 @@ public final class SendService extends Service {
                 result = Step.UNREADABLE;
             } catch (Sender.NotFound e) {
                 result = Step.NOT_FOUND;
+            } catch (Sender.Off e) {
+                result = Step.OFF;
             } catch (Sender.Refused e) {
                 result = e.isFull ? Step.FULL : Step.BROKEN;
             } catch (IOException | GeneralSecurityException | RuntimeException e) {

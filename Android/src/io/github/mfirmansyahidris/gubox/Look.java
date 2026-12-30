@@ -1,9 +1,12 @@
 package io.github.mfirmansyahidris.gubox;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -33,6 +36,26 @@ final class Look {
         int side = px(activity, padding);
         column.setPadding(side, side, side, side / 2);
         return column;
+    }
+
+    /** For the one that matters most. */
+    static void stress(Button button) {
+        Activity activity = (Activity) button.getContext();
+        button.setBackgroundTintList(ColorStateList.valueOf(color(activity, android.R.attr.textColorPrimary)));
+        button.setTextColor(color(activity, android.R.attr.colorBackground));
+    }
+
+    /** Something on the page that comes and goes. */
+    static LinearLayout card(Activity activity) {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        int side = px(activity, 16);
+        card.setPadding(side, side, side, side);
+        GradientDrawable back = new GradientDrawable();
+        back.setCornerRadius(side);
+        back.setColor(color(activity, android.R.attr.textColorPrimary) & 0xFFFFFF | 0x12000000);
+        card.setBackground(back);
+        return card;
     }
 
     static void add(LinearLayout column, View view, int below) {

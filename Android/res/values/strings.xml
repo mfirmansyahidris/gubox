@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app" translatable="false">guBOX</string>
+    <string name="app" translatable="false">guBOX Connect</string>
     <string name="scan">Point at the code on your Mac</string>
     <string name="scan_where">In guBOX on the Mac, open Android. The code is only needed once.</string>
     <string name="allow_camera">Allow the camera</string>
-    <string name="allow_camera_why">guBOX uses the camera only to scan the code on your Mac.</string>
+    <string name="allow_camera_why">guBOX Connect uses the camera only to scan the code on your Mac.</string>
     <string name="connecting">Looking for your Mac…</string>
     <string name="connected">Connected to %s</string>
     <string name="not_found">Can\'t reach your Mac</string>
     <string name="not_found_why">Check that the Mac is awake and guBOX is running on it.</string>
-    <string name="how">To send files or text, share them from any app and choose guBOX. Files are saved in Downloads on your Mac, and text is ready to paste there.</string>
+    <string name="how">To send files or text, share them from any app and choose guBOX Connect. Files are saved in Downloads on your Mac, and text is ready to paste there.</string>
     <string name="try_again">Try again</string>
     <string name="unpair">Unpair</string>
     <string name="cancel">Cancel</string>
@@ -26,9 +26,31 @@
     <string name="nothing">There is nothing to send</string>
     <string name="text">Text</string>
     <string name="sent_text">Ready to paste</string>
+    <string name="share_screen">Share screen</string>
+    <string name="sharing">Sharing your screen</string>
+    <string name="shown_on">Shown on %s</string>
+    <string name="sharing_broken">Sharing stopped</string>
+    <string name="stop">Stop</string>
+    <string name="off">Turned off on your Mac</string>
+    <string name="off_why">On the Mac, open Android in guBOX and turn on From the phone.</string>
+    <string name="open">Open</string>
+    <string name="receiving_channel">Receiving from your Mac</string>
+    <string name="receiving_text">Receiving text</string>
+    <string name="received_text">Text from your Mac</string>
+    <string name="receiving_broken">Receiving stopped</string>
+    <string name="phone_full">Not enough room on this phone</string>
+    <string name="still_on_mac">The rest is still waiting on your Mac.</string>
     <string name="pair_first">Pair with your Mac first</string>
     <plurals name="files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
+    </plurals>
+    <plurals name="receiving">
+        <item quantity="one">Receiving %d file</item>
+        <item quantity="other">Receiving %d files</item>
+    </plurals>
+    <plurals name="received">
+        <item quantity="one">%d file from your Mac</item>
+        <item quantity="other">%d files from your Mac</item>
     </plurals>
 </resources>

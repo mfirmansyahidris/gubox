@@ -77,7 +77,7 @@ public final class PhoneConnection: @unchecked Sendable {
                 check()
             case .refresh: readSpace()
             // For `PhoneLink`.
-            case .pair: break
+            case .pair, .outbox: break
             }
         }
     }
